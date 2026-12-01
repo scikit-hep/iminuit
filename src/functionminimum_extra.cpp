@@ -69,7 +69,8 @@ FunctionMinimum init2(const MnUserTransformation& trafo, py::sequence py_par,
       hess_inv(i, k) = py_hess_invi[k].cast<double>() / di / dk;
     }
     step(i) = std::sqrt(hess_inv(i, i));
-    g(i) = py_grad[i].cast<double>() / di;
+    // Chain rule: df/dint = df/dext * dext/dint.
+    g(i) = py_grad[i].cast<double>() * di;
     // TODO: use diagonal elements of inverted IntCovariance for G2
     g2(i) = 1.0 / step(i);
   }
