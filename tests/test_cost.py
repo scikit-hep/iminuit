@@ -1302,6 +1302,48 @@ def test_ExtendedBinnedNLL_weighted_pulls():
     assert np.nanvar(pulls) == pytest.approx(1, abs=0.2)
 
 
+@pytest.mark.parametrize("weighted", (False, True))
+def test_ExtendedBinnedNLL_2D_mask_pulls_and_ndata(weighted):
+    # a boolean mask of a 2D histogram has the shape of the histogram
+    xe = np.linspace(-2, 2, 5)
+    ye = np.linspace(-2, 2, 4)
+    n = np.arange(1.0, 13.0).reshape(4, 3)
+    data = np.stack([n, 0.5 * n], axis=-1) if weighted else n
+
+    def model(xy, s):
+        x, y = xy
+        return s / ((1 + np.exp(-x)) * (1 + np.exp(-y)))
+
+    c = ExtendedBinnedNLL(data, (xe, ye), model)
+    mask = np.ones((4, 3), dtype=bool)
+    mask[0, 0] = mask[2, 1] = False
+    c.mask = mask
+
+    assert c.ndata == 10
+    pulls = c.pulls((80.0,))
+    assert pulls.shape == (4, 3)
+    assert np.all(np.isnan(pulls[~mask]))
+    assert np.all(np.isfinite(pulls[mask]))
+
+
+def test_Template_2D_mask_pulls():
+    xe = np.linspace(0, 1, 4)
+    ye = np.linspace(0, 1, 3)
+    t1 = np.array([[5.0, 3.0], [2.0, 4.0], [1.0, 6.0]])
+    t2 = np.array([[1.0, 2.0], [6.0, 3.0], [4.0, 2.0]])
+    n = np.array([[7.0, 4.0], [9.0, 8.0], [5.0, 9.0]])
+    c = Template(n, (xe, ye), (t1, t2))
+    mask = np.ones((3, 2), dtype=bool)
+    mask[1, 0] = False
+    c.mask = mask
+
+    assert c.ndata == 5
+    pulls = c.pulls((20.0, 20.0))
+    assert pulls.shape == (3, 2)
+    assert np.isnan(pulls[1, 0])
+    assert np.all(np.isfinite(pulls[mask]))
+
+
 @pytest.mark.parametrize(
     "loss,use_grad",
     [
