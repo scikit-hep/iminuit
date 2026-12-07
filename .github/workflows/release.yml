@@ -45,6 +45,7 @@ jobs:
         run: echo "tag=$(python version.py)" >> $GITHUB_OUTPUT
 
   wheels:
+    if: ${{ github.event_name != 'workflow_dispatch' }}
     needs: release_check
     name: ${{ matrix.py }} ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -101,6 +102,7 @@ jobs:
           path: ./wheelhouse/*.whl
 
   ios:
+    if: ${{ github.event_name != 'workflow_dispatch' }}
     needs: release_check
     name: ${{ matrix.os }} ios
     runs-on: ${{ matrix.os }}
@@ -127,6 +129,7 @@ jobs:
           path: ./wheelhouse/*.whl
 
   sdist:
+    if: ${{ github.event_name != 'workflow_dispatch' }}
     needs: release_check
     name: source package
     runs-on: macos-latest
