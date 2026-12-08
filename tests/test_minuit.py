@@ -585,11 +585,12 @@ def test_minos_some_fix():
 
 @pytest.mark.parametrize("grad", (None, func0_grad))
 def test_minos_single(grad):
-    m = Minuit(func0, grad=func0_grad, x=0, y=0)
+    m = Minuit(func0, grad=grad, x=0, y=0)
 
     m.strategy = 0
     m.migrad()
     m.minos("x")
+    assert (m.ngrad > 0) == (grad is not None)
     assert len(m.merrors) == 1
     me = m.merrors["x"]
     assert me.name == "x"
@@ -766,9 +767,11 @@ def test_mncontour_no_fmin():
     # compute reference to compare with
     m2 = Minuit(func0, x=0, y=0)
     m2.migrad()
-    c2 = m.mncontour("x", "y", size=10)
+    c2 = m2.mncontour("x", "y", size=10)
 
-    assert_allclose(c, c2)
+    # The two contours can sample different points between their extrema.
+    assert_allclose(c.min(axis=0), c2.min(axis=0), atol=1e-2)
+    assert_allclose(c.max(axis=0), c2.max(axis=0), atol=1e-2)
 
 
 def test_mncontour_with_fixed_var():
@@ -1931,8 +1934,8 @@ def test_annotated_cost_function():
     m2 = Minuit(cost, 0.5, 0.5, name=("x", "y"))
     assert m2.limits["x"] == (-np.inf, np.inf)
     assert m2.limits["y"] == (0.1, 1.0)
-    m.migrad()
-    assert_allclose(m.values, (0, 0.1), atol=1e-2)
+    m2.migrad()
+    assert_allclose(m2.values, (0, 0.1), atol=1e-2)
 
 
 def test_enforced_grad():
