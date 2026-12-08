@@ -35,7 +35,7 @@ repos:
 
   # Ruff linter and formatter
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: "v0.17.5"
+    rev: "v0.17.6"
     hooks:
       - id: ruff-check
         args: [--fix, --show-fixes]
@@ -67,7 +67,7 @@ repos:
   # Clear Jupyter notebook output and remove empty cells
   # Override this by adding "keep_output": true to "metadata" block
   - repo: https://github.com/kynan/nbstripout
-    rev: 0.9.1
+    rev: 0.9.2
     hooks:
       - id: nbstripout
         args: [--drop-empty-cells]
@@ -81,12 +81,12 @@ repos:
         additional_dependencies: ["blacken-docs"]
 
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: 0.39.0
+    rev: 0.40.0
     hooks:
       - id: check-github-workflows
 
   - repo: https://github.com/henryiii/validate-pyproject-schema-store
-    rev: 2026.11.14
+    rev: 2026.12.06
     hooks:
       - id: validate-pyproject
 
