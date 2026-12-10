@@ -1610,7 +1610,7 @@ class Minuit:
             For convenience, values cl >= 1 are interpreted as the probability
             content of a central symmetric interval covering that many standard
             deviations of a normal distribution. For example, cl=1 is
-            interpreted as about 68.3 %, and cl=2 as 84.3 %, and so on. Using
+            interpreted as about 68.3 %, and cl=2 as 95.4 %, and so on. Using
             values other than 0.68, 0.9, 0.95, 0.99, 1, 2, 3, 4, 5 require the
             scipy module.
         ncall : int or None, optional
@@ -2151,7 +2151,7 @@ class Minuit:
             confidence level (a probability). For convenience, values cl >= 1 are
             interpreted as the probability content of a central symmetric interval
             covering that many standard deviations of a normal distribution. For
-            example, cl=1 is interpreted as 68.3 %, and cl=2 is 84.3 %, and so on. Using
+            example, cl=1 is interpreted as 68.3 %, and cl=2 is 95.4 %, and so on. Using
             values other than 0.68, 0.9, 0.95, 0.99, 1, 2, 3, 4, 5 require the scipy
             module.
         size : int, optional
