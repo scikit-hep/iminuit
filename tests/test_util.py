@@ -153,6 +153,58 @@ def test_FixedView_comparison_with_broadcasting():
     assert f != False
 
 
+def test_LimitView_none_assignment():
+    from iminuit import Minuit
+
+    m = Minuit(lambda x, y, z: x**2 + y**2 + z**2, x=1, y=2, z=3)
+    m.limits = (-5, 5)
+    assert_equal(m.limits, [(-5, 5), (-5, 5), (-5, 5)])
+
+    # Broadcast None to a slice or fancy index
+    m.limits[:2] = None
+    assert_equal(m.limits, [(-np.inf, np.inf), (-np.inf, np.inf), (-5, 5)])
+
+    m.limits = (-5, 5)
+    m.limits[["x", "z"]] = None
+    assert_equal(m.limits, [(-np.inf, np.inf), (-5, 5), (-np.inf, np.inf)])
+
+    # Broadcast None across all parameters
+    m.limits = (-5, 5)
+    m.limits = None
+    assert_equal(m.limits, [(-np.inf, np.inf)] * 3)
+
+    # Broadcast (None, None) across 3 parameters still works
+    m.limits = (-5, 5)
+    m.limits = (None, None)
+    assert_equal(m.limits, [(-np.inf, np.inf)] * 3)
+
+    # Per-parameter sequences of all-None values
+    m.limits = (-5, 5)
+    m.limits = [None, None, None]
+    assert_equal(m.limits, [(-np.inf, np.inf)] * 3)
+
+    # Mixed sequence containing None and tuples
+    m.limits = [None, (0, 10), None]
+    assert_equal(m.limits, [(-np.inf, np.inf), (0, 10), (-np.inf, np.inf)])
+
+    # Wrong-length all-None sequence raises ValueError
+    with pytest.raises(ValueError, match="length of argument does not match slice"):
+        m.limits = [None]
+    with pytest.raises(ValueError, match="length of argument does not match slice"):
+        m.limits = []
+    with pytest.raises(TypeError):
+        m.limits = 1
+
+    # Single-parameter Minuit with [None] and None
+    m1 = Minuit(lambda x: x**2, x=1)
+    m1.limits = (-5, 5)
+    m1.limits = [None]
+    assert_equal(m1.limits, [(-np.inf, np.inf)])
+    m1.limits = (-5, 5)
+    m1.limits = None
+    assert_equal(m1.limits, [(-np.inf, np.inf)])
+
+
 def test_Matrix():
     m = util.Matrix(("a", "b"))
     m[:] = [[1, 2], [2, 8]]

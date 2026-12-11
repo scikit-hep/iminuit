@@ -107,12 +107,15 @@ class BasicView(abc.ABC):
             return [self._get(i) for i in index]
         return self._get(index)
 
+    def _is_broadcast(self, value: Any) -> bool:
+        return _ndim(value) == self._ndim
+
     def __setitem__(self, key: Key, value: Any) -> None:
         """Assign new value at key, which can be index, parameter name, or slice."""
         self._minuit._copy_state_if_needed()
         index = _key2index(self._minuit._var2pos, key)
         if isinstance(index, list):
-            if _ndim(value) == self._ndim:  # support basic broadcasting
+            if self._is_broadcast(value):  # support basic broadcasting
                 for i in index:
                     self._set(i, value)
             else:
@@ -215,7 +218,22 @@ class LimitView(BasicView):
             p.upper_limit if p.has_upper_limit else np.inf,
         )
 
-    def _set(self, idx: int, value: UserBound) -> None:
+    def _is_broadcast(self, value: Any) -> bool:
+        if value is None:
+            return True
+        if _ndim(value) != self._ndim:
+            return False
+        # Treat all-None sequences of length != 2 (e.g. [None] or [None, None, None])
+        # as per-parameter limits rather than a single (None, None) bound pair.
+        if (
+            isinstance(value, Collection)
+            and len(value) != 2
+            and all(x is None for x in value)
+        ):
+            return False
+        return True
+
+    def _set(self, idx: int, value: UserBound | None) -> None:
         state = self._minuit._last_state
         val = state[idx].value
         err = state[idx].error

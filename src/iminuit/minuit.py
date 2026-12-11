@@ -358,7 +358,7 @@ class Minuit:
         return self._limits
 
     @limits.setter
-    def limits(self, args: Iterable) -> None:
+    def limits(self, args: Iterable | None) -> None:
         self._limits[:] = args
 
     @property
