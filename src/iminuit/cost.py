@@ -1255,12 +1255,18 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
         return 2 * (fint + _unbinned_nll(f))
 
     def _grad(self, args: Sequence[float]) -> NDArray:
+        if self._npoints() == 0:
+            # With no events, only the derivative of the integral contributes.
+            gint, _ = self._eval_model_grad(args)
+            return 2 * gint
         g = self._pointwise_score(args)
         return -2 * np.sum(g, axis=1)
 
     def _pointwise_score(self, args: Sequence[float]) -> NDArray:
         gint, g = self._eval_model_grad(args)
         m = self._npoints()
+        if m == 0:
+            return g
         if self._log:
             return g - (gint / m)[:, np.newaxis]
         _, f = self._eval_model(args)
