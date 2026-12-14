@@ -1353,9 +1353,9 @@ def _check_partial_keywords(callable, signature):
             f"functools.partial binds {bound_names} by keyword, which turns the "
             f"following parameters into keyword-only parameters: {names}. iminuit "
             "calls the function with positional arguments, so these parameters "
-            "cannot be fitted. Bind the arguments positionally, bind all "
-            "parameters that follow them as well, or use a lambda or a wrapper "
-            "function instead."
+            "cannot be fitted. Bind the arguments positionally (on Python 3.14+ with "
+            "functools.Placeholder), bind all parameters that follow them as well, "
+            "or use a lambda or a wrapper function instead."
         )
         raise ValueError(msg)
 

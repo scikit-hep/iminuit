@@ -2,6 +2,7 @@ from iminuit.util import describe, make_func_code
 from iminuit.typing import Annotated, Gt, Lt, Ge, Le, Interval
 from math import ldexp
 import platform
+import functools
 from functools import wraps, partial
 import pytest
 import numpy as np
@@ -379,3 +380,12 @@ def test_partial_keyword_ok():
     assert describe(partial(_f4, c=1)) == ["x", "a", "b"]
     assert describe(partial(_kwonly, b=1)) == ["x", "a"]
     assert describe(partial(_f4, 0)) == ["a", "b", "c"]
+
+
+@pytest.mark.skipif(
+    not hasattr(functools, "Placeholder"), reason="requires Python 3.14+"
+)
+def test_partial_placeholder_ok():
+    # binding offset positionally with Placeholder keeps sigma as a fit parameter
+    p = partial(_logpdf, functools.Placeholder, functools.Placeholder, 0.0)
+    assert describe(p) == ["x", "mu", "sigma"]
