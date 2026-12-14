@@ -816,8 +816,8 @@ def test_BinnedNLL_bad_input_4():
 
 
 def test_BinnedNLL_bad_input_5():
-    with pytest.raises(ValueError, match="n must either have same dimension as xe"):
-        BinnedNLL([[1, 2, 3]], [1, 2], lambda x, a: 0)
+    with pytest.raises(ValueError, match="incompatible shapes along dimension 1"):
+        BinnedNLL([[1], [2]], ([0, 1, 2], [0, 1, 2]), lambda x, a: 0)
 
 
 def test_BinnedNLL_bad_input_6():
@@ -1292,10 +1292,11 @@ def test_ExtendedBinnedNLL_visualize_2D():
 
 
 def test_ExtendedBinnedNLL_pickle():
-    c = BinnedNLL([1], [1, 2], expon_cdf)
-    b = pickle.dumps(c)
-    c2 = pickle.loads(b)
+    c = ExtendedBinnedNLL([1], [1, 2], expon_cdf)
+    c2 = pickle.loads(pickle.dumps(c))
+    assert isinstance(c2, ExtendedBinnedNLL)
     assert_equal(c.data, c2.data)
+    assert c2(1) == pytest.approx(c(1))
 
 
 def test_ExtendedBinnedNLL_weighted_pulls():
@@ -2437,7 +2438,7 @@ def test_deprecated_Template_method():
 
     with pytest.warns(FutureWarning):
         t = Template([1], [2, 3], [[1], [2]], method="hpd")
-        t._impl is cost.template_chi2_da
+    assert t._impl is cost.template_chi2_da
 
 
 @pytest.mark.parametrize("cost", (BinnedNLL, ExtendedBinnedNLL))

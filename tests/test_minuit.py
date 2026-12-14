@@ -1283,9 +1283,13 @@ def test_params():
     m.minos()
     assert m.init_params == expected
 
+    # The MINOS endpoints satisfy exp((y - 5)**2) - 1 == 1.
+    y_merror = np.sqrt(np.log(2.0))
     expected = [
-        Namespace(number=0, name="x", value=1.0, error=3.0, merror=(-3.0, 3.0)),
-        Namespace(number=1, name="y", value=5.0, error=1.0, merror=(-1.0, 1.0)),
+        Namespace(number=0, name="x", value=1.0, error=3.0, merror=None),
+        Namespace(
+            number=1, name="y", value=5.0, error=1.0, merror=(-y_merror, y_merror)
+        ),
     ]
 
     params = m.params
@@ -1295,7 +1299,10 @@ def test_params():
         assert p.name == exp.name
         assert p.value == approx(exp.value, rel=1e-2)
         assert p.error == approx(exp.error, rel=1e-2)
-        assert p.error == approx(exp.error, rel=1e-2)
+        if exp.merror is None:
+            assert p.merror is None
+        else:
+            assert p.merror == approx(exp.merror, rel=1e-2)
 
 
 def test_non_analytical_function():
