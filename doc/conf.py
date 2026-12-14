@@ -9,7 +9,7 @@ from iminuit import __version__ as version
 # via the local pre-commit hook check-root-version, which will
 # fail if this version number does not correspond to the actual
 # version.
-root_version = "v6-40-02"
+root_version = "v6-42-00"
 
 
 with open("../README.rst") as f:

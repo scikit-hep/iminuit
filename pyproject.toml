@@ -95,15 +95,14 @@ dev = [{ include-group = "test" }, { include-group = "doc" }]
 [tool.scikit-build]
 minimum-version = "build-system.requires"
 build-dir = "build/{wheel_tag}"
-sdist.exclude = ["extern/Minuit2"]
-sdist.include = [
-    "extern/Minuit2/inc",
-    "extern/Minuit2/src/*.cxx",
-    "extern/Minuit2/src/MPIProcess.h",
-    "extern/Minuit2/src/math/Util.cxx",
-    "extern/Minuit2/LICENSE",
-    "extern/Minuit2/LGPL2_1.txt",
+sdist.exclude = [
+    "extern/Minuit2/.ci",
+    "extern/Minuit2/.github",
+    "extern/Minuit2/doc",
+    "extern/Minuit2/examples",
+    "extern/Minuit2/test",
 ]
+install.components = ["python"]
 ## Uncomment to debug C++
 # cmake.build-type = "DEBUG"
 ## Uncomment to debug C++ build
