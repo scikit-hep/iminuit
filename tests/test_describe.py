@@ -389,3 +389,12 @@ def test_partial_placeholder_ok():
     # binding offset positionally with Placeholder keeps sigma as a fit parameter
     p = partial(_logpdf, functools.Placeholder, functools.Placeholder, 0.0)
     assert describe(p) == ["x", "mu", "sigma"]
+
+
+def test_partial_keyword_with_explicit_signature():
+    # the partial provides __signature__, while the wrapped builtin has none
+    from inspect import Parameter, Signature
+
+    f = partial(max, 0.0, key=abs)
+    f.__signature__ = Signature([Parameter("x", Parameter.POSITIONAL_OR_KEYWORD)])
+    assert describe(f) == ["x"]

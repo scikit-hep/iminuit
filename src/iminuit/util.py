@@ -1334,8 +1334,11 @@ def _check_partial_keywords(callable, signature):
         func = func.func
     if not bound:
         return
-    # cannot fail: signature(callable) succeeded and is derived from this one
-    original = inspect.signature(func).parameters
+    try:
+        original = inspect.signature(func).parameters
+    except (TypeError, ValueError):
+        # partial may carry its own __signature__ while the wrapped callable has none
+        return
     hidden = [
         name
         for name, par in signature.parameters.items()
