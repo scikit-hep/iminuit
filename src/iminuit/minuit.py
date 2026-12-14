@@ -827,6 +827,10 @@ class Minuit:
         approximate second derivatives to achieve quadratic convergence near the
         minimum.
 
+        Migrad is a local minimizer. If the cost function has multiple minima, run
+        separate fits from different starting points and compare the objective values
+        of the valid fits. Even with several starts, the global minimum is not guaranteed.
+
         Parameters
         ----------
         ncall : int or None, optional
@@ -836,14 +840,12 @@ class Minuit:
             condition is checked only after a full iteration of the algorithm, which
             usually performs several function calls.
         iterate : int, optional
-            Automatically call Migrad up to N times if convergence was not reached
-            (Default: 5). This simple heuristic makes Migrad converge more often even if
-            the numerical precision of the cost function is low. Setting this to 1
-            disables the feature.
-        use_simplex: bool, optional
-            If we have to iterate, set this to True to call the Simplex algorithm before
-            each call to Migrad (Default: True). This may improve convergence in
-            pathological cases (which we are in when we have to iterate).
+            Maximum number of Migrad attempts, including the first one (Default: 5).
+            Retry if the minimum is invalid and the call limit was not reached. Set
+            this to 1 to run a single Migrad attempt.
+        use_simplex : bool, optional
+            Run Simplex before each Migrad retry (Default: True). The first attempt
+            always starts with Migrad. Set this to False to retry without Simplex.
 
         See Also
         --------
