@@ -34,7 +34,9 @@ bool operator==(const PyStrategy& a, const PyStrategy& b) {
 
 void set_strategy(PyStrategy& self, unsigned s) {
   if (s > 2) throw std::invalid_argument("invalid strategy");
+  const auto storage_level = self.StorageLevel();
   self = PyStrategy(s);
+  self.SetStorageLevel(storage_level);
 }
 
 void bind_strategy(py::module m) {
