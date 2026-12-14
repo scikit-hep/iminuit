@@ -78,6 +78,47 @@ I am not sure if minimization or error estimation is reliable. What can I do?
 
 Plot the likelihood profile around the minimum as explained in the basic tutorial. Check that the parameter estimate is at the bottom. If the minimum is not parabolic, you may want to use MINOS to estimate the uncertainty interval instead of HESSE.
 
+How can I use my own integration rule for a binned fit?
+--------------------------------------------------------
+
+For a one-dimensional :class:`iminuit.cost.ExtendedBinnedNLL` fit, integrate
+the scaled density in each bin and return the cumulative expected counts at
+the bin edges as the ``scaled_cdf``. Start the cumulative sum at zero at
+the first edge. The cost function takes successive differences to recover
+the expected counts in the bins.
+
+This example uses Simpson's rule on a scaled exponential density.
+
+.. code-block:: python
+
+    import numpy as np
+    from iminuit import Minuit
+    from iminuit.cost import ExtendedBinnedNLL
+
+    def scaled_density(x, yield_):
+        return yield_ * np.exp(-x)
+
+    def scaled_cdf(edges, yield_):
+        left, right = edges[:-1], edges[1:]
+        middle = (left + right) / 2
+        expected = (right - left) / 6 * (
+            scaled_density(left, yield_)
+            + 4 * scaled_density(middle, yield_)
+            + scaled_density(right, yield_)
+        )
+        return np.concatenate(([0.0], np.cumsum(expected)))
+
+    edges = np.array([0.0, 0.3, 0.7, 1.2])
+    cost = ExtendedBinnedNLL([26, 24, 20], edges, scaled_cdf)
+    m = Minuit(cost, yield_=80)
+    m.limits["yield_"] = (0, None)
+    m.migrad()
+
+Here ``yield_`` is the expected count on the full support, from zero to
+infinity. The sum of the expected bin counts covers only the histogram range.
+Check your integration rule against a known integral or a more accurate
+calculation if the density changes rapidly within a bin.
+
 Why do you shout at me with CAPITAL LETTERS so much?
 ----------------------------------------------------
 
