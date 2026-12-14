@@ -213,20 +213,23 @@ def test_func0():
 
 
 @pytest.mark.filterwarnings("error::iminuit.warnings.IMinuitWarning")
-def test_g2_used_with_hessian_at_negative_curvature():
+def test_g2_used_when_hessian_provided():
     def cost(x, y):
         return x**4 - x**2 + y**2
 
     def grad(x, y):
         return (4 * x**3 - 2 * x, 2 * y)
 
+    g2_calls = []
+
     def g2(x, y):
+        g2_calls.append((x, y))
         return (12 * x**2 - 2, 2.0)
 
     def hessian(x, y):
-        gxx, gyy = g2(x, y)
-        return ((gxx, 0.0), (0.0, gyy))
+        return ((12 * x**2 - 2, 0.0), (0.0, 2.0))
 
+    # Start with negative curvature to exercise the G2 line search.
     m = Minuit(cost, 0.1, 1.0, grad=grad, g2=g2, hessian=hessian)
     m.migrad()
 
@@ -234,6 +237,8 @@ def test_g2_used_with_hessian_at_negative_curvature():
     assert m.fval == pytest.approx(-0.25, abs=1e-4)
     assert m.ng2 > 0
     assert m.nhessian > 0
+    assert g2_calls
+    assert len(g2_calls) == m.ng2
 
 
 def test_lambda():
