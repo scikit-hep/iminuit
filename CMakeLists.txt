@@ -22,61 +22,17 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON) # optional, ensure standard is supported
 set(CMAKE_CXX_EXTENSIONS OFF) # optional, keep compiler extensions off
 find_package(pybind11 CONFIG REQUIRED)
 
-file(GLOB SOURCES_A CONFIGURE_DEPENDS "src/*.cpp")
-# Keep in sync with tool.scikit-build.sdist.include in pyproject.toml
-set(SOURCES_B
-    extern/Minuit2/src/math/Util.cxx
-    extern/Minuit2/src/AnalyticalGradientCalculator.cxx
-    extern/Minuit2/src/BFGSErrorUpdator.cxx
-    extern/Minuit2/src/DavidonErrorUpdator.cxx
-    extern/Minuit2/src/HessianGradientCalculator.cxx
-    extern/Minuit2/src/ExternalInternalGradientCalculator.cxx
-    extern/Minuit2/src/InitialGradientCalculator.cxx
-    extern/Minuit2/src/MPIProcess.cxx
-    extern/Minuit2/src/MinimumBuilder.cxx
-    extern/Minuit2/src/MnApplication.cxx
-    extern/Minuit2/src/MnContours.cxx
-    extern/Minuit2/src/MnCovarianceSqueeze.cxx
-    extern/Minuit2/src/MnFcn.cxx
-    extern/Minuit2/src/MnFunctionCross.cxx
-    extern/Minuit2/src/MnGlobalCorrelationCoeff.cxx
-    extern/Minuit2/src/MnHesse.cxx
-    extern/Minuit2/src/MnLineSearch.cxx
-    extern/Minuit2/src/MnMachinePrecision.cxx
-    extern/Minuit2/src/MnMatrix.cxx
-    extern/Minuit2/src/MnMinos.cxx
-    extern/Minuit2/src/MnParabolaFactory.cxx
-    extern/Minuit2/src/MnParameterScan.cxx
-    extern/Minuit2/src/MnParameterTransformation.cxx
-    extern/Minuit2/src/MnPlot.cxx
-    extern/Minuit2/src/MnPosDef.cxx
-    extern/Minuit2/src/MnPrint.cxx
-    extern/Minuit2/src/MnSeedGenerator.cxx
-    extern/Minuit2/src/MnStrategy.cxx
-    extern/Minuit2/src/MnScan.cxx
-    extern/Minuit2/src/MnTraceObject.cxx
-    extern/Minuit2/src/MnUserParameterState.cxx
-    extern/Minuit2/src/MnUserParameters.cxx
-    extern/Minuit2/src/MnUserTransformation.cxx
-    extern/Minuit2/src/ModularFunctionMinimizer.cxx
-    extern/Minuit2/src/NegativeG2LineSearch.cxx
-    extern/Minuit2/src/Numerical2PGradientCalculator.cxx
-    extern/Minuit2/src/SimplexSeedGenerator.cxx
-    extern/Minuit2/src/SimplexBuilder.cxx
-    extern/Minuit2/src/SimplexParameters.cxx
-    extern/Minuit2/src/ScanBuilder.cxx
-    extern/Minuit2/src/VariableMetricBuilder.cxx
-    extern/Minuit2/src/VariableMetricEDMEstimator.cxx
-    extern/Minuit2/src/mnbins.cxx
-    extern/Minuit2/src/mntplot.cxx)
-pybind11_add_module(_core MODULE ${SOURCES_A} ${SOURCES_B})
+# Minuit2 is linked statically into a Python module
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+add_subdirectory(extern/Minuit2 EXCLUDE_FROM_ALL)
 
-# Keep in sync with tool.scikit-build.sdist.include in pyproject.toml
-target_include_directories(_core PRIVATE src extern/Minuit2/inc)
-
-target_compile_definitions(_core PRIVATE PYBIND11_DETAILED_ERROR_MESSAGES=1
-                                         ROOT_Math_VecTypes MATHCORE_STANDALONE)
-set_target_properties(_core PROPERTIES VISIBILITY_INLINES_HIDDEN ON)
+file(GLOB SOURCES CONFIGURE_DEPENDS "src/*.cpp")
+pybind11_add_module(_core MODULE ${SOURCES})
+target_include_directories(_core PRIVATE src)
+target_link_libraries(_core PRIVATE Minuit2::Minuit2)
+target_compile_definitions(_core PRIVATE PYBIND11_DETAILED_ERROR_MESSAGES=1)
 
 # Add compiler-specific extra warnings
 if(MSVC)
@@ -101,4 +57,7 @@ else()
   target_link_options(_core PRIVATE -Werror -Wodr)
 endif()
 
-install(TARGETS _core DESTINATION iminuit)
+install(
+  TARGETS _core
+  DESTINATION iminuit
+  COMPONENT python)
