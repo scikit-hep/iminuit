@@ -1334,10 +1334,8 @@ def _check_partial_keywords(callable, signature):
         func = func.func
     if not bound:
         return
-    try:
-        original = inspect.signature(func).parameters
-    except (TypeError, ValueError):
-        return
+    # cannot fail: signature(callable) succeeded and is derived from this one
+    original = inspect.signature(func).parameters
     hidden = [
         name
         for name, par in signature.parameters.items()
