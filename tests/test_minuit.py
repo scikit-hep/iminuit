@@ -185,10 +185,7 @@ def test_func0():
     m2 = func_test_helper(func0, grad=func0_grad)
     m3 = func_test_helper(func0, grad=func0_grad, g2=func0_g2)
     m4 = func_test_helper(func0, grad=func0_grad, hessian=func0_hessian)
-    with pytest.warns(IMinuitWarning, match="passing g2 has no effect"):
-        m5 = func_test_helper(
-            func0, grad=func0_grad, g2=func0_g2, hessian=func0_hessian
-        )
+    m5 = func_test_helper(func0, grad=func0_grad, g2=func0_g2, hessian=func0_hessian)
 
     assert m1.ngrad == 0
     assert m1.ng2 == 0
@@ -208,11 +205,35 @@ def test_func0():
     assert m4.nhessian > 0
     # check that providing gradient and hessian further reduces number of function calls
     assert m4.nfcn < m2.nfcn
-    # g2 should be ignored when hessian is passed, m5 is equivalent to m4
+    # This convex quadratic uses the Hessian without a separate G2 call.
     assert m5.ngrad == m4.ngrad
     assert m5.ng2 == 0
     assert m5.nhessian == m4.nhessian
     assert m5.nfcn == m4.nfcn
+
+
+@pytest.mark.filterwarnings("error::iminuit.warnings.IMinuitWarning")
+def test_g2_used_with_hessian_at_negative_curvature():
+    def cost(x, y):
+        return x**4 - x**2 + y**2
+
+    def grad(x, y):
+        return (4 * x**3 - 2 * x, 2 * y)
+
+    def g2(x, y):
+        return (12 * x**2 - 2, 2.0)
+
+    def hessian(x, y):
+        gxx, gyy = g2(x, y)
+        return ((gxx, 0.0), (0.0, gyy))
+
+    m = Minuit(cost, 0.1, 1.0, grad=grad, g2=g2, hessian=hessian)
+    m.migrad()
+
+    assert m.valid
+    assert m.fval == pytest.approx(-0.25, abs=1e-4)
+    assert m.ng2 > 0
+    assert m.nhessian > 0
 
 
 def test_lambda():
