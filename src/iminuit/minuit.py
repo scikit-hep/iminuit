@@ -1508,6 +1508,13 @@ class Minuit:
 
         Notes
         -----
+        Check :attr:`Minuit.valid` again after calling Hesse. An initially valid minimum
+        may become invalid if Hesse fails to compute a covariance matrix. Check
+        :attr:`iminuit.util.FMin.hesse_failed` on :attr:`Minuit.fmin`. For example, a
+        parameter that the cost function does not depend on produces a flat direction
+        and can make the Hessian singular. If that parameter is redundant, remove it
+        from the fit or fix it before fitting again.
+
         The covariance matrix is asymptotically (in large samples) valid. By valid we
         mean that confidence intervals constructed from the errors contain the true
         value with a well-known coverage probability (68 % for each interval). In finite
