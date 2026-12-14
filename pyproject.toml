@@ -10,7 +10,7 @@ maintainers = [{ name = "Hans Dembinski", email = "hans.dembinski@gmail.com" }]
 readme = "README.rst"
 requires-python = ">=3.10"
 license = "MIT AND LGPL-2.1-or-later"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "extern/Minuit2/LICENSE", "extern/Minuit2/LGPL2_1.txt"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
