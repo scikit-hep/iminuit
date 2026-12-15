@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.0
 
       - if: ${{ github.ref == 'refs/heads/main' }}
         run: |
@@ -63,7 +63,7 @@ jobs:
         with:
           submodules: true
 
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.0
 
       - uses: pypa/cibuildwheel@v4.3
         env:
@@ -115,7 +115,7 @@ jobs:
         with:
           submodules: true
 
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.0
 
       - uses: pypa/cibuildwheel@v4.3
         env:
@@ -139,7 +139,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.0
 
       - run: uv build --sdist
 

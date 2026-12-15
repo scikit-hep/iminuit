@@ -190,6 +190,9 @@ test-command = "python -m pytest {package}/tests"
 UV_ONLY_BINARY = ":all:"
 PIP_ONLY_BINARY = ":all:"
 
+[tool.cibuildwheel.pyodide]
+config-settings = { "cmake.define.PYBIND11_USE_CROSSCOMPILING" = "ON" }
+
 [tool.cibuildwheel.ios]
 build-frontend = "build"
 xbuild-tools = ["cmake", "ninja"]

@@ -79,9 +79,17 @@ def expon_cdf(x, a):
         return -np.expm1(-x / a)
 
 
+def expon_cdf_grad(x, a):
+    return np.array([-np.exp(-x / a) * x / a**2])
+
+
 def scaled_expon_cdf(x, n, a):
     with np.errstate(over="ignore"):
         return n * -np.expm1(-x / a)
+
+
+def scaled_expon_cdf_grad(x, n, a):
+    return np.vstack((expon_cdf(x, a), n * expon_cdf_grad(x, a)))
 
 
 def numerical_cost_gradient(fcn):
@@ -744,7 +752,7 @@ def test_BinnedNLL_negative_weights(use_grad):
     xe = [0.0, 1.41453733, 2.82907465, 4.24361198, 5.6581493, 7.07268663]
 
     w = np.transpose((n, vn))
-    c = BinnedNLL(w, xe, expon_cdf, grad=numerical_model_gradient(expon_cdf))
+    c = BinnedNLL(w, xe, expon_cdf, grad=expon_cdf_grad)
 
     if use_grad:
         ref = numerical_cost_gradient(c)
@@ -841,6 +849,7 @@ def test_BinnedNLL_ndof_zero():
 
 @pytest.mark.parametrize("use_grad", (False, True))
 def test_BinnedNLL_2D(use_grad):
+    norm = pytest.importorskip("scipy.stats").norm
     truth = (0.1, 0.2, 0.3, 0.4)
     x, y = mvnorm(*truth).rvs(size=1000, random_state=1).T
 
@@ -849,7 +858,15 @@ def test_BinnedNLL_2D(use_grad):
     def model(xy, mux, muy, sx, sy):
         return mvnorm(mux, muy, sx, sy).cdf(xy.T)
 
-    cost = BinnedNLL(w, (xe, ye), model, grad=numerical_model_gradient(model))
+    def model_grad(xy, mux, muy, sx, sy):
+        x, y = xy
+        zx = (x - mux) / sx
+        zy = (y - muy) / sy
+        dx = -norm.pdf(zx) * norm.cdf(zy) / sx
+        dy = -norm.pdf(zy) * norm.cdf(zx) / sy
+        return np.array([dx, dy, zx * dx, zy * dy])
+
+    cost = BinnedNLL(w, (xe, ye), model, grad=model_grad)
     assert cost.ndata == np.prod(w.shape)
 
     if use_grad:
@@ -1140,9 +1157,7 @@ def test_ExtendedBinnedNLL_negative_weights(use_grad):
     xe = [0.0, 1.41453733, 2.82907465, 4.24361198, 5.6581493, 7.07268663]
 
     w = np.transpose((n, vn))
-    c = ExtendedBinnedNLL(
-        w, xe, scaled_expon_cdf, grad=numerical_model_gradient(scaled_expon_cdf)
-    )
+    c = ExtendedBinnedNLL(w, xe, scaled_expon_cdf, grad=scaled_expon_cdf_grad)
 
     if use_grad:
         ref = numerical_cost_gradient(c)
