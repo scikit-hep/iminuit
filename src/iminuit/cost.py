@@ -149,8 +149,8 @@ def log_or_zero(x):
         Elementwise contains log(x) for x > 0 and zero otherwise.
     """
     # return 0 for x <= 0
-    # Promote before taking the log: NumPy evaluates it in float16 for
-    # int8/uint8 and float32 for int16/uint16, even with a float64 result array.
+    # Promote ints before the log: np.log runs in float16 for (u)int8 and
+    # float32 for (u)int16. x * 1.0 keeps float32/float128 and works in numba.
     x = x * 1.0
     r = np.zeros_like(x)
     ma = x > 0

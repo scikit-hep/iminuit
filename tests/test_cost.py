@@ -2103,10 +2103,11 @@ if hasattr(np, "float128"):  # not available on all platforms
     dtypes_to_test.append(np.float128)
 
 
+@pytest.mark.parametrize("mu_dtype", [None, np.float64])
 @pytest.mark.parametrize("dtype, count", [(np.uint8, 250), (np.int16, 32722)])
-def test_poisson_chi2_small_integer_dtypes(dtype, count):
+def test_poisson_chi2_small_integer_dtypes(dtype, count, mu_dtype):
     n = np.array([count], dtype=dtype)
-    mu = np.array([count + 1], dtype=dtype)
+    mu = np.array([count + 1], dtype=mu_dtype or dtype)
     expected = 2 * (1 - count * np.log1p(1 / count))
     assert_allclose(poisson_chi2(n, mu), expected, atol=1e-9)
 
