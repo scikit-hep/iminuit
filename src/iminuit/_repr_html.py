@@ -34,8 +34,7 @@ class ColorGradient:
         return (az * a[1] + z * b[1], az * a[2] + z * b[2], az * a[3] + z * b[3])
 
     def rgb(self, v):
-        r, g, b = self(v)
-        return f"rgb({r:.0f},{g:.0f},{b:.0f})"
+        return "rgb({:.0f},{:.0f},{:.0f})".format(*self(v))
 
 
 def to_str(tag):
