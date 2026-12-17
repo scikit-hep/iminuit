@@ -136,23 +136,15 @@ lint.extend-select = [
 ]
 lint.ignore = [
     "D212", # multi-line-summary-first-line
+    "FLY002", # joining the lines of a table is easier to read than one long f-string
     "I", # TODO
-    "UP", # TODO
     "PL", # TODO
     "SIM", # TODO
     "BLE001", # TODO
-    "C401", # TODO
-    "DTZ011", # TODO
-    "FA100", # TODO
-    "FLY002", # TODO
-    "PIE790", # TODO
-    "PT031", # TODO
     "RUF013", # TODO
-    "RUF046", # TODO
     "RUF059", # TODO
     "RUF023", # TODO
     "RUF022", # TODO
-    "RUF010", # TODO
     "S110", # TODO
     "TRY004", # TODO
 ]

@@ -401,7 +401,7 @@ class Matrix(np.ndarray):
 
     def _repr_html_(self):
         if not self._is_square():
-            return f"<pre>{repr(self)}</pre>"
+            return f"<pre>{self!r}</pre>"
         return _repr_html.matrix(self)
 
     def _repr_pretty_(self, p, cycle):

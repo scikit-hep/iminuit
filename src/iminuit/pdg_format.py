@@ -249,15 +249,15 @@ def _round(values, leader, n_exp_extern):
             lerror = abs(values[leader])
 
     def fmt(x, n_digits):
-        return ("%%.%if" % max(n_digits, 0)) % x
+        return f"{x:.{max(n_digits, 0)}f}"
 
     n_exp = None
     if math.isfinite(lerror) and lerror > 0:
-        n_exp = int(math.floor(math.log10(lerror))) + 1
+        n_exp = math.floor(math.log10(lerror)) + 1
     if n_exp is None:
         leader = None
         if math.isfinite(values[0]) and values[0] != 0:
-            n_exp = int(math.floor(math.log10(abs(values[0]))))
+            n_exp = math.floor(math.log10(abs(values[0])))
         else:
             # n_exp cannot be determined
             return [str(x) for x in values], 0

@@ -34,7 +34,7 @@ class ColorGradient:
         return (az * a[1] + z * b[1], az * a[2] + z * b[2], az * a[3] + z * b[3])
 
     def rgb(self, v):
-        return "rgb(%.0f,%.0f,%.0f)" % self(v)
+        return "rgb({:.0f},{:.0f},{:.0f})".format(*self(v))
 
 
 def to_str(tag):
@@ -64,11 +64,11 @@ def tag(name, *args, **kwargs):
         if v is not None:
             head += f' {k}="{v}"'
     head += ">"
-    tail = "</%s>" % name
+    tail = f"</{name}>"
     if len(args) == 0:
         return [head + tail]
     if len(args) == 1 and isinstance(args[0], str):
-        return ["{} {} {}".format(head, args[0], tail)]
+        return [f"{head} {args[0]} {tail}"]
     return [head, *args, tail]
 
 
@@ -211,11 +211,11 @@ def params(mps):
                 td(mem),  # Minos Error- - no style from limits
                 td(mep),  # Minos Error+ - no style from limits
                 td(
-                    "%.3G" % mp.lower_limit if mp.lower_limit is not None else "",
+                    f"{mp.lower_limit:.3G}" if mp.lower_limit is not None else "",
                     style=limit_lower_style,
                 ),
                 td(
-                    "%.3G" % mp.upper_limit if mp.upper_limit is not None else "",
+                    f"{mp.upper_limit:.3G}" if mp.upper_limit is not None else "",
                     style=limit_upper_style,
                 ),
                 td("yes" if mp.is_fixed else ("CONST" if mp.is_const else "")),
