@@ -49,23 +49,6 @@ py::object globalcc2py(const MnGlobalCorrelationCoeff& gcc) {
   return py::cast(nullptr);
 }
 
-MnGlobalCorrelationCoeff py2globalcc(py::object o) {
-  static_assert(std::is_standard_layout<MnGlobalCorrelationCoeff>(), "");
-
-  struct Layout {
-    std::vector<double> fGlobalCC;
-    bool fValid;
-  };
-
-  MnGlobalCorrelationCoeff c;
-  auto d = reinterpret_cast<Layout*>(&c);
-  if (!o.is_none()) {
-    d->fGlobalCC = o.cast<std::vector<double>>();
-    d->fValid = true;
-  }
-  return c;
-}
-
 void bind_userparameterstate(py::module m) {
   py::class_<MnUserParameterState>(m, "MnUserParameterState")
 
