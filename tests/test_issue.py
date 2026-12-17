@@ -228,7 +228,7 @@ def test_jax_hessian(debug):
     limits = ((0, None), (None, None), (0, None))
 
     m = Minuit(
-        fcn,
+        nll,
         start_values,
         grad=jax.grad(nll),
         hessian=jax.hessian(nll),
@@ -240,3 +240,5 @@ def test_jax_hessian(debug):
     m.migrad()
     assert m.ngrad > 0
     assert m.nhessian > 0
+    np.testing.assert_allclose(m.fval, nll(m.values))
+    assert m.valid
