@@ -205,6 +205,8 @@ def _is_asym(value):
 
 
 def _unpack(values):
+    assert len(values) > 0
+    assert not _is_asym(values[0])
     result = [values[0]]
     for v in values[1:]:
         if _is_asym(v):

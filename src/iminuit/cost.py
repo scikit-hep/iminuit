@@ -230,6 +230,8 @@ def _chi2_grad(y: ArrayLike, ye: ArrayLike, ym: ArrayLike, gym: ArrayLike) -> ND
         Gradient of cost function with respect to model parameters.
     """
     y, ye, ym, gym = np.atleast_1d(y, ye, ym, gym)
+    assert y.ndim == 1
+    assert gym.ndim == 2
     return -2 * np.sum((y - ym) * gym * ye**-2, axis=1)
 
 
@@ -284,6 +286,7 @@ def _n_over_mu_or_zero(n: NDArray, mu: NDArray) -> NDArray:
 
 
 def _poisson_chi2_grad(n: NDArray, mu: NDArray, gmu: NDArray) -> NDArray:
+    assert gmu.ndim == 2
     return 2 * np.sum((1.0 - _n_over_mu_or_zero(n, mu)) * gmu, axis=1)
 
 
@@ -315,6 +318,7 @@ def multinomial_chi2(n: ArrayLike, mu: ArrayLike) -> float:
 
 
 def _multinomial_chi2_grad(n: NDArray, mu: NDArray, gmu: NDArray) -> NDArray:
+    assert gmu.ndim == 2
     return -2 * np.sum(_n_over_mu_or_zero(n, mu) * gmu, axis=1)
 
 
@@ -1602,6 +1606,8 @@ class BinnedCostWithModel(BinnedCost):
     def _pred_numerical(self, args: Sequence[float]) -> NDArray:
         from scipy.integrate import quad
 
+        assert self._ndim == 1
+
         d = np.empty(self._model_len - 1)
         for i in range(self._model_len - 1):
             a = self._model_xe[i]
@@ -2284,6 +2290,7 @@ class LeastSquares(MaskedCostWithPulls):
         """
         x = _norm(x)
         y = _norm(y)
+        assert x.ndim >= 1  # guaranteed by _norm
 
         self._ndim = x.shape[0] if x.ndim > 1 else 1
         self._model = model

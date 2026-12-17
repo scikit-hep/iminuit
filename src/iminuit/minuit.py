@@ -1388,6 +1388,7 @@ class Minuit:
             needs_invert = True
         # hess_inv is a function, need to convert to full matrix
         if callable(matrix):
+            assert matrix is not None  # for mypy
             matrix = matrix(np.eye(self.nfit))
         accurate_covar = bool(hess) or bool(hessp)
 
@@ -2294,6 +2295,7 @@ class Minuit:
             c_val.append(cl)
             c_pts.append([pts])  # level can have more than one contour in mpl
             codes.append([[Path.MOVETO] + [Path.LINETO] * n_lineto + [Path.CLOSEPOLY]])
+        assert len(c_val) == len(codes), f"{len(c_val)} {len(codes)}"
         cs = ContourSet(plt.gca(), c_val, c_pts, codes)
         plt.clabel(cs)
         plt.xlabel(xname)
@@ -2840,6 +2842,7 @@ class _TemporaryFigure:
 
 
 def _cl_to_errordef(cl, npar, default):
+    assert 0 < npar < 3
     cl = float(default if cl is None else cl)
     if cl <= 0:
         raise ValueError("cl must be positive")
