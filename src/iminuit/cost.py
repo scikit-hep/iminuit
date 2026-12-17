@@ -2334,7 +2334,7 @@ class LeastSquares(MaskedCostWithPulls):
         """
         from matplotlib import pyplot as plt
 
-        args = np.array(args, dtype=float, ndmin=1)
+        args = _norm(args)
 
         if self._ndim > 1:
             raise ValueError("visualize is not implemented for multi-dimensional data")
