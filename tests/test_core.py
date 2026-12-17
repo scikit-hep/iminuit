@@ -31,6 +31,14 @@ def test_MnStrategy():
     assert not (s != 2)
 
 
+@pytest.mark.parametrize("strategy", [0, 1, 2])
+def test_MnStrategy_preserves_storage_level(strategy):
+    s = MnStrategy()
+    s.storage_level = 0
+    s.strategy = strategy
+    assert s.storage_level == 0
+
+
 def test_MnUserCovariance():
     c = MnUserCovariance((1, 2, 3), 2)
     assert c.nrow == 2
