@@ -118,7 +118,6 @@ std::vector<double> FCN::Hessian(const std::vector<double>& x) const {
     py::array_t<double> a(static_cast<py::ssize_t>(npar), x.data());
     return check_vector(flatten_hessian(hessian_(a)), x, "Hessian", npar * npar);
   }
-  // TODO convert properly from a 2d numpy array on python side
   return check_vector(flatten_hessian(hessian_(*args_as_floats(x))), x, "Hessian",
                       npar * npar);
 }
