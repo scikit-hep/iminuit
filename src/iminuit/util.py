@@ -1639,30 +1639,6 @@ class ProgressBar:
         return self
 
 
-def _histogram_segments(mask, xe, masked):
-    assert masked.ndim == 1
-
-    if mask is None:
-        return [(masked, xe)]
-
-    segments = []
-    a = 0
-    b = 0
-    am = 0
-    n = len(mask)
-    while a < n:
-        if not mask[a]:
-            a += 1
-            continue
-        b = a + 1
-        while b < n and mask[b]:
-            b += 1
-        segments.append((masked[am : am + b - a], xe[a : b + 1]))
-        am += b - a
-        a = b + 1
-    return segments
-
-
 def _smart_sampling(f, xmin, xmax, start=20, tol=5e-3, maxiter=20, maxtime=10):
     t0 = perf_counter()
     x = np.linspace(xmin, xmax, start)

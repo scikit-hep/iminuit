@@ -828,27 +828,6 @@ def test_progressbar_html(capsys):
 
 
 @pytest.mark.parametrize(
-    "mask_expected",
-    (
-        (None, [[0, 1, 2]]),
-        ([True, False], [[0]]),
-        ([False, True], [[1]]),
-        ([True, True, True, False, True, True, False, True], [[0, 1, 2], [4, 5], [7]]),
-    ),
-)
-def test_histogram_segments(mask_expected):
-    mask, expected = mask_expected
-    if mask is None:
-        xe = np.linspace(0, 1, 4)
-        masked = np.arange(3)
-    else:
-        xe = np.linspace(0, 1, len(mask))
-        masked = np.arange(len(mask))[np.array(mask)]
-    segments = util._histogram_segments(mask, xe, masked)
-    assert_equal([s[0] for s in segments], expected)
-
-
-@pytest.mark.parametrize(
     "fn_expected", ((lambda x: x, 40), (lambda x: x**11, 60), (np.log, 80))
 )
 def test_smart_sampling_1(fn_expected):

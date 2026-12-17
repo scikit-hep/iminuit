@@ -8,8 +8,6 @@ warn_style = "background-color:#FFF79A;color:black"
 class ColorGradient:
     """Color gradient."""
 
-    _steps = None
-
     def __init__(self, *steps):
         self._steps = steps
 

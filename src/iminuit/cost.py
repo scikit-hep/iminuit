@@ -98,7 +98,6 @@ from collections.abc import Sequence as ABCSequence
 import abc
 from typing import (
     Any,
-    TypeVar,
     cast,
 )
 from collections.abc import Sequence, Collection, Iterable, Callable
@@ -126,7 +125,6 @@ __all__ = [
     "NormalConstraint",
 ]
 
-T = TypeVar("T", float, NDArray)
 
 CHISQUARE = 1.0
 NEGATIVE_LOG_LIKELIHOOD = 0.5
@@ -1742,7 +1740,6 @@ class Template(BinnedCost):
         shape = _shape_from_xe(xe)
         ndim = len(shape)
 
-        npar = 0
         annotated: dict[str, tuple[float, float] | None] = {}
         self._model_data = []
         for i, t in enumerate(model_or_template):
