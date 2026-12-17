@@ -141,6 +141,16 @@ def test_scipy_bounded(stra, grad, lower, upper):
         assert m.fmin.ngrad == 0
 
 
+def test_scipy_bounded_edm():
+    m = Minuit(lambda x: 0.5 * x**2, x=0.08, grad=lambda x: [x])
+    m.limits["x"] = (-10, 10)
+    m.strategy = 0  # inspect the SciPy minimum before Hesse runs
+    # Stop at the initial point, where the L-BFGS-B inverse Hessian is exact.
+    m.scipy(method="L-BFGS-B", options={"gtol": 0.1})
+    assert_allclose(m.fmin.edm, m.fval)
+    assert not m.valid
+
+
 @pytest.mark.parametrize("grad", (None, grad))
 def test_scipy_fixed(grad):
     m = Minuit(fcn, a=1, b=2, grad=grad)
