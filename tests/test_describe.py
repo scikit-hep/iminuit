@@ -164,7 +164,6 @@ def test_from_docstring_2():
     class Foo:
         def bar(self, *args):
             """Foo.bar(self, int ncall_me =10000, [resume=True, int nsplit=1])"""
-            pass
 
         def baz(self, *args):
             """Foo.baz(self: Foo, ncall_me: int =10000, arg: np.ndarray = [])"""
@@ -187,7 +186,6 @@ def test_from_docstring_4():
 def test_from_bad_docstring_2():
     def foo(*args):
         """foo is some function"""
-        pass
 
     assert describe(foo) == []
 

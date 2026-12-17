@@ -25,14 +25,14 @@ def test_mncontour_interpolated():
     with hide_modules("scipy", reload="iminuit"):
         import iminuit
 
+        m = iminuit.Minuit(cost, 1, 1)
+        m.migrad()
         with pytest.warns(
             OptionalDependencyWarning,
             match="interpolation requires optional package 'scipy'",
         ):
-            m = iminuit.Minuit(cost, 1, 1)
-            m.migrad()
             pts = m.mncontour("x", "y", size=20, interpolated=200)
-            assert len(pts) == 21
+        assert len(pts) == 21
 
 
 def test_minos_cl():

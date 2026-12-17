@@ -22,7 +22,7 @@ def pdg_format(value, *errors):
                     s = m.group(1) + "0"
             suffix = ""
             if not m:
-                suffix = "e%i" % nexp
+                suffix = f"e{nexp}"
             s += suffix
             strings[i] = s
     return strings
@@ -31,7 +31,7 @@ def pdg_format(value, *errors):
 def format_row(widths, *args) -> str:
     return (
         "".join(
-            ("│{0:^%i}" % w if w > 0 else "│ {0:%i}" % (-w - 1)).format(a)
+            (f"│{a:^{w}}" if w > 0 else f"│ {a:{-w - 1}}")
             for (w, a) in zip(widths, args, strict=False)
         )
         + "│"
@@ -153,8 +153,8 @@ def params(mps):
                 err,
                 mel,
                 meu,
-                "%g" % mp.lower_limit if mp.lower_limit is not None else "",
-                "%g" % mp.upper_limit if mp.upper_limit is not None else "",
+                f"{mp.lower_limit:g}" if mp.lower_limit is not None else "",
+                f"{mp.upper_limit:g}" if mp.upper_limit is not None else "",
                 "yes" if mp.is_fixed else "CONST" if mp.is_const else "",
             )
         )
@@ -216,9 +216,9 @@ def matrix(arr):
 
     first_row_width = max(len(v) for v in names)
     row_width = max(first_row_width, max(len(v) for v in nums))
-    v_names = [("{:>%is}" % first_row_width).format(x) for x in names]
-    h_names = [("{:>%is}" % row_width).format(x) for x in names]
-    val_fmt = ("{:>%is}" % row_width).format
+    v_names = [f"{x:>{first_row_width}}" for x in names]
+    h_names = [f"{x:>{row_width}}" for x in names]
+    nums = [f"{x:>{row_width}}" for x in nums]
 
     w = (first_row_width + 2, (row_width + 1) * len(names) + 1)
     l1 = format_line(w, "┌┬┐")
@@ -229,7 +229,7 @@ def matrix(arr):
     lines = [l1, header, l2]
 
     for i, vn in enumerate(v_names):
-        lines.append(row_fmt([vn] + [val_fmt(nums[n * i + j]) for j in range(n)]))
+        lines.append(row_fmt([vn] + nums[n * i : n * (i + 1)]))
     lines.append(l3)
     return "\n".join(lines)
 

@@ -19,7 +19,7 @@ from iminuit.cost import (
 )
 from iminuit.util import describe
 from iminuit.typing import Annotated, Gt, Lt
-from typing import Sequence
+from collections.abc import Sequence
 import pickle
 
 
@@ -2447,7 +2447,7 @@ def test_deprecated_Template_method():
 
     with pytest.warns(FutureWarning):
         t = Template([1], [2, 3], [[1], [2]], method="hpd")
-        t._impl is cost.template_chi2_da
+    assert t._impl is cost.template_chi2_da
 
 
 @pytest.mark.parametrize("cost", (BinnedNLL, ExtendedBinnedNLL))

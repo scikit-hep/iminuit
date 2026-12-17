@@ -1639,7 +1639,7 @@ class Minuit:
         fm = self._fmin._src
 
         if not self.valid:
-            raise RuntimeError(f"Function minimum is not valid: {repr(self._fmin)}")
+            raise RuntimeError(f"Function minimum is not valid: {self._fmin!r}")
 
         if len(parameters) == 0:
             ipars = [ipar for ipar in range(self.npar) if not self.fixed[ipar]]
@@ -1961,11 +1961,7 @@ class Minuit:
                 (
                     (f"{pname} = {v:.3g}")
                     if vmin is None
-                    else (
-                        "{} = {:.3g} - {:.3g} + {:.3g}".format(
-                            pname, v, v - vmin, vmax - v
-                        )
-                    )
+                    else (f"{pname} = {v:.3g} - {v - vmin:.3g} + {vmax - v:.3g}")
                 ),
                 fontsize="large",
             )
@@ -2203,7 +2199,7 @@ class Minuit:
             self.hesse()  # creates self._fmin
 
         if not self.valid:
-            raise RuntimeError(f"Function minimum is not valid: {repr(self._fmin)}")
+            raise RuntimeError(f"Function minimum is not valid: {self._fmin!r}")
 
         pars = {xname, yname} - self._free_parameters()
         if pars:
@@ -2350,7 +2346,7 @@ class Minuit:
         mncontour, mnprofile, draw_mncontour, draw_contour, draw_profile
         """
         if not self.valid:
-            raise RuntimeError(f"Function minimum is not valid: {repr(self._fmin)}")
+            raise RuntimeError(f"Function minimum is not valid: {self._fmin!r}")
 
         pars = [p for p in self.parameters if not self.fixed[p]]
         npar = len(pars)
@@ -2492,7 +2488,7 @@ class Minuit:
         return make_widget(self, plot, kwargs, raise_on_exception)
 
     def _free_parameters(self) -> set[str]:
-        return set(mp.name for mp in self._last_state if not mp.is_fixed)
+        return {mp.name for mp in self._last_state if not mp.is_fixed}
 
     def _mnprecision(self) -> MnMachinePrecision:
         pr = MnMachinePrecision()
