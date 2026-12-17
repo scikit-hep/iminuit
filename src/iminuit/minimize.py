@@ -113,7 +113,6 @@ def minimize(
 
     ncall = 0
     if options:
-        m.print_level = 2 if options.get("disp", False) else 0
         if "maxiter" in options:
             warnings.warn(
                 "maxiter not supported, acts like maxfun instead", stacklevel=2
@@ -130,12 +129,19 @@ def minimize(
             m.errors = errors
         m.strategy = options.get("stra", 1)
 
-    if method == "migrad":
-        m.migrad(ncall=ncall)
-    elif method == "simplex":
-        m.simplex(ncall=ncall)
-    else:
-        raise ValueError(f"keyword method={method} not understood")
+    # The print level is global, so restore it, also when the cost function raises
+    print_level = m.print_level
+    if options:
+        m.print_level = 2 if options.get("disp", False) else 0
+    try:
+        if method == "migrad":
+            m.migrad(ncall=ncall)
+        elif method == "simplex":
+            m.simplex(ncall=ncall)
+        else:
+            raise ValueError(f"keyword method={method} not understood")
+    finally:
+        m.print_level = print_level
 
     if m.valid:
         message = "Optimization terminated successfully"
