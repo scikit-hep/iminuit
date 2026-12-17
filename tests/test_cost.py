@@ -1388,6 +1388,22 @@ def test_LeastSquares_input_types(x):
     assert cost(1, 2) == 0
 
 
+@pytest.mark.parametrize(
+    "residual, expected, derivative",
+    [(1e-10, 1e-20, -2e-10), (-1e160, 2e160, 2.0)],
+)
+def test_LeastSquares_soft_l1_extreme_residuals(residual, expected, derivative):
+    def model(x, a):
+        return np.full_like(x, a)
+
+    def grad(x, a):
+        return np.ones((1, len(x)))
+
+    cost = LeastSquares([0.0], [residual], 1, model, loss="soft_l1", grad=grad)
+    assert_allclose(cost(0.0), expected)
+    assert_allclose(cost.grad(0.0), [derivative])
+
+
 def test_LeastSquares_name():
     rng = np.random.default_rng(1)
 
