@@ -751,7 +751,9 @@ class CostSum(Cost, ABCSequence):
         return self._items.__getitem__(key)
 
     def visualize(
-        self, args: Sequence[float], component_kwargs: dict[int, dict[str, Any]] = None
+        self,
+        args: Sequence[float],
+        component_kwargs: dict[int, dict[str, Any]] | None = None,
     ):
         """
         Visualize data and model agreement (requires matplotlib).
@@ -2313,7 +2315,7 @@ class LeastSquares(MaskedCostWithPulls):
         return len(self._masked)
 
     def visualize(
-        self, args: ArrayLike, model_points: int | Sequence[float] = 0
+        self, args: Sequence[float], model_points: int | Sequence[float] = 0
     ) -> tuple[tuple[NDArray, NDArray, NDArray], tuple[NDArray, NDArray]]:
         """
         Visualize data and model agreement (requires matplotlib).

@@ -148,7 +148,6 @@ lint.ignore = [
     "FLY002", # TODO
     "PIE790", # TODO
     "PT031", # TODO
-    "RUF013", # TODO
     "RUF046", # TODO
     "RUF059", # TODO
     "RUF023", # TODO
@@ -173,8 +172,8 @@ lint.pydocstyle.convention = "numpy"
 ignore_missing_imports = true
 allow_redefinition = true
 pretty = true
-files = ["src"]
-no_implicit_optional = false
+mypy_path = "src"
+files = ["src", "tests/test_typing.py"]
 
 [tool.cibuildwheel]
 build-frontend = "build[uv]"

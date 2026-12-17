@@ -5,6 +5,7 @@ These are used by mypy and similar tools.
 """
 
 from typing import (
+    Any,
     Protocol,
     runtime_checkable,
     NamedTuple,
@@ -18,11 +19,13 @@ import dataclasses
 Key = int | str | slice | list[int | str]
 
 
+# In the protocols below, *args: Any, **kwargs: Any accept any further parameters, so
+# that functions like f(x, a, b) match. With *args: float, only f(x, *args) would.
 @runtime_checkable
 class Model(Protocol):
     """Type for user-defined model."""
 
-    def __call__(self, x: np.ndarray, *args: float) -> np.ndarray:
+    def __call__(self, x: np.ndarray, /, *args: Any, **kwargs: Any) -> np.ndarray:
         """Evaluate model at locations x and return results as an array."""
         ...  # pragma: no cover
 
@@ -31,7 +34,7 @@ class Model(Protocol):
 class ModelGradient(Protocol):
     """Type for user-defined model gradient."""
 
-    def __call__(self, x: np.ndarray, *args: float) -> np.ndarray:
+    def __call__(self, x: np.ndarray, /, *args: Any, **kwargs: Any) -> np.ndarray:
         """Evaluate model gradient at locations x and return results as an array."""
         ...  # pragma: no cover
 
@@ -40,7 +43,7 @@ class ModelGradient(Protocol):
 class Cost(Protocol):
     """Type for user-defined cost function."""
 
-    def __call__(self, *args: float) -> float:
+    def __call__(self, *args: Any, **kwargs: Any) -> float:
         """Evaluate cost and return results as a float."""
         ...  # pragma: no cover
 
@@ -49,7 +52,7 @@ class Cost(Protocol):
 class CostVector(Protocol):
     """Type for user-defined gradient, G2, Hessian of a cost function."""
 
-    def __call__(self, *args: float) -> np.ndarray:
+    def __call__(self, *args: Any, **kwargs: Any) -> np.ndarray:
         """Evaluate gradient, G2, or Hessian and return results as an array."""
         ...  # pragma: no cover
 
@@ -62,7 +65,7 @@ CostGradient = CostVector
 class LossFunction(Protocol):
     """Type for user-defined loss function for LeastSquares clas."""
 
-    def __call__(self, z: NDArray) -> NDArray:
+    def __call__(self, z: NDArray, /) -> NDArray:
         """Evaluate loss function on values."""
         ...  # pragma: no cover
 

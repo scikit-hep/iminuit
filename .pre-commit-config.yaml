@@ -62,7 +62,8 @@ repos:
     rev: "v2.4.1"
     hooks:
       - id: mypy
-        files: "src"
+        files: "^(src/|tests/test_typing.py)"
+        additional_dependencies: [numpy]
 
   # Clear Jupyter notebook output and remove empty cells
   # Override this by adding "keep_output": true to "metadata" block
