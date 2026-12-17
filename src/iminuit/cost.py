@@ -238,15 +238,20 @@ def _chi2_grad(y: ArrayLike, ye: ArrayLike, ym: ArrayLike, gym: ArrayLike) -> ND
 
 
 def _soft_l1_cost(y: NDArray, ye: NDArray, ym: NDArray) -> float:
-    z_sqr = _z_squared(y, ye, ym)
-    return 2 * np.sum(np.sqrt(1 + z_sqr) - 1)
+    z = (y - ym) / ye
+    # Rationalize sqrt(1 + z**2) - 1 for small residuals and avoid squaring
+    # large ones. Preserve infinite costs without dividing inf by inf.
+    r = np.hypot(1, z)
+    if np.any(np.isinf(r)):
+        return np.sum(r)
+    return 2 * np.sum(z * (z / (r + 1)))
 
 
 def _soft_l1_cost_grad(y: NDArray, ye: NDArray, ym: NDArray, gym: NDArray) -> NDArray:
     inv_ye = 1 / ye
     z = (y - ym) * inv_ye
-    f = (1 + z**2) ** -0.5
-    return -2 * np.sum(z * inv_ye * f * gym, axis=tuple(range(1, gym.ndim)))
+    f = z / np.hypot(1, z)
+    return -2 * np.sum(f * inv_ye * gym, axis=tuple(range(1, gym.ndim)))
 
 
 def poisson_chi2(n: ArrayLike, mu: ArrayLike) -> float:
@@ -2489,11 +2494,24 @@ class NormalConstraint(Cost):
 
     @covariance.setter
     def covariance(self, value):
-        value = np.asarray(value)
-        if value.ndim == 2 and not is_positive_definite(value):
-            raise ValueError("covariance matrix is not positive definite")
-        self._cov[:] = value
-        self._covinv = _covinv(self._cov)
+        value = _norm(value)
+        if value.ndim == 1:
+            value = np.broadcast_to(value, self._expected.shape)
+        elif value.ndim == 2:
+            size = len(self._expected)
+            if value.shape != (size, size):
+                raise ValueError("size of covariance does not match size of value")
+            if not is_positive_definite(value):
+                raise ValueError("covariance matrix is not positive definite")
+        else:
+            raise ValueError("covariance matrix cannot have more than two dimensions")
+        cov = np.array(value, dtype=self._cov.dtype, copy=True)
+        covinv = _covinv(cov)
+        if cov.shape == self._cov.shape:
+            self._cov[...] = cov
+        else:
+            self._cov = cov
+        self._covinv = covinv
 
     @property
     def value(self):
