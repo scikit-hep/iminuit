@@ -68,11 +68,7 @@ Then you can run
 
 Note, however, that this only builds the package and does not install it.
 
-To let your editor find all C++ headers, build once with ``uv sync`` or ``pip install -e .``. This writes ``build/compile_commands.json``. clangd finds this file by itself. For the C/C++ extension of VS Code, add this to ``.vscode/settings.json``:
-
-.. code-block:: json
-
-    {"C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json"}
+To let your editor find all C++ headers, build once with ``uv sync`` or ``pip install -e .``. This writes ``build/compile_commands.json``, which clangd and VS Code (with the C/C++ extension) find without further configuration.
 
 If you need to debug the build, you can increase output by adding
 
