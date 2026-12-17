@@ -27,7 +27,7 @@ from typing import (
     SupportsIndex,
 )
 from collections.abc import Callable, Iterable, Collection, Sized
-from iminuit.typing import UserBound, Cost, CostVector
+from iminuit.typing import Cost, CostVector
 from iminuit._optional_dependencies import optional_module_for
 from numpy.typing import ArrayLike
 
@@ -290,7 +290,7 @@ class Minuit:
         return self._values
 
     @values.setter
-    def values(self, args: Iterable) -> None:
+    def values(self, args: float | Iterable) -> None:
         self._values[:] = args
 
     @property
@@ -309,7 +309,7 @@ class Minuit:
         return self._errors
 
     @errors.setter
-    def errors(self, args: Iterable) -> None:
+    def errors(self, args: float | Iterable) -> None:
         self._errors[:] = args
 
     @property
@@ -332,7 +332,7 @@ class Minuit:
         return self._fixed
 
     @fixed.setter
-    def fixed(self, args: Iterable) -> None:
+    def fixed(self, args: bool | Iterable) -> None:
         self._fixed[:] = args
 
     @property
@@ -1065,7 +1065,7 @@ class Minuit:
         ncall: int | None = None,
         hess: Any = None,
         hessp: Any = None,
-        constraints: Iterable = None,
+        constraints: Iterable | None = None,
         options: dict[str, Any] | None = None,
     ) -> Minuit:
         """
@@ -1459,7 +1459,7 @@ class Minuit:
 
         return self
 
-    def visualize(self, plot: Callable = None, **kwargs):
+    def visualize(self, plot: Callable | None = None, **kwargs):
         """
         Visualize agreement of current model with data (requires matplotlib).
 
@@ -1581,7 +1581,7 @@ class Minuit:
     def minos(
         self,
         *parameters: int | str,
-        cl: float = None,
+        cl: float | None = None,
         ncall: int | None = None,
     ) -> Minuit:
         """
@@ -1693,8 +1693,8 @@ class Minuit:
         vname: int | str,
         *,
         size: int = 30,
-        bound: float | UserBound = 2,
-        grid: ArrayLike = None,
+        bound: float | tuple[float, float] = 2,
+        grid: ArrayLike | None = None,
         subtract_min: bool = False,
         ncall: int = 0,
         iterate: int = 5,
@@ -1836,8 +1836,8 @@ class Minuit:
         vname: int | str,
         *,
         size: int = 100,
-        bound: float | UserBound = 2,
-        grid: ArrayLike = None,
+        bound: float | tuple[float, float] = 2,
+        grid: ArrayLike | None = None,
         subtract_min: bool = False,
     ) -> tuple[np.ndarray, np.ndarray]:
         r"""
@@ -1975,7 +1975,7 @@ class Minuit:
         *,
         size: int = 50,
         bound: float | Iterable[tuple[float, float]] = 2,
-        grid: tuple[ArrayLike, ArrayLike] = None,
+        grid: tuple[ArrayLike, ArrayLike] | None = None,
         subtract_min: bool = False,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         r"""
@@ -2107,7 +2107,7 @@ class Minuit:
         x: int | str,
         y: int | str,
         *,
-        cl: float = None,
+        cl: float | None = None,
         size: int = 100,
         interpolated: int = 0,
         experimental: bool = False,
@@ -2235,7 +2235,7 @@ class Minuit:
         x: int | str,
         y: int | str,
         *,
-        cl: float | ArrayLike = None,
+        cl: float | ArrayLike | None = None,
         size: int = 100,
         interpolated: int = 0,
         experimental: bool = False,
@@ -2302,7 +2302,7 @@ class Minuit:
     def draw_mnmatrix(
         self,
         *,
-        cl: float | ArrayLike = None,
+        cl: float | ArrayLike | None = None,
         size: int = 100,
         experimental: bool = False,
         figsize=None,
@@ -2438,7 +2438,7 @@ class Minuit:
 
     def interactive(
         self,
-        plot: Callable = None,
+        plot: Callable | None = None,
         raise_on_exception=False,
         **kwargs,
     ):
@@ -2515,7 +2515,7 @@ class Minuit:
         return self._var2pos[key], key
 
     def _normalize_bound(
-        self, vname: str, bound: float | UserBound | tuple[float, float]
+        self, vname: str, bound: float | tuple[float, float]
     ) -> tuple[float, float]:
         if isinstance(bound, Iterable):
             return mutil._normalize_limit(bound)

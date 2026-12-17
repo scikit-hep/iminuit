@@ -754,7 +754,9 @@ class CostSum(Cost, ABCSequence):
         return self._items.__getitem__(key)
 
     def visualize(
-        self, args: Sequence[float], component_kwargs: dict[int, dict[str, Any]] = None
+        self,
+        args: Sequence[float],
+        component_kwargs: dict[int, dict[str, Any]] | None = None,
     ):
         """
         Visualize data and model agreement (requires matplotlib).
@@ -2333,6 +2335,8 @@ class LeastSquares(MaskedCostWithPulls):
             it is interpreted as the point locations.
         """
         from matplotlib import pyplot as plt
+
+        args = _norm(args)
 
         if self._ndim > 1:
             raise ValueError("visualize is not implemented for multi-dimensional data")

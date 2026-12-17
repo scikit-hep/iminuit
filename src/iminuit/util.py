@@ -314,7 +314,7 @@ class Matrix(np.ndarray):
         if isinstance(key, slice):
             # slice returns square matrix
             sl = trafo(key)
-            sub = super().__getitem__((sl, sl))
+            sub: Any = super().__getitem__((sl, sl))
             positions = range(len(self))[sl]
         elif isinstance(key, Iterable) and not isinstance(
             key, (str, tuple, np.ndarray)
@@ -322,7 +322,7 @@ class Matrix(np.ndarray):
             # iterable returns square matrix
             key = list(key)
             if key and all(isinstance(k, (bool, np.bool_)) for k in key):
-                positions = list(np.flatnonzero(key))
+                positions = [i for i, k in enumerate(key) if k]
             else:
                 positions = [trafo(k) for k in key]
             sub = super().__getitem__(np.ix_(positions, positions))
