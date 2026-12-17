@@ -241,6 +241,26 @@ def test_g2_used_when_hessian_provided():
     assert len(g2_calls) == m.ng2
 
 
+def test_hessian_without_g2():
+    # https://github.com/scikit-hep/iminuit/issues/1250
+    def cost(x, y):
+        return x**4 - x**2 + y**2
+
+    def grad(x, y):
+        return (4 * x**3 - 2 * x, 2 * y)
+
+    def hessian(x, y):
+        return ((12 * x**2 - 2, 0.0), (0.0, 2.0))
+
+    # Start with negative curvature, where Minuit2 needs second derivatives.
+    m = Minuit(cost, 0.1, 1.0, grad=grad, hessian=hessian)
+    m.migrad()
+
+    assert m.valid
+    assert m.fval == pytest.approx(-0.25, abs=1e-4)
+    assert m.nhessian > 0
+
+
 def test_lambda():
     func_test_helper(lambda x, y: func0(x, y))
 
