@@ -25,6 +25,36 @@ What effect has setting limits on the parameter uncertainties?
 
 The MINUIT2 user's guide explains all about it, see pages 6-8 and 38-40.
 
+Near a parameter limit, an accurate covariance matrix can still give a
+symmetric HESSE interval that extends outside the allowed range. For example,
+consider a least-squares fit to one observation, 0.2, with unit uncertainty
+and a non-negative parameter.
+
+.. code-block:: python
+
+    from iminuit import Minuit
+
+
+    def chi2(x):
+        return (x - 0.2) ** 2
+
+
+    m = Minuit(chi2, x=0.5)
+    m.errordef = Minuit.LEAST_SQUARES
+    m.limits["x"] = (0, None)
+    m.migrad().hesse()
+    print(m.valid, m.fmin.has_accurate_covar)  # True True
+    print(f"{m.values['x'] - m.errors['x']:.2f}")  # -0.69
+
+    m.minos("x")
+    err = m.merrors["x"]
+    print(err.lower_valid, err.at_lower_limit)  # True True
+
+The lower MINOS scan ends at zero, where the cost has risen by only about
+0.04. The upper scan reaches the target rise of 1 near 1.2. Check the limit
+flags alongside the scan validity flags when interpreting the result. A scan
+can report success after reaching a parameter limit before the target rise.
+
 I want to cite iminuit in my paper. Help?
 ------------------------------------------------
 
