@@ -2,7 +2,8 @@ from iminuit.util import describe, make_func_code
 from iminuit.typing import Annotated, Gt, Lt, Ge, Le, Interval
 from math import ldexp
 import platform
-from functools import wraps
+import functools
+from functools import wraps, partial
 import pytest
 import numpy as np
 from numpy.typing import NDArray
@@ -337,3 +338,63 @@ def test_keyword_only():
 
     assert describe(f) == ["x"]
     assert describe(f, annotations=True) == {"x": None}
+
+
+def _logpdf(x, mu, offset, sigma=1.0):
+    return x
+
+
+def _f4(x, a, b, c):
+    return x
+
+
+def _kwonly(x, a, b, *, k=2):
+    return x
+
+
+@pytest.mark.parametrize(
+    "fn, hidden",
+    [
+        (lambda: partial(_f4, b=1), "'c'"),
+        (lambda: partial(_logpdf, offset=0.0), "'sigma'"),
+        (lambda: partial(partial(_logpdf, offset=0.0)), "'sigma'"),
+    ],
+)
+def test_partial_keyword_hides_parameters(fn, hidden):
+    with pytest.raises(ValueError, match=hidden):
+        describe(fn())
+
+
+def test_partial_keyword_hides_parameters_nested_with_attribute():
+    # an attribute on the inner partial prevents CPython from flattening the layers
+    inner = partial(_logpdf, offset=0.0)
+    inner.label = "Gaussian"
+    with pytest.raises(ValueError, match="'sigma'"):
+        describe(partial(inner))
+
+
+def test_partial_keyword_ok():
+    inner = partial(_logpdf, offset=0.0)
+    inner.label = "Gaussian"
+    assert describe(partial(inner, sigma=1.0)) == ["x", "mu"]
+    assert describe(partial(_f4, c=1)) == ["x", "a", "b"]
+    assert describe(partial(_kwonly, b=1)) == ["x", "a"]
+    assert describe(partial(_f4, 0)) == ["a", "b", "c"]
+
+
+@pytest.mark.skipif(
+    not hasattr(functools, "Placeholder"), reason="requires Python 3.14+"
+)
+def test_partial_placeholder_ok():
+    # binding offset positionally with Placeholder keeps sigma as a fit parameter
+    p = partial(_logpdf, functools.Placeholder, functools.Placeholder, 0.0)
+    assert describe(p) == ["x", "mu", "sigma"]
+
+
+def test_partial_keyword_with_explicit_signature():
+    # the partial provides __signature__, while the wrapped builtin has none
+    from inspect import Parameter, Signature
+
+    f = partial(max, 0.0, key=abs)
+    f.__signature__ = Signature([Parameter("x", Parameter.POSITIONAL_OR_KEYWORD)])
+    assert describe(f) == ["x"]

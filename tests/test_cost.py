@@ -14,6 +14,7 @@ from iminuit.cost import (
     NormalConstraint,
     Template,
     multinomial_chi2,
+    poisson_chi2,
     PerformanceWarning,
 )
 from iminuit.util import describe
@@ -79,9 +80,17 @@ def expon_cdf(x, a):
         return -np.expm1(-x / a)
 
 
+def expon_cdf_grad(x, a):
+    return np.array([-np.exp(-x / a) * x / a**2])
+
+
 def scaled_expon_cdf(x, n, a):
     with np.errstate(over="ignore"):
         return n * -np.expm1(-x / a)
+
+
+def scaled_expon_cdf_grad(x, n, a):
+    return np.vstack((expon_cdf(x, a), n * expon_cdf_grad(x, a)))
 
 
 def numerical_cost_gradient(fcn):
@@ -744,7 +753,7 @@ def test_BinnedNLL_negative_weights(use_grad):
     xe = [0.0, 1.41453733, 2.82907465, 4.24361198, 5.6581493, 7.07268663]
 
     w = np.transpose((n, vn))
-    c = BinnedNLL(w, xe, expon_cdf, grad=numerical_model_gradient(expon_cdf))
+    c = BinnedNLL(w, xe, expon_cdf, grad=expon_cdf_grad)
 
     if use_grad:
         ref = numerical_cost_gradient(c)
@@ -841,6 +850,7 @@ def test_BinnedNLL_ndof_zero():
 
 @pytest.mark.parametrize("use_grad", (False, True))
 def test_BinnedNLL_2D(use_grad):
+    norm = pytest.importorskip("scipy.stats").norm
     truth = (0.1, 0.2, 0.3, 0.4)
     x, y = mvnorm(*truth).rvs(size=1000, random_state=1).T
 
@@ -849,7 +859,15 @@ def test_BinnedNLL_2D(use_grad):
     def model(xy, mux, muy, sx, sy):
         return mvnorm(mux, muy, sx, sy).cdf(xy.T)
 
-    cost = BinnedNLL(w, (xe, ye), model, grad=numerical_model_gradient(model))
+    def model_grad(xy, mux, muy, sx, sy):
+        x, y = xy
+        zx = (x - mux) / sx
+        zy = (y - muy) / sy
+        dx = -norm.pdf(zx) * norm.cdf(zy) / sx
+        dy = -norm.pdf(zy) * norm.cdf(zx) / sy
+        return np.array([dx, dy, zx * dx, zy * dy])
+
+    cost = BinnedNLL(w, (xe, ye), model, grad=model_grad)
     assert cost.ndata == np.prod(w.shape)
 
     if use_grad:
@@ -1140,9 +1158,7 @@ def test_ExtendedBinnedNLL_negative_weights(use_grad):
     xe = [0.0, 1.41453733, 2.82907465, 4.24361198, 5.6581493, 7.07268663]
 
     w = np.transpose((n, vn))
-    c = ExtendedBinnedNLL(
-        w, xe, scaled_expon_cdf, grad=numerical_model_gradient(scaled_expon_cdf)
-    )
+    c = ExtendedBinnedNLL(w, xe, scaled_expon_cdf, grad=scaled_expon_cdf_grad)
 
     if use_grad:
         ref = numerical_cost_gradient(c)
@@ -1370,6 +1386,22 @@ def test_LeastSquares_input_types(x):
     assert_equal(cost.x, x)
     assert_equal(cost.y, y)
     assert cost(1, 2) == 0
+
+
+@pytest.mark.parametrize(
+    "residual, expected, derivative",
+    [(1e-10, 1e-20, -2e-10), (-1e160, 2e160, 2.0)],
+)
+def test_LeastSquares_soft_l1_extreme_residuals(residual, expected, derivative):
+    def model(x, a):
+        return np.full_like(x, a)
+
+    def grad(x, a):
+        return np.ones((1, len(x)))
+
+    cost = LeastSquares([0.0], [residual], 1, model, loss="soft_l1", grad=grad)
+    assert_allclose(cost(0.0), expected)
+    assert_allclose(cost.grad(0.0), [derivative])
 
 
 def test_LeastSquares_name():
@@ -1986,6 +2018,47 @@ def test_NormalConstraint_pickle():
     assert_equal(c.covariance, c2.covariance)
 
 
+@pytest.mark.parametrize("initial_full", (False, True))
+@pytest.mark.parametrize("target_full", (False, True))
+@pytest.mark.parametrize("dtype", (np.float32, np.float64))
+def test_NormalConstraint_covariance_representation(initial_full, target_full, dtype):
+    initial = np.array([[4.0, 1.0], [1.0, 9.0]]) if initial_full else [2.0, 3.0]
+    target = np.array([[2.0, 0.5], [0.5, 3.0]]) if target_full else np.array([2.0, 3.0])
+    c = NormalConstraint(("a", "b"), [1.0, 2.0], np.asarray(initial, dtype=dtype))
+    previous = c.covariance
+    original = target.copy()
+    c.covariance = target
+    expected_cov = target if target_full else np.diag(target)
+    precision = np.linalg.inv(expected_cov)
+    delta = np.array([2.0, -1.0])
+    values = [1.0, 2.0] + delta
+    assert_allclose(c(*values), delta @ precision @ delta)
+    assert_allclose(c.grad(*values), 2 * precision @ delta)
+    assert_equal(c.covariance, target)
+    assert c.covariance.dtype == dtype
+    if initial_full == target_full:
+        assert c.covariance is previous
+    assert_equal(target, original)
+    target[...] = 99
+    assert_equal(c.covariance, original)
+
+
+def test_NormalConstraint_covariance_broadcast_and_failed_assignment():
+    c = NormalConstraint(("a", "b"), [1.0, 2.0], [2.0, 3.0])
+    c.covariance = 4
+    assert_equal(c.covariance, [4, 4])
+    c.covariance = [[2.0, 0.5], [0.5, 3.0]]
+    cov = c.covariance.copy()
+    value = c(3, 1)
+    grad = c.grad(3, 1)
+    for invalid in (np.ones((3, 3)), np.ones((2, 2, 2)), [[1, 1], [1, 1]]):
+        with pytest.raises(ValueError):
+            c.covariance = invalid
+        assert_equal(c.covariance, cov)
+        assert_allclose(c(3, 1), value)
+        assert_allclose(c.grad(3, 1), grad)
+
+
 def test_NormalConstraint_does_not_modify_inputs():
     value = np.array([1.0, 2.0])
     error = np.array([3.0, 4.0])
@@ -2085,6 +2158,15 @@ def test_NormalConstraint_bad_input_6():
 dtypes_to_test = [np.float32]
 if hasattr(np, "float128"):  # not available on all platforms
     dtypes_to_test.append(np.float128)
+
+
+@pytest.mark.parametrize("mu_dtype", [None, np.float64])
+@pytest.mark.parametrize("dtype, count", [(np.uint8, 250), (np.int16, 32722)])
+def test_poisson_chi2_small_integer_dtypes(dtype, count, mu_dtype):
+    n = np.array([count], dtype=dtype)
+    mu = np.array([count + 1], dtype=mu_dtype or dtype)
+    expected = 2 * (1 - count * np.log1p(1 / count))
+    assert_allclose(poisson_chi2(n, mu), expected, atol=1e-9)
 
 
 def test_multinomial_chi2():

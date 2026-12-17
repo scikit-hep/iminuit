@@ -54,14 +54,11 @@ jobs:
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: ${{ github.job }}-${{ matrix.os }}-${{ matrix.python-version }}
-      - uses: rui314/setup-mold@v1
-        if: runner.os == 'Linux'
-      - uses: astral-sh/setup-uv@v10.3.3
-      - uses: actions/setup-python@v7
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: ${{ matrix.python-version }}
-          allow-prereleases: true
+          activate-environment: true
       # the test dependency group is not used here to test minimum (faster)
       # cov workflow runs all tests
-      - run: uv pip install --system . pytest pytest-xdist ${{ matrix.installs }}
+      - run: uv pip install . pytest pytest-xdist ${{ matrix.installs }}
       - run: pytest -n 3

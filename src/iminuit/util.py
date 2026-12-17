@@ -9,6 +9,7 @@ import inspect
 import operator
 import importlib.util
 from collections import OrderedDict
+from functools import partial
 from argparse import Namespace
 from iminuit import _repr_html, _repr_text, _deprecated
 from iminuit.typing import Key, UserBound, Cost, CostVector
@@ -383,7 +384,9 @@ class Matrix(np.ndarray):
         """
         a = self.copy()
         d = np.diag(a) ** 0.5
-        a /= np.outer(d, d) + 1e-100
+        # Leave fixed parameters at zero without perturbing small variances.
+        d[d == 0] = 1
+        a /= np.outer(d, d)
         return a
 
     def __repr__(self):
@@ -1302,6 +1305,8 @@ def _describe_impl_inspect(callable):
     except ValueError:  # raised when used on built-in function
         return {}
 
+    _check_partial_keywords(callable, signature)
+
     r = {}
     for name, par in signature.parameters.items():
         # stop when variable number of arguments is encountered
@@ -1315,6 +1320,47 @@ def _describe_impl_inspect(callable):
             break
         r[name] = _get_limit(par.annotation)
     return r
+
+
+def _check_partial_keywords(callable, signature):
+    # Binding an argument by keyword with functools.partial turns all following
+    # parameters into keyword-only parameters. iminuit calls the function with
+    # positional arguments and ignores keyword-only parameters, so these would
+    # silently disappear (or be fixed to their default values). See #1107.
+    if not isinstance(callable, partial):
+        return
+    bound = set()
+    func = callable
+    while isinstance(func, partial):
+        bound.update(func.keywords)
+        func = func.func
+    if not bound:
+        return
+    try:
+        original = inspect.signature(func).parameters
+    except (TypeError, ValueError):
+        # partial may carry its own __signature__ while the wrapped callable has none
+        return
+    hidden = [
+        name
+        for name, par in signature.parameters.items()
+        if par.kind is inspect.Parameter.KEYWORD_ONLY
+        and name not in bound
+        and name in original
+        and original[name].kind is not inspect.Parameter.KEYWORD_ONLY
+    ]
+    if hidden:
+        names = ", ".join(repr(x) for x in hidden)
+        bound_names = ", ".join(repr(x) for x in sorted(bound))
+        msg = (
+            f"functools.partial binds {bound_names} by keyword, which turns the "
+            f"following parameters into keyword-only parameters: {names}. iminuit "
+            "calls the function with positional arguments, so these parameters "
+            "cannot be fitted. Bind the arguments positionally (on Python 3.14+ with "
+            "functools.Placeholder), bind all parameters that follow them as well, "
+            "or use a lambda or a wrapper function instead."
+        )
+        raise ValueError(msg)
 
 
 def _describe_impl_docstring(callable):

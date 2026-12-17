@@ -1,5 +1,6 @@
 import pytest
 from iminuit import minimize
+from iminuit._core import MnPrint
 import numpy as np
 from numpy.testing import assert_allclose, assert_equal
 
@@ -67,6 +68,27 @@ def test_disp(capsys):
     assert capsys.readouterr()[0] == ""
     minimize(lambda x: np.sum(x**2), 0, options={"disp": True})
     assert capsys.readouterr()[0] != ""
+
+
+@pytest.mark.parametrize("level", (0, 1))
+@pytest.mark.parametrize("disp", (False, True))
+def test_disp_restores_print_level(level, disp):
+    # the print level is global, so minimize must not change it for later fits
+    def failing(x):
+        raise ZeroDivisionError
+
+    prev = MnPrint.global_level
+    try:
+        MnPrint.global_level = level
+
+        minimize(func, (1, 1, 1), options={"disp": disp})
+        assert MnPrint.global_level == level
+
+        with pytest.raises(ZeroDivisionError):
+            minimize(failing, 0, options={"disp": disp})
+        assert MnPrint.global_level == level
+    finally:
+        MnPrint.global_level = prev
 
 
 def test_hessinv():

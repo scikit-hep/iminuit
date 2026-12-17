@@ -20,7 +20,7 @@ from iminuit._core import (
     MnUserParameterState,
     FunctionMinimum,
 )
-from iminuit.warnings import ErrordefAlreadySetWarning, IMinuitWarning
+from iminuit.warnings import ErrordefAlreadySetWarning
 import numpy as np
 from typing import (
     Any,
@@ -556,6 +556,9 @@ class Minuit:
         g2 : callable, bool, or None, optional
             Analog to grad, but computes G2, the diagonal of the hessian matrix. If None
             (default), Minuit will call the function :func:`iminuit.util.g2` on `fcn`.
+            If both `g2` and `hessian` are available, MIGRAD uses the Hessian to
+            initialize curvature and may still call `g2` during a line search for
+            negative curvature.
         hessian : callable, bool, or None, optional
             Analog to grad, but computes the Hessian matrix. The Hessian matrix must be
             a square symmetric matrix. Returning numpy arrays is the most efficient
@@ -728,13 +731,6 @@ class Minuit:
 
         if hessian is not None and not isinstance(hessian, CostVector):
             raise ValueError("provided hessian function is not a CostVector")
-
-        if hessian is not None and g2 is not None:
-            warnings.warn(
-                "hessian overrides g2, passing g2 has no effect",
-                IMinuitWarning,
-                stacklevel=2,
-            )
 
         self._fcn = FCN(
             fcn,
@@ -1610,7 +1606,7 @@ class Minuit:
             For convenience, values cl >= 1 are interpreted as the probability
             content of a central symmetric interval covering that many standard
             deviations of a normal distribution. For example, cl=1 is
-            interpreted as about 68.3 %, and cl=2 as 84.3 %, and so on. Using
+            interpreted as about 68.3 %, and cl=2 as 95.4 %, and so on. Using
             values other than 0.68, 0.9, 0.95, 0.99, 1, 2, 3, 4, 5 require the
             scipy module.
         ncall : int or None, optional
@@ -2151,7 +2147,7 @@ class Minuit:
             confidence level (a probability). For convenience, values cl >= 1 are
             interpreted as the probability content of a central symmetric interval
             covering that many standard deviations of a normal distribution. For
-            example, cl=1 is interpreted as 68.3 %, and cl=2 is 84.3 %, and so on. Using
+            example, cl=1 is interpreted as 68.3 %, and cl=2 is 95.4 %, and so on. Using
             values other than 0.68, 0.9, 0.95, 0.99, 1, 2, 3, 4, 5 require the scipy
             module.
         size : int, optional

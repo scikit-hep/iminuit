@@ -31,12 +31,12 @@ jobs:
     - uses: hendrikmuhs/ccache-action@v1.2
       with:
         create-symlink: true
-    - uses: actions/setup-python@v7
+    - run: sudo apt-get install pandoc
+    - uses: astral-sh/setup-uv@v10.4.0
       with:
         python-version: "3.11"
-    - run: sudo apt-get install pandoc
-    - uses: astral-sh/setup-uv@v10.3.3
-    - run: uv pip install --system nox
+        activate-environment: true
+    - run: uv pip install nox
     - run: nox -s doc
     - uses: actions/upload-pages-artifact@v5
       with:

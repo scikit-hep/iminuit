@@ -10,7 +10,7 @@ maintainers = [{ name = "Hans Dembinski", email = "hans.dembinski@gmail.com" }]
 readme = "README.rst"
 requires-python = ">=3.10"
 license = "MIT AND LGPL-2.1-or-later"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "extern/Minuit2/LICENSE", "extern/Minuit2/LGPL2_1.txt"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
@@ -95,15 +95,14 @@ dev = [{ include-group = "test" }, { include-group = "doc" }]
 [tool.scikit-build]
 minimum-version = "build-system.requires"
 build-dir = "build/{wheel_tag}"
-sdist.exclude = ["extern/root"]
-sdist.include = [
-    "extern/root/math/minuit2/inc",
-    "extern/root/math/minuit2/src",
-    "extern/root/math/mathcore/inc/Math/Util.h",
-    "extern/root/math/mathcore/inc/Math/Types.h",
-    "extern/root/math/mathcore/src/Util.cxx",
-    "extern/root/core/foundation/inc",
+sdist.exclude = [
+    "extern/Minuit2/.ci",
+    "extern/Minuit2/.github",
+    "extern/Minuit2/doc",
+    "extern/Minuit2/examples",
+    "extern/Minuit2/test",
 ]
+install.components = ["python"]
 ## Uncomment to debug C++
 # cmake.build-type = "DEBUG"
 ## Uncomment to debug C++ build
@@ -189,6 +188,9 @@ test-command = "python -m pytest {package}/tests"
 # this makes sure that we build only on platforms that have a corresponding numpy wheel
 UV_ONLY_BINARY = ":all:"
 PIP_ONLY_BINARY = ":all:"
+
+[tool.cibuildwheel.pyodide]
+config-settings = { "cmake.define.PYBIND11_USE_CROSSCOMPILING" = "ON" }
 
 [tool.cibuildwheel.ios]
 build-frontend = "build"
