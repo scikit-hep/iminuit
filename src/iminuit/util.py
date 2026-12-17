@@ -384,7 +384,9 @@ class Matrix(np.ndarray):
         """
         a = self.copy()
         d = np.diag(a) ** 0.5
-        a /= np.outer(d, d) + 1e-100
+        # Leave fixed parameters at zero without perturbing small variances.
+        d[d == 0] = 1
+        a /= np.outer(d, d)
         return a
 
     def __repr__(self):

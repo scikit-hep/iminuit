@@ -153,6 +153,15 @@ def test_FixedView_comparison_with_broadcasting():
     assert f != False
 
 
+def test_Matrix_correlation_small_variances():
+    m = util.Matrix(("x", "y", "fixed"))
+    m[:] = [[4e-120, -1e-120, 0], [-1e-120, 1e-120, 0], [0, 0, 0]]
+    with np.errstate(divide="raise", invalid="raise"):
+        c = m.correlation()
+    assert_allclose(c, [[1, -0.5, 0], [-0.5, 1, 0], [0, 0, 0]])
+    assert m["x", "y"] == -1e-120
+
+
 def test_Matrix():
     m = util.Matrix(("a", "b"))
     m[:] = [[1, 2], [2, 8]]
