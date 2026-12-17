@@ -27,7 +27,7 @@ from typing import (
     SupportsIndex,
 )
 from collections.abc import Callable, Iterable, Collection, Sized
-from iminuit.typing import UserBound, Cost, CostVector
+from iminuit.typing import Cost, CostVector
 from iminuit._optional_dependencies import optional_module_for
 from numpy.typing import ArrayLike
 
@@ -1693,7 +1693,7 @@ class Minuit:
         vname: int | str,
         *,
         size: int = 30,
-        bound: float | UserBound | tuple[float, float] = 2,
+        bound: float | tuple[float, float] = 2,
         grid: ArrayLike | None = None,
         subtract_min: bool = False,
         ncall: int = 0,
@@ -1836,7 +1836,7 @@ class Minuit:
         vname: int | str,
         *,
         size: int = 100,
-        bound: float | UserBound | tuple[float, float] = 2,
+        bound: float | tuple[float, float] = 2,
         grid: ArrayLike | None = None,
         subtract_min: bool = False,
     ) -> tuple[np.ndarray, np.ndarray]:
@@ -2519,7 +2519,7 @@ class Minuit:
         return self._var2pos[key], key
 
     def _normalize_bound(
-        self, vname: str, bound: float | UserBound | tuple[float, float]
+        self, vname: str, bound: float | tuple[float, float]
     ) -> tuple[float, float]:
         if isinstance(bound, Iterable):
             return mutil._normalize_limit(bound)

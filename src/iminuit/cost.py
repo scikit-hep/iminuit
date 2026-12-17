@@ -2315,7 +2315,7 @@ class LeastSquares(MaskedCostWithPulls):
         return len(self._masked)
 
     def visualize(
-        self, args: Sequence[float], model_points: int | Sequence[float] = 0
+        self, args: ArrayLike, model_points: int | Sequence[float] = 0
     ) -> tuple[tuple[NDArray, NDArray, NDArray], tuple[NDArray, NDArray]]:
         """
         Visualize data and model agreement (requires matplotlib).
@@ -2333,6 +2333,8 @@ class LeastSquares(MaskedCostWithPulls):
             it is interpreted as the point locations.
         """
         from matplotlib import pyplot as plt
+
+        args = np.array(args, dtype=float, ndmin=1)
 
         if self._ndim > 1:
             raise ValueError("visualize is not implemented for multi-dimensional data")
