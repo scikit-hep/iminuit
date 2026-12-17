@@ -103,6 +103,10 @@ void bind_userparameterstate(py::module m) {
       .def_property_readonly("has_covariance", &MnUserParameterState::HasCovariance)
 
       .def_property_readonly("trafo", &MnUserParameterState::Trafo)
+      .def_property(
+          "precision",
+          [](const MnUserParameterState& self) { return self.Precision().Eps(); },
+          [](MnUserParameterState& self, double eps) { self.SetPrecision(eps); })
 
       .def("__len__", size)
       .def("__getitem__", getitem)

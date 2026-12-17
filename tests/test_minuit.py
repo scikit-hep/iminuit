@@ -1590,6 +1590,18 @@ def test_precision():
     assert fm3.edm == fm1.edm
 
 
+def test_hesse_with_precision():
+    def cost(x, y):
+        # single precision rounds the result to multiples of about 6e-5
+        return float(np.float32(1000 + (10 * (x - 1)) ** 2 + (20 * (y - 2)) ** 2))
+
+    m = Minuit(cost, x=1, y=2)
+    m.errordef = 1
+    m.precision = 1e-7
+    m.hesse()
+    assert_allclose(m.errors, (0.1, 0.05), rtol=1e-2)
+
+
 @pytest.mark.parametrize("grad", (None, func0_grad))
 def test_scan(grad):
     m = Minuit(func0, x=0, y=0, grad=grad)
