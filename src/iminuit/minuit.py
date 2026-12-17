@@ -1555,6 +1555,9 @@ class Minuit:
 
         # update _fmin with Hesse
         hesse = MnHesse(self.strategy)
+        if self._precision is not None:
+            # a FunctionMinimum does not store the precision, so set it here
+            fm.state.precision = self._precision
 
         t = mutil._Timer(self._fmin)
         with t:
