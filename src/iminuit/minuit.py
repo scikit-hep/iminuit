@@ -2594,8 +2594,7 @@ class Minuit:
         # a limit that arcsin is numerically unreliable, SinParameterTransformation
         # silently moves it inwards (by about 2**-20 of the range),
         # which can be far from the requested value if the range is huge (see #1106).
-        # Start values exactly at a limit are common and intentional, so they are
-        # not reported here.
+        # Start values exactly at a limit are moved as well, so they are reported too.
         # The transformation uses Minuit2's default machine precision, independent
         # of Minuit.precision.
         eps2 = 2 * np.sqrt(4 * np.finfo(float).eps)
@@ -2603,7 +2602,7 @@ class Minuit:
             if p.is_fixed or not (p.has_lower_limit and p.has_upper_limit):
                 continue
             lo, hi, x = p.lower_limit, p.upper_limit, p.value
-            if not (lo < x < hi):
+            if not (lo <= x <= hi):
                 continue
             yy = 2.0 * (x - lo) / (hi - lo) - 1.0
             if yy * yy > 1.0 - eps2:
