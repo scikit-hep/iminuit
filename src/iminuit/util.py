@@ -1414,6 +1414,9 @@ def _describe_impl_docstring(callable):
     except ValueError:
         pass
 
+    # **kwargs is not a parameter
+    items = [x for x in items if not x.startswith("**")]
+
     #   "iterable", "*", "default=obj", "key=func"
     #   "arg1", "arg2", "*", "key=func"
     #   "int ncall_me =10000", "resume=True", "int nsplit=1"
