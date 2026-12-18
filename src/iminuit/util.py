@@ -1849,4 +1849,5 @@ def _make_finite(x: float) -> float:
 def _widget_guess_initial_step(val: float, vmin: float, vmax: float) -> float:
     if np.isfinite(vmin) and np.isfinite(vmax):
         return 1e-2 * (vmax - vmin)
-    return 1e-2
+    # without a finite range, scale the step with the value
+    return 1e-2 * abs(val) if val != 0 else 1e-2

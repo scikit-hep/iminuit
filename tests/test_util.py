@@ -919,3 +919,18 @@ def test_is_jupyter_1():
 )
 def test_is_jupyter_2(mock_ipython):
     assert util.is_jupyter() is True
+
+
+@pytest.mark.parametrize(
+    "val,vmin,vmax,expected",
+    [
+        (1.5, 0.0, 10.0, 0.1),
+        (1.5, -np.inf, np.inf, 0.015),
+        (-200.0, -np.inf, np.inf, 2.0),
+        (1e-6, 0.0, np.inf, 1e-8),
+        (0.0, -np.inf, np.inf, 0.01),
+    ],
+)
+def test_widget_guess_initial_step(val, vmin, vmax, expected):
+    # see item 45 in #1192: without limits the step must scale with the value
+    assert util._widget_guess_initial_step(val, vmin, vmax) == pytest.approx(expected)
