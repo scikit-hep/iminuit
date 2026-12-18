@@ -183,6 +183,18 @@ def test_from_docstring_4():
     assert describe(f) == ["a", "b"]
 
 
+def test_from_docstring_5():
+    # see item 27 in #1192
+    def f(*args, **kwargs):
+        """f(x, y, **kwargs) -> value"""
+
+    def g(*args, **kwargs):
+        """g(**kwargs)"""
+
+    assert describe(f) == ["x", "y"]
+    assert describe(g) == []
+
+
 def test_from_bad_docstring_2():
     def foo(*args):
         """foo is some function"""
