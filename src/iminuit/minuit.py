@@ -1559,10 +1559,15 @@ class Minuit:
             # a FunctionMinimum does not store the precision, so set it here
             fm.state.precision = self._precision
 
+        # tol and errordef may have changed since the minimum was found
+        edm_goal = self._edm_goal(
+            migrad_factor=self._fmin.algorithm not in ("Simplex", "Scan")
+        )
+
         t = mutil._Timer(self._fmin)
         with t:
             # ncall = 0 tells C++ Minuit to use its internal heuristic
-            hesse(self._fcn, fm, replace_none(ncall, 0), self._fmin.edm_goal)
+            hesse(self._fcn, fm, replace_none(ncall, 0), edm_goal)
 
         self._last_state = fm.state
         self._fmin = mutil.FMin(
@@ -1573,7 +1578,7 @@ class Minuit:
             self.ng2,
             self.nhessian,
             self.ndof,
-            self._fmin.edm_goal,
+            edm_goal,
             t.value,
         )
 
