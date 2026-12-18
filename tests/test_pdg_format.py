@@ -115,6 +115,13 @@ def test_term_format():
     assert ft(2.3456, 0.355) == "2.3 ± 0.4"
     assert ft(2.3456, 0.949) == "2.3 ± 0.9"
     assert ft(2.3456, 0.95) == "2.3 ± 1.0"
+    # see item 31 in #1192: the rule looks at the three highest order digits of the
+    # error as they are, 0.3549 has the digits 354 and 0.9499 has 949
+    assert ft(2.3456, 0.3549) == "2.35 ± 0.35"
+    assert ft(2.3456, 0.9499) == "2.3 ± 0.9"
+    # and the error is rounded once, not first to three digits and then to two
+    assert ft(2.3456, 0.3446) == "2.35 ± 0.34"
+    assert ft(2.3456, 0.1254) == "2.35 ± 0.13"
     assert ft(2.3456, 0.999) == "2.3 ± 1.0"
 
     assert ft(2.3456, 1) == "2.3 ± 1.0"
