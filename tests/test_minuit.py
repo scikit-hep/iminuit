@@ -2223,3 +2223,58 @@ def test_keyword_cost_function_errordef():
 
     m = Minuit(Fcn(), a=1)
     assert m.errordef == Minuit.LIKELIHOOD
+
+
+def test_keyword_cost_function_attributes_are_forwarded():
+    # attributes of a keyword-only cost object stay visible to Minuit
+    class Fcn:
+        errordef = Minuit.LEAST_SQUARES
+        ndata = 5
+
+        def __init__(self):
+            self.grad_calls = 0
+            self.visualized = None
+
+        def __call__(self, *, a, b):
+            return (a - 1) ** 2 + (b - 2) ** 2
+
+        def grad(self, *, a, b):
+            self.grad_calls += 1
+            return np.array([2 * (a - 1), 2 * (b - 2)])
+
+        def visualize(self, args):
+            self.visualized = tuple(args)
+
+    fcn = Fcn()
+    m = Minuit(fcn, a=0, b=0)
+    m.migrad()
+    assert m.valid
+    assert_allclose(m.values, (1, 2), atol=1e-6)
+    assert fcn.grad_calls > 0
+    assert m.ndof == 3
+    m.visualize()
+    assert fcn.visualized == approx((1, 2), abs=1e-6)
+
+
+def test_keyword_only_cost_function_name():
+    def fcn(*, a: Annotated[float, 0:3], b):
+        return (a - 1) ** 2 + (b - 2) ** 2
+
+    # names select keyword parameters, in any order, and keep their limits
+    m = Minuit(fcn, 0, 0.5, name=("b", "a"))
+    assert m.parameters == ("b", "a")
+    assert m.limits["a"] == (0, 3)
+    m.migrad()
+    assert_allclose(m.values, (2, 1), atol=1e-3)
+
+    with pytest.raises(ValueError, match=r"\['x', 'y'\] are not keyword parameters"):
+        Minuit(fcn, 0, 0, name=("x", "y"))
+
+
+def test_keyword_cost_function_private_attribute():
+    def fcn(*, a):
+        return a**2
+
+    m = Minuit(fcn, a=1)
+    with pytest.raises(AttributeError):
+        m._fcn._fcn._missing

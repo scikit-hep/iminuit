@@ -919,3 +919,23 @@ def test_is_jupyter_1():
 )
 def test_is_jupyter_2(mock_ipython):
     assert util.is_jupyter() is True
+
+
+def test_keyword_call_signature():
+    def kw_only(*, a: Annotated[float, 0:1], b):
+        pass
+
+    def var_kw(**kwargs):
+        pass
+
+    def positional(a, *, b):
+        pass
+
+    def no_args():
+        pass
+
+    assert util._keyword_call_signature(kw_only) == ({"a": (0, 1), "b": None}, False)
+    assert util._keyword_call_signature(var_kw) == ({}, True)
+    assert util._keyword_call_signature(positional) is None
+    assert util._keyword_call_signature(no_args) is None
+    assert util._keyword_call_signature(max) is None  # no signature

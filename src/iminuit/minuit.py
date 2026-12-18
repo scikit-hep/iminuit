@@ -673,7 +673,17 @@ class Minuit:
             keyword_call = mutil._keyword_call_signature(fcn)
         if keyword_call is not None:
             keyword_only, var_keyword = keyword_call
-            if keyword_only:
+            if name is not None and not var_keyword:
+                unknown = [n for n in name if n not in keyword_only]
+                if unknown:
+                    msg = (
+                        f"{unknown} are not keyword parameters of the function, "
+                        f"which accepts {list(keyword_only)}"
+                    )
+                    raise ValueError(msg)
+                # names select the keyword parameters, they don't rename them
+                annotated = {n: keyword_only[n] for n in name}
+            elif keyword_only:
                 annotated = keyword_only
             elif name is None and len(start) == 0:
                 # def f(**kwargs): parameter names come from the keywords
@@ -2775,16 +2785,26 @@ class Minuit:
 class _KeywordCall:
     # Wraps a cost function which accepts only keyword arguments, so that it can be
     # called with positional arguments like any other cost function. See #981.
-    __slots__ = ("_fcn", "_names", "errordef", "precision")
+    # Other attributes (errordef, ndata, visualize, ...) are looked up on the
+    # wrapped function, and a grad method is called with keywords as well.
 
     def __init__(self, fcn: Callable, names: tuple[str, ...]):
         self._fcn = fcn
         self._names = names
-        self.errordef = getattr(fcn, "errordef", 1.0)
-        self.precision = getattr(fcn, "precision", None)
+
+    def _kwargs(self, args):
+        return dict(zip(self._names, args, strict=True))
 
     def __call__(self, *args: float) -> float:
-        return self._fcn(**dict(zip(self._names, args, strict=True)))
+        return self._fcn(**self._kwargs(args))
+
+    def __getattr__(self, name: str):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        attr = getattr(self._fcn, name)
+        if name == "grad" and callable(attr):
+            return lambda *args: attr(**self._kwargs(args))
+        return attr
 
 
 def _make_init_state(
