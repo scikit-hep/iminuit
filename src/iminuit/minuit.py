@@ -668,6 +668,32 @@ class Minuit:
         del args
 
         annotated = mutil.describe(fcn, annotations=True)
+        keyword_call = None
+        if not array_call and not annotated:
+            keyword_call = mutil._keyword_call_signature(fcn)
+        if keyword_call is not None:
+            keyword_only, var_keyword = keyword_call
+            if name is not None and not var_keyword:
+                unknown = [n for n in name if n not in keyword_only]
+                if unknown:
+                    msg = (
+                        f"{unknown} are not keyword parameters of the function, "
+                        f"which accepts {list(keyword_only)}"
+                    )
+                    raise ValueError(msg)
+                # names select the keyword parameters, they don't rename them
+                annotated = {n: keyword_only[n] for n in name}
+            elif keyword_only:
+                annotated = keyword_only
+            elif name is None and len(start) == 0:
+                # def f(**kwargs): parameter names come from the keywords
+                annotated = {k: None for k in kwds}
+            if name is None and len(annotated) == 0:
+                raise RuntimeError(
+                    "a function which only accepts **kwargs requires parameter "
+                    "names, pass them with the name argument or as keywords"
+                )
+            fcn = _KeywordCall(fcn, tuple(annotated) if name is None else tuple(name))
         if name is None:
             name = list(annotated)
             if len(name) == 0 or (array_call and len(name) == 1):
@@ -2754,6 +2780,31 @@ class Minuit:
             r = root_scalar(scan, bracket=(a, b), xtol=1e-3)
             ce.append(args(r.root) if r.converged else (np.nan, np.nan))
         return ce
+
+
+class _KeywordCall:
+    # Wraps a cost function which accepts only keyword arguments, so that it can be
+    # called with positional arguments like any other cost function. See #981.
+    # Other attributes (errordef, ndata, visualize, ...) are looked up on the
+    # wrapped function, and a grad method is called with keywords as well.
+
+    def __init__(self, fcn: Callable, names: tuple[str, ...]):
+        self._fcn = fcn
+        self._names = names
+
+    def _kwargs(self, args):
+        return dict(zip(self._names, args, strict=True))
+
+    def __call__(self, *args: float) -> float:
+        return self._fcn(**self._kwargs(args))
+
+    def __getattr__(self, name: str):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        attr = getattr(self._fcn, name)
+        if name == "grad" and callable(attr):
+            return lambda *args: attr(**self._kwargs(args))
+        return attr
 
 
 def _make_init_state(
