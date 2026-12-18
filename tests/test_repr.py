@@ -5,7 +5,6 @@ import pytest
 from argparse import Namespace
 from pathlib import Path
 import numpy as np
-from iminuit._hide_modules import hide_modules
 
 nan = float("nan")
 inf = float("infinity")
@@ -367,7 +366,7 @@ def test_text_params(minuit):
     assert _repr_text.params(minuit.params) == ref("params.txt")
 
 
-def test_text_params_with_latex_names():
+def test_text_params_with_latex_names(hide_modules):
     pytest.importorskip("unicodeitplus")
 
     m = Minuit(lambda x: x**2, 1, name=[r"$\alpha$"])

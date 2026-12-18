@@ -1,4 +1,3 @@
-from iminuit._hide_modules import hide_modules
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose
@@ -21,7 +20,7 @@ def npa(*args, **kwargs):
         ("_soft_l1_cost", (npa(1.2, 0), npa(1.2, 0.1), npa(1.0, 1.0))),
     ),
 )
-def test_no_numba(func, args):
+def test_no_numba(func, args, hide_modules):
     import iminuit.cost as cost
 
     assert "jit" in dir(cost)
