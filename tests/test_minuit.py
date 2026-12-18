@@ -1366,7 +1366,8 @@ def test_non_invertible():
     m.strategy = 0
     m.migrad()
     assert m.fmin.is_valid
-    m.hesse()
+    with pytest.warns(IMinuitWarning, match="Hesse invalidated the previous minimum"):
+        m.hesse()
     assert not m.fmin.is_valid
     assert m.covariance is None
 
@@ -1466,6 +1467,58 @@ def test_hesse_after_modifying_values():
     assert m.covariance is not None
     assert m.errors["x"] == approx(1.0, abs=1e-4)
     assert m.errors["y"] == approx(1.0, abs=1e-4)
+
+
+def test_hesse_warns_when_invalidation_follows_a_valid_fit():
+    m = Minuit(lambda x, y: x**2, x=0, y=0)
+    m.strategy = 0
+    m.migrad()
+    assert m.valid
+
+    with pytest.warns(IMinuitWarning, match="Hesse invalidated the previous minimum"):
+        assert m.hesse() is m
+    assert not m.valid
+    assert m.fmin.hesse_failed
+
+    # An already-invalid minimum should not trigger another warning.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", IMinuitWarning)
+        m.hesse()
+
+
+@pytest.mark.parametrize("modified", (False, True))
+def test_hesse_does_not_warn_about_invalidation_when_reseeding(modified):
+    m = Minuit(lambda x, y: x**2, x=0, y=0)
+    m.strategy = 0
+    if modified:
+        m.migrad()
+        assert m.valid
+        m.values["y"] = 1
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", IMinuitWarning)
+        m.hesse()
+    assert m.fmin.hesse_failed
+
+
+def test_hesse_with_no_free_parameters_only_warns_about_fixed_parameters():
+    m = Minuit(lambda x: x**2, x=0)
+    m.migrad()
+    m.fixed["x"] = True
+    with pytest.warns(
+        IMinuitWarning, match="Hesse called with all parameters fixed"
+    ) as w:
+        m.hesse()
+    assert len(w) == 1
+
+
+def test_scipy_implicit_hesse_does_not_warn_about_invalidation():
+    pytest.importorskip("scipy.optimize")
+    m = Minuit(lambda x, y: x**2, x=0, y=0)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", IMinuitWarning)
+        m.scipy(method="BFGS")
+    assert not m.valid
+    assert m.fmin.hesse_failed
 
 
 def test_fmin_time_accumulates():
