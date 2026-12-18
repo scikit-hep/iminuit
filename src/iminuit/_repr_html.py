@@ -1,3 +1,4 @@
+from html import escape
 from ._repr_text import pdg_format, matrix_format, fmin_fields, _parse_latex
 
 good_style = "background-color:#92CCA6;color:black"
@@ -68,6 +69,11 @@ def tag(name, *args, **kwargs):
     if len(args) == 1 and isinstance(args[0], str):
         return [f"{head} {args[0]} {tail}"]
     return [head, *args, tail]
+
+
+def _name(name):
+    # parameter names are text chosen by the user, not markup
+    return escape(_parse_latex(name), quote=False)
 
 
 def table(*args, **kwargs):
@@ -203,7 +209,7 @@ def params(mps):
         rows.append(
             tr(
                 th(str(i)),
-                td(_parse_latex(mp.name), style=name_style),
+                td(_name(mp.name), style=name_style),
                 td(v),
                 td(e),  # Hesse error - no style from limits
                 td(mem),  # Minos Error- - no style from limits
@@ -251,7 +257,7 @@ def merrors(mes):
     for me in mes:
         header.append(
             th(
-                _parse_latex(me.name),
+                _name(me.name),
                 colspan=2,
                 title="Parameter name",
                 style="text-align:center",
@@ -287,7 +293,7 @@ def merrors(mes):
 
 
 def matrix(arr):
-    names = [_parse_latex(x) for x in arr._names()]
+    names = [_name(x) for x in arr._names()]
 
     n = len(names)
 
