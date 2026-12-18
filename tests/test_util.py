@@ -7,6 +7,7 @@ import numpy as np
 from iminuit._core import MnUserParameterState
 from iminuit._optional_dependencies import optional_module_for
 import pickle
+import warnings
 from iminuit._hide_modules import hide_modules
 from iminuit.util import is_module_available
 from iminuit.typing import Annotated, Gt, Lt
@@ -865,10 +866,18 @@ def test_smart_sampling_4():
 
 @pytest.mark.parametrize(
     "x,expected",
-    [([1, 2, 3], False), ([-1, 1000, 100000], False), ([1, 10, 100], True)],
+    [
+        ([1, 2, 3], False),
+        ([-1, 1000, 100000], False),
+        ([1, 10, 100], True),
+        ([1], False),
+        ([1, 10], False),
+    ],
 )
 def test_detect_log_spacing_1(x, expected):
-    assert util._detect_log_spacing(x) == expected
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert util._detect_log_spacing(np.array(x)) == expected
 
 
 def test_optional_module_for_1():
