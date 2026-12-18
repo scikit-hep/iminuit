@@ -683,9 +683,7 @@ class Minuit:
                     "a function which only accepts **kwargs requires parameter "
                     "names, pass them with the name argument or as keywords"
                 )
-            fcn = _KeywordCall(
-                fcn, tuple(annotated) if name is None else tuple(name)
-            )
+            fcn = _KeywordCall(fcn, tuple(annotated) if name is None else tuple(name))
         if name is None:
             name = list(annotated)
             if len(name) == 0 or (array_call and len(name) == 1):
