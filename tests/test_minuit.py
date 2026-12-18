@@ -2170,3 +2170,31 @@ def test_scan_many_free_params():
     m.limits = (-5, 5)
     m.scan(ncall=20)
     assert_allclose(m.values, range(n), atol=1.0)
+
+
+@pytest.mark.parametrize(
+    "limits,start",
+    [
+        ((0, 1e10), 1.0),
+        ((0, 1e10), 1e10 - 1.0),
+        ((-1, 1), -1 + 1e-9),
+        ((0, 1e10), 0.0),
+        ((0, 1e10), 1e10),
+    ],
+)
+@pytest.mark.parametrize("method", ["migrad", "simplex"])
+def test_warn_start_value_moved_by_limits(limits, start, method):
+    # see issue #1106
+    m = Minuit(lambda a: a**2, a=start)
+    m.limits["a"] = limits
+    with pytest.warns(IMinuitWarning, match="too close to the limit"):
+        getattr(m, method)(ncall=1)
+
+
+@pytest.mark.parametrize("start", [1.5e2, 5e9])
+def test_no_warn_start_value_away_from_limits(start):
+    m = Minuit(lambda a: a**2, a=start)
+    m.limits["a"] = (0, 1e10)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        m.migrad(ncall=1)

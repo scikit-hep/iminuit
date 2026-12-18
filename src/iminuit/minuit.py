@@ -848,6 +848,8 @@ class Minuit:
         if iterate < 1:
             raise ValueError("iterate must be at least 1")
 
+        self._warn_if_start_moved_by_limits()
+
         t = mutil._Timer(self._fmin)
         with t:
             fm = _robust_low_level_fit(
@@ -913,6 +915,8 @@ class Minuit:
         minimization. Early stopping can be avoided by setting Minuit.tol to an
         accordingly smaller value, however.
         """
+        self._warn_if_start_moved_by_limits()
+
         simplex = MnSimplex(self._fcn, self._last_state, self.strategy)
         if self._precision is not None:
             simplex.precision = self._precision
@@ -2582,6 +2586,33 @@ class Minuit:
         if migrad_factor:
             edm_goal *= 2e-3
         return edm_goal
+
+    def _warn_if_start_moved_by_limits(self) -> None:
+        # Minuit2 maps a parameter with two finite limits to an internal one with
+        # x = lo + (hi - lo) * (sin(y) + 1) / 2. When the start value is so close to
+        # a limit that arcsin is numerically unreliable, SinParameterTransformation
+        # silently moves it inwards (by about 2**-20 of the range),
+        # which can be far from the requested value if the range is huge (see #1106).
+        # Start values exactly at a limit are moved as well, so they are reported too.
+        # The transformation uses Minuit2's default machine precision, independent
+        # of Minuit.precision.
+        eps2 = 2 * np.sqrt(4 * np.finfo(float).eps)
+        for i, p in enumerate(self._last_state):
+            if p.is_fixed or not (p.has_lower_limit and p.has_upper_limit):
+                continue
+            lo, hi, x = p.lower_limit, p.upper_limit, p.value
+            if not (lo <= x <= hi):
+                continue
+            yy = 2.0 * (x - lo) / (hi - lo) - 1.0
+            if yy * yy > 1.0 - eps2:
+                warnings.warn(
+                    f"start value {x!r} of parameter {self._pos2var[i]!r} is too "
+                    f"close to the limit ({lo!r}, {hi!r}) to be represented and will "
+                    "be moved inwards by Minuit; consider narrowing the limits or "
+                    "fitting the logarithm of the parameter",
+                    mutil.IMinuitWarning,
+                    stacklevel=3,
+                )
 
     def _migrad_maxcall(self) -> int:
         n = self.nfit
