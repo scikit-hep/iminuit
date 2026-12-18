@@ -955,8 +955,14 @@ class UnbinnedCost(MaskedCost):
         return self._masked.shape[-1]
 
     def _update_cache(self):
-        masked = self._data if self._mask is None else self._data[..., self._mask]
-        if self._data.flags.f_contiguous and not self._data.flags.c_contiguous:
+        if self._mask is None:
+            self._masked = self._data
+            return
+        masked = self._data[..., self._mask]
+        # Advanced indexing can change the layout passed to model callbacks.
+        if self._data.flags.c_contiguous:
+            masked = np.ascontiguousarray(masked)
+        elif self._data.flags.f_contiguous:
             masked = np.asfortranarray(masked)
         self._masked = masked
 
