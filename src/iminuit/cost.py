@@ -864,6 +864,8 @@ class MaskedCostWithPulls(MaskedCost):
     :meta private:
     """
 
+    __slots__ = ()
+
     def pulls(self, args: Sequence[float]) -> NDArray:
         """
         Return studentized residuals (aka pulls).
