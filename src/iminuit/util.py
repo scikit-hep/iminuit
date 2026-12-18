@@ -181,7 +181,8 @@ class ErrorView(BasicView):
                 IMinuitWarning,
                 stacklevel=2,
             )
-            value = _guess_initial_step(value)
+            # same heuristic as for the initial error, based on the parameter value
+            value = _guess_initial_step(self._minuit._last_state[idx].value)
         self._minuit._last_state.set_error(idx, value)
 
 
