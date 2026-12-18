@@ -1317,7 +1317,8 @@ def test_non_invertible():
     m.strategy = 0
     m.migrad()
     assert m.fmin.is_valid
-    m.hesse()
+    with pytest.warns(IMinuitWarning, match="Hesse invalidated the previous minimum"):
+        m.hesse()
     assert not m.fmin.is_valid
     assert m.covariance is None
 
