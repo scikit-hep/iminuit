@@ -668,6 +668,24 @@ class Minuit:
         del args
 
         annotated = mutil.describe(fcn, annotations=True)
+        keyword_call = None
+        if not array_call and not annotated:
+            keyword_call = mutil._keyword_call_signature(fcn)
+        if keyword_call is not None:
+            keyword_only, var_keyword = keyword_call
+            if keyword_only:
+                annotated = keyword_only
+            elif name is None and len(start) == 0:
+                # def f(**kwargs): parameter names come from the keywords
+                annotated = {k: None for k in kwds}
+            if name is None and len(annotated) == 0:
+                raise RuntimeError(
+                    "a function which only accepts **kwargs requires parameter "
+                    "names, pass them with the name argument or as keywords"
+                )
+            fcn = _KeywordCall(
+                fcn, tuple(annotated) if name is None else tuple(name)
+            )
         if name is None:
             name = list(annotated)
             if len(name) == 0 or (array_call and len(name) == 1):
@@ -2754,6 +2772,21 @@ class Minuit:
             r = root_scalar(scan, bracket=(a, b), xtol=1e-3)
             ce.append(args(r.root) if r.converged else (np.nan, np.nan))
         return ce
+
+
+class _KeywordCall:
+    # Wraps a cost function which accepts only keyword arguments, so that it can be
+    # called with positional arguments like any other cost function. See #981.
+    __slots__ = ("_fcn", "_names", "errordef", "precision")
+
+    def __init__(self, fcn: Callable, names: tuple[str, ...]):
+        self._fcn = fcn
+        self._names = names
+        self.errordef = getattr(fcn, "errordef", 1.0)
+        self.precision = getattr(fcn, "precision", None)
+
+    def __call__(self, *args: float) -> float:
+        return self._fcn(**dict(zip(self._names, args, strict=True)))
 
 
 def _make_init_state(
