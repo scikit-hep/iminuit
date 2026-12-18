@@ -34,6 +34,21 @@ target_include_directories(_core PRIVATE src)
 target_link_libraries(_core PRIVATE Minuit2::Minuit2)
 target_compile_definitions(_core PRIVATE PYBIND11_DETAILED_ERROR_MESSAGES=1)
 
+# pybind11 comes from a temporary environment, which is deleted after the build.
+# Keep a copy of its headers, so that editors find them through
+# compile_commands.json.
+if(SKBUILD_STATE STREQUAL "editable")
+  file(COPY "${pybind11_INCLUDE_DIR}/pybind11"
+       DESTINATION "${CMAKE_BINARY_DIR}/include")
+  target_include_directories(_core SYSTEM PRIVATE "${CMAKE_BINARY_DIR}/include")
+  # Same path for every platform and Python version; not possible on all systems
+  file(
+    CREATE_LINK "${CMAKE_BINARY_DIR}/compile_commands.json"
+    "${CMAKE_SOURCE_DIR}/build/compile_commands.json"
+    RESULT link_result
+    SYMBOLIC)
+endif()
+
 # Add compiler-specific extra warnings
 if(MSVC)
   target_compile_options(_core PRIVATE /Y-)

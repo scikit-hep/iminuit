@@ -94,6 +94,7 @@ dev = [{ include-group = "test" }, { include-group = "doc" }]
 
 [tool.scikit-build]
 minimum-version = "build-system.requires"
+cmake.define.CMAKE_EXPORT_COMPILE_COMMANDS = true
 build-dir = "build/{wheel_tag}"
 sdist.exclude = [
     "extern/Minuit2/.ci",
