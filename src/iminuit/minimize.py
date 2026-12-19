@@ -91,9 +91,8 @@ def minimize(
     wrapped_fun.errordef = 0.5  # so that hesse is really second derivative
 
     if bool(jac):
-        if jac is True:
-            raise ValueError("jac=True is not supported, only jac=callable")
-        assert callable(jac)
+        if not callable(jac):
+            raise ValueError(f"jac={jac!r} is not supported, only jac=callable")
         wrapped_grad = wrapped(jac, args)
     else:
         wrapped_grad = None
@@ -162,7 +161,7 @@ def minimize(
         x=np.array(m.values),
         success=m.valid,
         fun=m.fval,
-        hess_inv=m.covariance if m.covariance is not None else np.ones((n, n)),
+        hess_inv=m.covariance if m.covariance is not None else np.full((n, n), np.nan),
         message=message,
         nfev=m.nfcn,
         njev=m.ngrad,
