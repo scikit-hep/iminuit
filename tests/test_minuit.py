@@ -649,6 +649,20 @@ def test_minos_single(grad):
     assert me.upper == approx(2, rel=2e-3)
 
 
+@pytest.mark.parametrize("kwargs", ({"g2": func0_g2}, {"hessian": func0_hessian}))
+def test_minos_updates_fmin_counters(kwargs):
+    # see item 40 in #1192
+    m = Minuit(func0, grad=func0_grad, x=0, y=0, **kwargs)
+    m.migrad()
+    n = m.ng2 + m.nhessian
+    m.minos()
+    assert m.ng2 + m.nhessian > n  # Minos calls the second derivatives
+    assert m.fmin.nfcn == m.nfcn
+    assert m.fmin.ngrad == m.ngrad
+    assert m.fmin.ng2 == m.ng2
+    assert m.fmin.nhessian == m.nhessian
+
+
 def test_minos_single_fixed():
     m = Minuit(func0, x=0, y=0)
     m.fixed["x"] = True
@@ -671,6 +685,21 @@ def test_minos_single_fixed_raising():
     m.minos()
     assert len(m.merrors) == 1
     assert "y" in m.merrors
+
+
+@pytest.mark.parametrize("migrad", (False, True))
+def test_minos_all_fixed(migrad):
+    # see item 40 in #1192
+    m = Minuit(func0, x=0, y=0)
+    if migrad:
+        m.migrad()
+    m.fixed = True
+    with pytest.warns(
+        IMinuitWarning, match="Minos called with all parameters fixed"
+    ) as w:
+        assert m.minos() is m
+    assert len(w) == 1
+    assert len(m.merrors) == 0
 
 
 def test_minos_single_no_migrad():
@@ -738,6 +767,22 @@ def test_initial_value():
 
     with pytest.raises(RuntimeError):
         Minuit(func0)
+
+
+@pytest.mark.parametrize(
+    "args,kwargs,name",
+    (
+        (("a", 1), {}, "x"),
+        ((1, "a"), {}, "y"),
+        ((), {"x": "a", "y": 1}, "x"),
+        (([1, "a"],), {}, "y"),
+        ((1, None), {}, "y"),
+    ),
+)
+def test_initial_value_is_not_a_number(args, kwargs, name):
+    # see item 40 in #1192
+    with pytest.raises(TypeError, match=f"start value of parameter '{name}' is not"):
+        Minuit(func0, *args, **kwargs)
 
 
 @pytest.mark.parametrize("grad", (None, func0_grad))

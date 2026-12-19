@@ -665,6 +665,10 @@ class Minuit:
             start = np.array(args[0])
         else:
             start = np.array(args)
+        if start.dtype.kind in "SU":
+            # numpy turned all values into strings, keep them as given so that
+            # the error names the parameter which got the string
+            start = np.array(args[0] if array_call else args, dtype=object)
         del args
 
         annotated = mutil.describe(fcn, annotations=True)
@@ -1662,6 +1666,14 @@ class Minuit:
         """
         factor = _cl_to_errordef(cl, 1, 1.0)
 
+        if self.nfit == 0:
+            warnings.warn(
+                "Minos called with all parameters fixed",
+                mutil.IMinuitWarning,
+                stacklevel=2,
+            )
+            return self
+
         if self._fmin_does_not_exist_or_last_state_was_modified():
             self.hesse()  # creates self._fmin
 
@@ -1714,6 +1726,8 @@ class Minuit:
         if self._fmin:
             self._fmin._nfcn = self.nfcn
             self._fmin._ngrad = self.ngrad
+            self._fmin._ng2 = self.ng2
+            self._fmin._nhessian = self.nhessian
             self._fmin._time = t.value
 
         return self  # return self for method chaining and to autodisplay current state
@@ -2810,7 +2824,12 @@ def _make_init_state(
     state = MnUserParameterState()
     for i, x in enumerate(pos2var):
         val = kwds[x] if kwds else args[i]
-        err = mutil._guess_initial_step(val)
+        try:
+            err = mutil._guess_initial_step(val)
+        except TypeError:
+            raise TypeError(
+                f"start value of parameter {x!r} is not a number: {val!r}"
+            ) from None
         state.add(x, val, err)
     return state
 
