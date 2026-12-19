@@ -3,6 +3,7 @@
 from .util import _widget_guess_initial_step, _make_finite
 import warnings
 import numpy as np
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from typing import Any
 from collections.abc import Callable
 
@@ -37,6 +38,8 @@ def make_widget(
     original_fixed = minuit.fixed[:]
 
     def plot_with_frame(from_fit, report_success):
+        # backends other than the inline one keep the figure of the last draw
+        plt.clf()
         trans = plt.gca().transAxes
         try:
             with warnings.catch_warnings():
@@ -147,7 +150,7 @@ def make_widget(
             tlabel = widgets.Label(par, layout=widgets.Layout(width=f"{longest_par}em"))
 
             tmin = widgets.BoundedFloatText(
-                _round(vmin2),
+                _round(vmin2, ROUND_FLOOR),
                 min=_make_finite(vmin),
                 max=vmax2,
                 step=1e-1 * (vmax2 - vmin2),
@@ -155,7 +158,7 @@ def make_widget(
             )
 
             tmax = widgets.BoundedFloatText(
-                _round(vmax2),
+                _round(vmax2, ROUND_CEILING),
                 min=vmin2,
                 max=_make_finite(vmax),
                 step=1e-1 * (vmax2 - vmin2),
@@ -278,5 +281,10 @@ def make_widget(
     return widgets.HBox([out, ui])
 
 
-def _round(x: float) -> float:
-    return float(f"{x:.1g}")
+def _round(x: float, rounding: str) -> float:
+    # Round to one significant digit, a minimum down and a maximum up, so that the
+    # shown range never excludes the value. The box clips the result to the limits.
+    if not np.isfinite(x):
+        return x
+    d = Decimal(repr(float(x)))
+    return float(d.quantize(Decimal(1).scaleb(d.adjusted()), rounding=rounding))

@@ -108,6 +108,29 @@ def test_interactive_ipywidgets(mock_ipython):
         fit_button.click()
 
 
+@pytest.mark.parametrize(
+    "value,limits,expected",
+    [
+        (0.17, (0.16, 1.04), (0.16, 1.04)),  # was (0.2, 1.0)
+        (1.2, (0, 1.4), (0, 1.4)),  # was (0, 1.0)
+        (100, (96, 104), (96, 104)),  # was (100, 100)
+        (3, (None, 4.5), (0, 4.5)),  # was (0, 4.0)
+        (123, (None, None), (0, 300)),  # was (0, 200), the slider ends at 246
+        (-0.7, (None, None), (-2, 0)),  # was (-1, 0), the slider starts at -1.4
+    ],
+)
+def test_interactive_ipywidgets_range_boxes(mock_ipython, value, limits, expected):
+    # see item 45 in #1192
+    m = Minuit(lambda x: x**2, value)
+    m.limits[0] = limits
+    out = m.interactive(lambda args: None)
+    _, _, parameters = _ipywidgets_controls(out)
+    _, tmin, slider, tmax = parameters[0].children[:4]
+    assert (tmin.value, tmax.value) == expected
+    # the boxes must not exclude a value that the slider can take
+    assert tmin.value <= slider.min <= value <= slider.max <= tmax.value
+
+
 def test_interactive_ipywidgets_raises(mock_ipython):
     def raiser(args):
         raise ValueError
@@ -136,6 +159,21 @@ def test_interactive_ipywidgets_with_array_func(mock_ipython):
 
     m.interactive(trace_args)
     assert trace_args.nargs > 0
+
+
+def test_interactive_ipywidgets_redraw_clears_figure(mock_ipython):
+    # see item 47 in #1192
+    def plot(args):
+        plt.plot(args)
+
+    m = Minuit(lambda a, b: a**2 + b**2, 1, 1)
+    out = m.interactive(plot)
+    _, _, parameters = _ipywidgets_controls(out)
+    for value in (0.5, 0.6):
+        parameters[0].slider.value = value
+    # the Agg backend keeps the figure, it must not collect the previous draws
+    assert len(plt.gca().lines) == 1
+    assert [t.get_text() for t in plt.gca().texts] == ["FCN = 1.360"]
 
 
 def _ipywidgets_controls(out):
