@@ -127,6 +127,13 @@ filterwarnings = [
     "error::FutureWarning",
 ]
 
+[tool.coverage.run]
+source = ["src/iminuit"]
+relative_files = true
+
+[tool.coverage.report]
+exclude_lines = ["pragma: no cover"]
+
 [tool.ruff]
 show-fixes = true
 extend-exclude = ["extern/*"]
