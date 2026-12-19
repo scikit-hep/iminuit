@@ -20,7 +20,11 @@ ENV = {
 
 PYPROJECT = nox.project.load_toml("pyproject.toml")
 MINIMUM_PYTHON = PYPROJECT["project"]["requires-python"].strip(">=")
-LATEST_PYTHON = python_releases.latest_str()
+try:
+    LATEST_PYTHON = python_releases.latest_str()
+except OSError:
+    # offline or python.org does not answer: use the Python that runs nox
+    LATEST_PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"
 DEPS = {g: nox.project.dependency_groups(PYPROJECT, g) for g in ("test", "dev")}
 
 nox.options.sessions = ["test", "mintest", "maxtest"]
@@ -70,7 +74,7 @@ def pypy(session: nox.Session) -> None:
 # Python-3.12 provides coverage info faster
 @nox.session(venv_backend="uv", reuse_venv=True)
 def cov(session: nox.Session) -> None:
-    """Run covage and place in 'htmlcov' directory."""
+    """Run coverage and place in 'htmlcov' directory."""
     session.install("--only-binary=:all:", "-e.", *DEPS["dev"])
     session.run("coverage", "run", "-m", "pytest", env=ENV)
     session.run("coverage", "html", "-d", "build/htmlcov")
