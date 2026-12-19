@@ -411,10 +411,12 @@ def test_UnbinnedNLL_multidimensional_mask(Cost, log, order, mask):
     data = np.array([[0, 1, 3, 4, 6], [2, 1, -1, 3, 5]], dtype=float, order=order)
 
     def pdf(x, a, b):
+        assert x.flags[order]
         lp = -0.5 * ((x[0] - a) ** 2 + (x[1] - b) ** 2) - np.log(2 * np.pi)
         return lp if log else np.exp(lp)
 
     def pdf_grad(x, a, b):
+        assert x.flags[order]
         g = np.array([x[0] - a, x[1] - b])
         return g if log else g * pdf(x, a, b)
 

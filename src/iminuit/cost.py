@@ -964,10 +964,14 @@ class UnbinnedCost(MaskedCost):
         return self._masked.shape[-1]
 
     def _update_cache(self):
-        masked = self._data if self._mask is None else self._data[..., self._mask]
-        if self._data.flags.f_contiguous and not self._data.flags.c_contiguous:
-            masked = np.asfortranarray(masked)
-        self._masked = masked
+        if self._mask is None:
+            self._masked = self._data
+            return
+        # data[..., mask] does not keep the memory layout of data
+        f_order = self._data.flags.f_contiguous and not self._data.flags.c_contiguous
+        self._masked = np.asarray(
+            self._data[..., self._mask], order="F" if f_order else "C"
+        )
 
     @deprecated_parameter(bins="nbins")
     def visualize(
