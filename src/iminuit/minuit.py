@@ -1455,7 +1455,7 @@ class Minuit:
         self._merrors = mutil.MErrors()
 
         if not accurate_covar and self.strategy.strategy > 0:
-            self.hesse()
+            self._hesse(None)
         else:
             self._make_covariance()
 
@@ -1506,6 +1506,15 @@ class Minuit:
 
         Notes
         -----
+        Check :attr:`Minuit.valid` again after calling Hesse. An initially valid minimum
+        may become invalid if Hesse fails to compute a covariance matrix or revises the
+        estimated distance to minimum (EDM) above the fit's target. This transition
+        emits an :class:`~iminuit.warnings.IMinuitWarning` when Hesse runs on an
+        unchanged minimum. Check :attr:`iminuit.util.FMin.hesse_failed` on
+        :attr:`Minuit.fmin`. For example, an unused parameter produces a flat direction
+        and can make the Hessian singular. If that parameter is redundant, remove it
+        from the fit or fix it before fitting again.
+
         The covariance matrix is asymptotically (in large samples) valid. By valid we
         mean that confidence intervals constructed from the errors contain the true
         value with a well-known coverage probability (68 % for each interval). In finite
@@ -1520,15 +1529,28 @@ class Minuit:
         --------
         minos
         """
+        was_valid = (
+            self.valid and not self._fmin_does_not_exist_or_last_state_was_modified()
+        )
+        self._hesse(ncall)
+        if was_valid and not self.valid:
+            warnings.warn(
+                "Hesse invalidated the previous minimum. Check Minuit.fmin for details.",
+                mutil.IMinuitWarning,
+                stacklevel=2,
+            )
+        return self
+
+    def _hesse(self, ncall: int | None) -> None:
         # Should be fixed upstream: workaround for segfault in MnHesse when all
         # parameters are fixed
         if self.nfit == 0:
             warnings.warn(
                 "Hesse called with all parameters fixed",
                 mutil.IMinuitWarning,
-                stacklevel=2,
+                stacklevel=3,
             )
-            return self
+            return
 
         if self._fmin_does_not_exist_or_last_state_was_modified():
             # create a seed minimum
@@ -1585,8 +1607,6 @@ class Minuit:
         )
 
         self._make_covariance()
-
-        return self  # return self for method chaining and to autodisplay current state
 
     def minos(
         self,
