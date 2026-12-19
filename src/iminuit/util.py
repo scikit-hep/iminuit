@@ -10,8 +10,7 @@ import operator
 import importlib.util
 from collections import OrderedDict
 from functools import partial
-from argparse import Namespace
-from iminuit import _repr_html, _repr_text, _deprecated
+from iminuit import _repr_html, _repr_text
 from iminuit.typing import Key, UserBound, Cost, CostVector
 from iminuit.warnings import IMinuitWarning, HesseFailedWarning, PerformanceWarning
 import numpy as np
@@ -25,7 +24,7 @@ from typing import (
     get_args,
     get_origin,
 )
-from collections.abc import Iterable, Generator, Callable, Collection, Sequence
+from collections.abc import Iterable, Generator, Callable, Sequence
 import abc
 from time import perf_counter
 import warnings
@@ -47,7 +46,6 @@ __all__ = (
     "Params",
     "MError",
     "MErrors",
-    "make_func_code",
     "make_with_signature",
     "merge_signatures",
     "describe",
@@ -998,52 +996,6 @@ class MErrors(OrderedDict):
         return OrderedDict.__getitem__(self, key)
 
 
-@_deprecated.deprecated("use jacobi.propagate instead from jacobi library")
-def propagate(
-    fn: Callable,
-    x: Collection[float],
-    cov: Collection[Collection[float]],
-) -> tuple[NDArray, NDArray]:
-    """
-    Numerically propagates the covariance into a new space.
-
-    This function is deprecated and will be removed. Please use jacobi.propagate from
-    the jacobi library, which is more accurate. The signatures of the two functions are
-    compatible, so it is a drop-in replacement.
-
-    Parameters
-    ----------
-    fn: callable
-        Vectorized function that computes y = fn(x).
-    x: array-like with shape (N,)
-        Input vector.
-    cov: array-like with shape (N, N)
-        Covariance matrix of input vector.
-
-    Returns
-    -------
-    y, ycov
-        y is the result of fn(x)
-        ycov is the propagated covariance matrix.
-    """
-    from scipy.optimize import approx_fprime
-
-    vx = np.atleast_1d(x)  # type:ignore
-    if np.ndim(cov) != 2:  # type:ignore
-        raise ValueError("cov must be 2D array-like")
-    vcov = np.atleast_2d(cov)  # type:ignore
-    if vcov.shape[0] != vcov.shape[1]:
-        raise ValueError("cov must have shape (N, N)")
-    tol = 1e-10
-    dx = (np.diag(vcov) * tol) ** 0.5
-    if not np.all(dx >= 0):
-        raise ValueError("diagonal elements of covariance matrix must be non-negative")
-    y = fn(vx)
-    jac = np.atleast_2d(approx_fprime(vx, fn, dx))  # type:ignore
-    ycov = np.einsum("ij,kl,jl", jac, jac, vcov)
-    return y, np.squeeze(ycov) if np.ndim(y) == 0 else ycov
-
-
 class _Timer:
     def __init__(self, fmin):
         self.value = fmin.time if fmin else 0.0
@@ -1053,23 +1005,6 @@ class _Timer:
 
     def __exit__(self, *args):
         self.value += perf_counter()
-
-
-@_deprecated.deprecated(
-    "Use of ``func_code`` attribute to declare parameters is deprecated. "
-    "Use ``_parameters`` instead, which is a dict of parameter names to limits."
-)
-def make_func_code(params: Collection[str]) -> Namespace:
-    """
-    Make a func_code object to fake a function signature.
-
-    Example::
-
-        def f(a, b): ...
-
-        f.func_code = make_func_code(["x", "y"])
-    """
-    return Namespace(co_varnames=tuple(params), co_argcount=len(params))
 
 
 def make_with_signature(
@@ -1226,17 +1161,8 @@ def describe(callable, *, annotations=False):
         ``_parameters``. It is still supported for legacy code, but should not be used
         anymore in new code, since it does not support declaring parameter limits.
 
-        If an objects has a ``func_code`` attribute, it is used to detect the
-        parameters. Example::
-
-            from iminuit.util import make_func_code
-
-            def f(*args): # no signature
-                x, y = args
-                return (x - 2) ** 2 + (y - 3) ** 2
-
-            # deprecated, make_func_code will raise a warning
-            f.func_code = make_func_code(("x", "y"))
+        If an object has a ``func_code`` attribute with the fields ``co_varnames``
+        and ``co_argcount``, it is used to detect the parameters.
 
     2.  Using :func:`inspect.signature`. The :mod:`inspect` module provides a general
         function to extract the signature of a Python callable. It works on most

@@ -5,7 +5,7 @@ import pytest
 import numpy as np
 from numpy.testing import assert_allclose, assert_equal
 from iminuit import Minuit
-from iminuit.util import Param, make_func_code
+from iminuit.util import Param
 from iminuit.warnings import IMinuitWarning, ErrordefAlreadySetWarning
 from iminuit.typing import Annotated
 from pytest import approx
@@ -53,7 +53,7 @@ class Func2:
     errordef = 4
 
     def __init__(self):
-        self.func_code = make_func_code(["x", "y"])
+        self.func_code = Namespace(co_varnames=("x", "y"), co_argcount=2)
 
     def __call__(self, *arg):
         return func0(arg[0], arg[1]) * 4
@@ -271,8 +271,7 @@ def test_Func1():
 
 
 def test_Func2():
-    with pytest.warns(FutureWarning):
-        func_test_helper(Func2())
+    func_test_helper(Func2())
 
 
 def test_no_signature():
