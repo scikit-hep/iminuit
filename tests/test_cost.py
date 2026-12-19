@@ -447,8 +447,10 @@ def test_UnbinnedNLL_multidimensional_mask(Cost, log, order, mask):
         expected += 2 * (8 - npoints * np.log(8))
         expected_grad = np.append(expected_grad, 2 * (1 - npoints / 8))
     assert_allclose(c(*args), expected)
-    if npoints or Cost is UnbinnedNLL:
+    with np.errstate(divide="raise", invalid="raise"):
         assert_allclose(c.grad(*args), expected_grad, atol=1e-12)
+        if not npoints:
+            assert_equal(c.fisher_information(*args), np.zeros((c.npar, c.npar)))
     c.mask = None
     assert_allclose(c(*args), unmasked)
     assert_equal(c.data, data)
@@ -878,8 +880,8 @@ def test_BinnedNLL_bad_input_4():
 
 
 def test_BinnedNLL_bad_input_5():
-    with pytest.raises(ValueError, match="n must either have same dimension as xe"):
-        BinnedNLL([[1, 2, 3]], [1, 2], lambda x, a: 0)
+    with pytest.raises(ValueError, match="incompatible shapes along dimension 1"):
+        BinnedNLL([[1], [2]], ([0, 1, 2], [0, 1, 2]), lambda x, a: 0)
 
 
 def test_BinnedNLL_bad_input_6():
@@ -1380,10 +1382,11 @@ def test_ExtendedBinnedNLL_visualize_2D():
 
 
 def test_ExtendedBinnedNLL_pickle():
-    c = BinnedNLL([1], [1, 2], expon_cdf)
-    b = pickle.dumps(c)
-    c2 = pickle.loads(b)
+    c = ExtendedBinnedNLL([1], [1, 2], expon_cdf)
+    c2 = pickle.loads(pickle.dumps(c))
+    assert isinstance(c2, ExtendedBinnedNLL)
     assert_equal(c.data, c2.data)
+    assert c2(1) == pytest.approx(c(1))
 
 
 def test_ExtendedBinnedNLL_weighted_pulls():
@@ -1403,6 +1406,48 @@ def test_ExtendedBinnedNLL_weighted_pulls():
     pulls = c.pulls(m.values)
     assert np.nanmean(pulls) == pytest.approx(0, abs=0.1)
     assert np.nanvar(pulls) == pytest.approx(1, abs=0.2)
+
+
+@pytest.mark.parametrize("weighted", (False, True))
+def test_ExtendedBinnedNLL_2D_mask_pulls_and_ndata(weighted):
+    # a boolean mask of a 2D histogram has the shape of the histogram
+    xe = np.linspace(-2, 2, 5)
+    ye = np.linspace(-2, 2, 4)
+    n = np.arange(1.0, 13.0).reshape(4, 3)
+    data = np.stack([n, 0.5 * n], axis=-1) if weighted else n
+
+    def model(xy, s):
+        x, y = xy
+        return s / ((1 + np.exp(-x)) * (1 + np.exp(-y)))
+
+    c = ExtendedBinnedNLL(data, (xe, ye), model)
+    mask = np.ones((4, 3), dtype=bool)
+    mask[0, 0] = mask[2, 1] = False
+    c.mask = mask
+
+    assert c.ndata == 10
+    pulls = c.pulls((80.0,))
+    assert pulls.shape == (4, 3)
+    assert np.all(np.isnan(pulls[~mask]))
+    assert np.all(np.isfinite(pulls[mask]))
+
+
+def test_Template_2D_mask_pulls():
+    xe = np.linspace(0, 1, 4)
+    ye = np.linspace(0, 1, 3)
+    t1 = np.array([[5.0, 3.0], [2.0, 4.0], [1.0, 6.0]])
+    t2 = np.array([[1.0, 2.0], [6.0, 3.0], [4.0, 2.0]])
+    n = np.array([[7.0, 4.0], [9.0, 8.0], [5.0, 9.0]])
+    c = Template(n, (xe, ye), (t1, t2))
+    mask = np.ones((3, 2), dtype=bool)
+    mask[1, 0] = False
+    c.mask = mask
+
+    assert c.ndata == 5
+    pulls = c.pulls((20.0, 20.0))
+    assert pulls.shape == (3, 2)
+    assert np.isnan(pulls[1, 0])
+    assert np.all(np.isfinite(pulls[mask]))
 
 
 @pytest.mark.parametrize(
@@ -2664,3 +2709,14 @@ def test_binned_cost_with_model_shape_error_message_2D(cost):
         match=(r"output of model has shape \(11,\), but \(12,\) is required"),
     ):
         c(1)
+
+
+def test_mask_rejected_keeps_previous_mask():
+    # see item 32 in #1192
+    c = LeastSquares([1.0, 2.0, 3.0], [1.0, 2.0, 3.0], 1.0, lambda x, a: a * x)
+    c.mask = [True, False, True]
+    expected = c(2.0)
+    with pytest.raises(IndexError):
+        c.mask = [True, False]
+    assert_equal(c.mask, [True, False, True])
+    assert c(2.0) == expected

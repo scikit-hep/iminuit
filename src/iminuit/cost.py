@@ -836,8 +836,15 @@ class MaskedCost(Cost):
 
     @mask.setter
     def mask(self, mask: ArrayLike | None):
+        old_mask = self._mask
         self._mask = None if mask is None else np.asarray(mask)
-        self._update_cache()
+        try:
+            self._update_cache()
+        except Exception:
+            # keep the cost function usable if the new mask is invalid
+            self._mask = old_mask
+            self._update_cache()
+            raise
 
     @property
     def data(self):
@@ -1255,12 +1262,18 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
         return 2 * (fint + _unbinned_nll(f))
 
     def _grad(self, args: Sequence[float]) -> NDArray:
+        if self._npoints() == 0:
+            # With no events, only the derivative of the integral contributes.
+            gint, _ = self._eval_model_grad(args)
+            return 2 * gint
         g = self._pointwise_score(args)
         return -2 * np.sum(g, axis=1)
 
     def _pointwise_score(self, args: Sequence[float]) -> NDArray:
         gint, g = self._eval_model_grad(args)
         m = self._npoints()
+        if m == 0:
+            return g
         if self._log:
             return g - (gint / m)[:, np.newaxis]
         _, f = self._eval_model(args)
@@ -1468,10 +1481,12 @@ class BinnedCost(MaskedCostWithPulls):
         # mask values where error is zero
         ma = err == 0
         if self.mask is not None:
-            # the mask acts on the first dimension; broadcast the per-bin
-            # exclusion across the remaining dimensions before combining
+            # a boolean mask has the shape of the histogram, an index mask selects
+            # along the first axis; broadcast the exclusion over any remaining axes
             excluded = _exclusion_from_mask(self.mask, n.shape[0])
-            excluded = excluded.reshape((-1,) + (1,) * (n.ndim - 1))
+            excluded = excluded.reshape(
+                excluded.shape + (1,) * (n.ndim - excluded.ndim)
+            )
             ma = ma | excluded
         n[ma] = np.nan
         err[ma] = np.nan
@@ -1481,6 +1496,13 @@ class BinnedCost(MaskedCostWithPulls):
         mu = self.prediction(args)
         n, ne = self._n_err()
         return (n - mu) / ne
+
+    def _ndata(self):
+        shape = self._masked.shape
+        if self._bohm_zech_s is not None:
+            # the last axis holds the sum of weights and the sum of weights squared
+            shape = shape[:-1]
+        return np.prod(shape)
 
     def _update_cache(self):
         super()._update_cache()

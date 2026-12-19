@@ -131,9 +131,8 @@ def pdg_format(value, error, *errors, labels=None, format=term, leader=None, exp
             if c == "n":  # nan, -nan
                 x = trans[0]
             elif c == "f":  # inf, -inf
-                if x[0] == "-":
-                    x = "-" + trans[1]
-                x = trans[1]
+                # keep the sign of the value, errors are always shown positive
+                x = "-" + trans[1] if i == 0 and x[0] == "-" else trans[1]
             strings[i] = x
 
     s = strings[0]

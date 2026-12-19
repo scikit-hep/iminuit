@@ -112,6 +112,8 @@ def make_widget(
                     self.tmin.setValue(self.vmin)
                 return
             self.vmin = tmin
+            # set the limit first, because the callback can run a fit
+            minuit.limits[self.par] = (tmin, minuit.limits[self.par][1])
             with _block_signals(self.slider):
                 if tmin > self.val:
                     self.val = tmin
@@ -121,8 +123,6 @@ def make_widget(
                     self.callback()
                 else:
                     self.slider.setValue(self._float_to_int(self.val))
-            lim = minuit.limits[self.par]
-            minuit.limits[self.par] = (tmin, lim[1])
 
         def on_max_changed(self):
             tmax = self.tmax.value()
@@ -131,6 +131,8 @@ def make_widget(
                     self.tmax.setValue(self.vmax)
                 return
             self.vmax = tmax
+            # set the limit first, because the callback can run a fit
+            minuit.limits[self.par] = (minuit.limits[self.par][0], tmax)
             with _block_signals(self.slider):
                 if tmax < self.val:
                     self.val = tmax
@@ -140,8 +142,6 @@ def make_widget(
                     self.callback()
                 else:
                     self.slider.setValue(self._float_to_int(self.val))
-            lim = minuit.limits[self.par]
-            minuit.limits[self.par] = (lim[0], tmax)
 
         def on_fix_toggled(self, checked):
             minuit.fixed[self.par] = checked

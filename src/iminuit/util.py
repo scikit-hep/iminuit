@@ -113,7 +113,8 @@ class BasicView(abc.ABC):
         self._minuit._copy_state_if_needed()
         index = _key2index(self._minuit._var2pos, key)
         if isinstance(index, list):
-            if _ndim(value) == self._ndim:  # support basic broadcasting
+            # support basic broadcasting; None is a scalar for every view
+            if value is None or _ndim(value) == self._ndim:
                 for i in index:
                     self._set(i, value)
             else:
@@ -181,7 +182,8 @@ class ErrorView(BasicView):
                 IMinuitWarning,
                 stacklevel=2,
             )
-            value = _guess_initial_step(value)
+            # same heuristic as for the initial error, based on the parameter value
+            value = _guess_initial_step(self._minuit._last_state[idx].value)
         self._minuit._last_state.set_error(idx, value)
 
 
@@ -1695,7 +1697,8 @@ def _smart_sampling(f, xmin, xmax, start=20, tol=5e-3, maxiter=20, maxtime=10):
 def _detect_log_spacing(x: NDArray) -> bool:
     # x should never contain NaN
     x = np.sort(x)
-    if x[0] <= 0:
+    # need at least two intervals to compare their spread
+    if len(x) < 3 or x[0] <= 0:
         return False
     d_lin = np.diff(x)
     d_log = np.diff(np.log(x))
@@ -1849,4 +1852,5 @@ def _make_finite(x: float) -> float:
 def _widget_guess_initial_step(val: float, vmin: float, vmax: float) -> float:
     if np.isfinite(vmin) and np.isfinite(vmax):
         return 1e-2 * (vmax - vmin)
-    return 1e-2
+    # without a finite range, scale the step with the value
+    return 1e-2 * abs(val) if val != 0 else 1e-2

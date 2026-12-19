@@ -1,7 +1,7 @@
 import re
 
 
-def parse_version(s: str) -> tuple[int, int] | tuple[int, int, int]:
+def parse_version(s: str) -> tuple[int, int, int]:
     """
     Parse version string and return tuple of integer parts to allow for comparison.
 
@@ -18,6 +18,5 @@ def parse_version(s: str) -> tuple[int, int] | tuple[int, int, int]:
     if not match:
         msg = f"could not parse version string {s}"
         raise ValueError(msg)
-    if match.group(3):
-        return int(match.group(1)), int(match.group(2)), int(match.group(3))
-    return int(match.group(1)), int(match.group(2))
+    # A missing micro segment counts as 0, so that "2.30" == "2.30.0"
+    return int(match.group(1)), int(match.group(2)), int(match.group(3) or 0)

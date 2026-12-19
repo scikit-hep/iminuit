@@ -25,8 +25,7 @@ def fig(request):
     fig = plt.figure()
     yield fig
     p = Path(__file__).parent / "fig"
-    if not p.exists():
-        p.mkdir()
+    p.mkdir(exist_ok=True)
     fig.savefig(p / (request.node.name + ".svg"))
     plt.close()
 

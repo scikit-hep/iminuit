@@ -59,10 +59,12 @@ FunctionGradient py2grad(py::tuple tp) {
   const auto& analytical = tp[4].cast<bool>();
 
   if (valid) {
-    if (analytical)
+    if (analytical) {
+      // G2 is only stored if the user supplied it together with the gradient
+      if (g2.size() > 0) return FunctionGradient{gr, g2};
       return FunctionGradient{gr};
-    else
-      return FunctionGradient{gr, g2, st};
+    }
+    return FunctionGradient{gr, g2, st};
   }
   return FunctionGradient{gr.size()};
 }

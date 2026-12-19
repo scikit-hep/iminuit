@@ -509,3 +509,17 @@ def test_issue_1111():
 
     m.limits = [(0, None), (0, 10)]
     assert m.params._repr_html_() == ref("params_with_limits_and_merrors.txt")
+
+
+def test_html_escapes_parameter_names():
+    # see item 35 in #1192
+    m = Minuit(lambda a, b: a**2 + b**2, 1, 2, name=("a<b", "x&y"))
+    m.migrad()
+    m.hesse()
+    m.minos()
+    for obj in (m.init_params, m.params, m.merrors, m.covariance, m):
+        html = obj._repr_html_()
+        assert "a&lt;b" in html
+        assert "x&amp;y" in html
+        assert "a<b" not in html
+        assert "x&y" not in html
