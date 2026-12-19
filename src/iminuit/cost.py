@@ -958,13 +958,11 @@ class UnbinnedCost(MaskedCost):
         if self._mask is None:
             self._masked = self._data
             return
-        masked = self._data[..., self._mask]
-        # Advanced indexing can change the layout passed to model callbacks.
-        if self._data.flags.c_contiguous:
-            masked = np.ascontiguousarray(masked)
-        elif self._data.flags.f_contiguous:
-            masked = np.asfortranarray(masked)
-        self._masked = masked
+        # data[..., mask] does not keep the memory layout of data
+        f_order = self._data.flags.f_contiguous and not self._data.flags.c_contiguous
+        self._masked = np.asarray(
+            self._data[..., self._mask], order="F" if f_order else "C"
+        )
 
     @deprecated_parameter(bins="nbins")
     def visualize(
