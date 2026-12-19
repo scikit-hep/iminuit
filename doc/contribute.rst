@@ -68,6 +68,14 @@ Then you can run
 
 Note, however, that this only builds the package and does not install it.
 
+To build and install in one step, use an editable install without build isolation:
+
+.. code-block:: bash
+
+    pip install --no-build-isolation -e . -C build-dir=build -C cmake.define.CMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+This also lets your editor find all C++ headers. The command writes ``build/compile_commands.json``, which clangd finds by itself; for the C/C++ extension of VS Code, set ``C_Cpp.default.compileCommands`` to this path. It does not work with an isolated build, which is the default: ``pybind11`` is then installed into a temporary environment and deleted after the build, so the header paths in ``compile_commands.json`` no longer exist. If you use ``uv``, run the command with ``uv pip``, because ``uv sync`` removes the build dependencies again. The `scikit-build-core documentation <https://scikit-build-core.readthedocs.io/en/stable/guide/debugging.html>`_ has more details.
+
 If you need to debug the build, you can increase output by adding
 
 .. code-block:: toml
