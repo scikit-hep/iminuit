@@ -1993,6 +1993,20 @@ def test_bad_cl():
             m.mncontour("x", "y", cl=cl)
 
 
+@pytest.mark.parametrize("bad", (0, -0.5))
+def test_rejected_error_is_replaced_like_initial_error(bad):
+    # see item 26 in #1192
+    m = Minuit(lambda x, y: x**2 + y**2, x=100, y=0)
+    initial = tuple(m.errors)
+    assert initial == (1.0, 0.1)
+    m.errors = (5, 5)
+    with pytest.warns(IMinuitWarning, match="Assigned errors must be positive"):
+        m.errors["x"] = bad
+    with pytest.warns(IMinuitWarning, match="Assigned errors must be positive"):
+        m.errors["y"] = bad
+    assert tuple(m.errors) == initial
+
+
 def test_negative_errors():
     m = Minuit(func0, -1, -1)
     assert np.all(np.array(m.errors) > 0)
