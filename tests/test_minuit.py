@@ -1849,6 +1849,26 @@ def func_simple(x, y):
     return (x - 1) ** 2 + (y - 2) ** 2
 
 
+@pytest.mark.parametrize("with_g2", (False, True))
+def test_pickle_function_minimum_with_analytical_gradient(with_g2):
+    # see item 23 in #1192
+    import pickle
+
+    def fcn(x, y):
+        return (x - 1) ** 2 + (y - 2) ** 2
+
+    def grad(x, y):
+        return 2 * (x - 1), 2 * (y - 2)
+
+    def g2(x, y):
+        return 2.0, 2.0
+
+    m = Minuit(fcn, x=0, y=0, grad=grad, g2=g2 if with_g2 else None)
+    m.migrad()
+    fm = m.fmin._src
+    assert pickle.loads(pickle.dumps(fm)) == fm
+
+
 @pytest.mark.parametrize("copy_fn", ("pickle", "deepcopy"))
 def test_pickle_reuses_minimum(copy_fn):
     import pickle
