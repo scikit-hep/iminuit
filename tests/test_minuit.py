@@ -1061,6 +1061,22 @@ def minuit():
     return m
 
 
+def test_limits_none_removes_all_limits():
+    # see item 25 in #1192
+    m = Minuit(lambda x, y: x**2 + y**2, x=1, y=2)
+    m.limits = (0, 5)
+    m.limits = None
+    assert m.limits == [(-np.inf, np.inf), (-np.inf, np.inf)]
+
+    m.limits = (0, 5)
+    m.limits[:] = None
+    assert m.limits == [(-np.inf, np.inf), (-np.inf, np.inf)]
+
+    m.limits = (0, 5)
+    m.limits["x", "y"] = None
+    assert m.limits == [(-np.inf, np.inf), (-np.inf, np.inf)]
+
+
 def test_fcn():
     m = Minuit(func0, x=0, y=0)
     v = m.fcn([2.0, 5.0])

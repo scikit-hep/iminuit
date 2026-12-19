@@ -113,7 +113,8 @@ class BasicView(abc.ABC):
         self._minuit._copy_state_if_needed()
         index = _key2index(self._minuit._var2pos, key)
         if isinstance(index, list):
-            if _ndim(value) == self._ndim:  # support basic broadcasting
+            # support basic broadcasting; None is a scalar for every view
+            if value is None or _ndim(value) == self._ndim:
                 for i in index:
                     self._set(i, value)
             else:
