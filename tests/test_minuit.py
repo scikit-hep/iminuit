@@ -1956,6 +1956,31 @@ def test_call_limit_reached_in_hesse():
     assert m.fmin.nfcn < 205
 
 
+def test_hesse_uses_current_tol_and_errordef():
+    # see item 19 in #1192
+    m = Minuit(lambda x, y: (x - 1) ** 2 + (y - 2) ** 2, x=0, y=0)
+    m.migrad()
+    goal = m.fmin.edm_goal
+    m.hesse()
+    assert m.fmin.edm_goal == goal
+
+    m.tol /= 100
+    m.hesse()
+    assert m.fmin.edm_goal == approx(goal / 100)
+
+    m.errordef = 0.5
+    m.hesse()
+    assert m.fmin.edm_goal == approx(goal / 200)
+
+
+def test_hesse_keeps_edm_goal_of_simplex():
+    m = Minuit(lambda x, y: (x - 1) ** 2 + (y - 2) ** 2, x=0, y=0)
+    m.simplex()
+    goal = m.fmin.edm_goal
+    m.hesse()
+    assert m.fmin.edm_goal == goal
+
+
 def test_bad_cl():
     m = Minuit(func0, 1, 1)
     m.migrad()
