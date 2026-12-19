@@ -2492,6 +2492,26 @@ def test_Template_bad_input():
         Template([1], [1, 2], [[1], None])
 
 
+@pytest.mark.parametrize(
+    "cls",
+    (
+        UnbinnedNLL,
+        ExtendedUnbinnedNLL,
+        BinnedNLL,
+        ExtendedBinnedNLL,
+        Template,
+        LeastSquares,
+        NormalConstraint,
+        CostSum,
+        Constant,
+    ),
+)
+def test_cost_classes_have_no_instance_dict(cls):
+    # see item 78 in #1192; one base class without __slots__ gives all
+    # derived classes a __dict__ and makes their __slots__ ineffective
+    assert [k.__name__ for k in cls.__mro__[:-1] if "__slots__" not in vars(k)] == []
+
+
 def test_Template_visualize():
     pytest.importorskip("matplotlib")
 
