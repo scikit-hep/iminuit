@@ -1697,7 +1697,8 @@ def _smart_sampling(f, xmin, xmax, start=20, tol=5e-3, maxiter=20, maxtime=10):
 def _detect_log_spacing(x: NDArray) -> bool:
     # x should never contain NaN
     x = np.sort(x)
-    if x[0] <= 0:
+    # need at least two intervals to compare their spread
+    if len(x) < 3 or x[0] <= 0:
         return False
     d_lin = np.diff(x)
     d_log = np.diff(np.log(x))
