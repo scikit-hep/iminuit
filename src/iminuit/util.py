@@ -847,15 +847,15 @@ class Params(tuple):
     def __getitem__(self, key: SupportsIndex) -> Param: ...
 
     @overload
-    def __getitem__(self, key: slice) -> tuple[Param, ...]: ...
+    def __getitem__(self, key: slice) -> Params: ...
 
     @overload
     def __getitem__(self, key: str) -> Param: ...
 
-    def __getitem__(
-        self, key: str | SupportsIndex | slice
-    ) -> Param | tuple[Param, ...]:
-        """Get item at key, which can be an index or a parameter name."""
+    def __getitem__(self, key: str | SupportsIndex | slice) -> Param | Params:
+        """Get item at key, which can be an index, a slice or a parameter name."""
+        if isinstance(key, slice):
+            return Params(super().__getitem__(key))
         if isinstance(key, str):
             for i, p in enumerate(self):
                 if p.name == key:
@@ -1099,6 +1099,11 @@ def make_with_signature(
             raise ValueError("varnames longer than original signature")
         args[:n] = varnames
         for old, new in replacements.items():
+            if old not in args:
+                raise ValueError(
+                    f"cannot replace parameter {old!r}, it does not exist; "
+                    f"parameters are {args}"
+                )
             i = args.index(old)
             args[i] = new
         pars = {new: pars[old] for (new, old) in zip(args, pars, strict=False)}
@@ -1540,6 +1545,11 @@ def _key2index(
         # subclass of bool, so we must check for it explicitly, otherwise
         # numpy booleans would be silently interpreted as integer indices
         if key and isinstance(key[0], (bool, np.bool_)):
+            if len(key) != len(var2pos):
+                raise IndexError(
+                    "boolean index did not match number of parameters; size is "
+                    f"{len(var2pos)} but corresponding boolean size is {len(key)}"
+                )
             key = [k for k in range(len(var2pos)) if key[k]]
         return [_key2index_item(var2pos, k) for k in key]
     return _key2index_item(var2pos, key)
