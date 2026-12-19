@@ -195,6 +195,22 @@ def test_from_docstring_5():
     assert describe(g) == []
 
 
+def test_from_docstring_6():
+    # a starred name ends the positional parameters, whatever it is called
+    def f(*args, **kwargs):
+        """f(x, *vals, **kw) -> value"""
+
+    def g(*args):
+        """g(x, y, * rest)"""
+
+    def h(*args):
+        """h(x, *args: float)"""
+
+    assert describe(f) == ["x"]
+    assert describe(g) == ["x", "y"]
+    assert describe(h) == ["x"]
+
+
 def test_from_bad_docstring_2():
     def foo(*args):
         """foo is some function"""
