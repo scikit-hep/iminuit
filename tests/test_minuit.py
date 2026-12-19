@@ -635,8 +635,13 @@ def test_minos_single(grad):
 
     m.strategy = 0
     m.migrad()
+    ngrad_before_minos = m.ngrad
     m.minos("x")
-    assert (m.ngrad > 0) == (grad is not None)
+    ngrad_minos = m.ngrad - ngrad_before_minos
+    if grad is None:
+        assert ngrad_minos == 0
+    else:
+        assert ngrad_minos > 0
     assert len(m.merrors) == 1
     me = m.merrors["x"]
     assert me.name == "x"
