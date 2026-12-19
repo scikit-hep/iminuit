@@ -836,8 +836,15 @@ class MaskedCost(Cost):
 
     @mask.setter
     def mask(self, mask: ArrayLike | None):
+        old_mask = self._mask
         self._mask = None if mask is None else np.asarray(mask)
-        self._update_cache()
+        try:
+            self._update_cache()
+        except Exception:
+            # keep the cost function usable if the new mask is invalid
+            self._mask = old_mask
+            self._update_cache()
+            raise
 
     @property
     def data(self):

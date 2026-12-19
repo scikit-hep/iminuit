@@ -2667,3 +2667,14 @@ def test_binned_cost_with_model_shape_error_message_2D(cost):
         match=(r"output of model has shape \(11,\), but \(12,\) is required"),
     ):
         c(1)
+
+
+def test_mask_rejected_keeps_previous_mask():
+    # see item 32 in #1192
+    c = LeastSquares([1.0, 2.0, 3.0], [1.0, 2.0, 3.0], 1.0, lambda x, a: a * x)
+    c.mask = [True, False, True]
+    expected = c(2.0)
+    with pytest.raises(IndexError):
+        c.mask = [True, False]
+    assert_equal(c.mask, [True, False, True])
+    assert c(2.0) == expected
