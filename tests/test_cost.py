@@ -447,8 +447,10 @@ def test_UnbinnedNLL_multidimensional_mask(Cost, log, order, mask):
         expected += 2 * (8 - npoints * np.log(8))
         expected_grad = np.append(expected_grad, 2 * (1 - npoints / 8))
     assert_allclose(c(*args), expected)
-    if npoints or Cost is UnbinnedNLL:
+    with np.errstate(divide="raise", invalid="raise"):
         assert_allclose(c.grad(*args), expected_grad, atol=1e-12)
+        if not npoints:
+            assert_equal(c.fisher_information(*args), np.zeros((c.npar, c.npar)))
     c.mask = None
     assert_allclose(c(*args), unmasked)
     assert_equal(c.data, data)
