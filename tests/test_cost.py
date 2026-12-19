@@ -494,6 +494,20 @@ def test_UnbinnedNLL_visualize(log):
         c.visualize((1, 2), nbins=20)
 
 
+def test_UnbinnedNLL_visualize_mask():
+    # see item 40 in #1192: only the data selected by the mask is drawn
+    plt = pytest.importorskip("matplotlib.pyplot")
+    x = np.linspace(0, 1, 100)
+    c = UnbinnedNLL(x, norm_pdf)
+    c.mask = x < 0.5
+    plt.figure()
+    c.visualize((0.5, 1))
+    cx, n = plt.gca().lines[0].get_data()
+    plt.close("all")
+    assert np.sum(n) == 50
+    assert np.max(cx) < 0.5
+
+
 def test_UnbinnedNLL_visualize_2D():
     pytest.importorskip("matplotlib")
 
@@ -835,6 +849,20 @@ def test_BinnedNLL_negative_weights(use_grad):
         assert m2.ngrad > 0
     else:
         assert m2.ngrad == 0
+
+
+@pytest.mark.filterwarnings("error")
+@pytest.mark.parametrize("Cost", (BinnedNLL, ExtendedBinnedNLL))
+def test_BinnedNLL_weighted_without_entries(Cost):
+    # see item 40 in #1192: without filled bins there is no median scale factor
+    xe = np.array([0.0, 1.0, 2.0, 3.0])
+    expected = Cost(np.zeros(3), xe, expon_cdf)(1.0)
+    assert Cost(np.zeros((3, 2)), xe, expon_cdf)(1.0) == expected
+
+    # the same happens if the mask selects only empty bins
+    c = Cost([(4.0, 8.0), (0.0, 0.0), (0.0, 0.0)], xe, expon_cdf)
+    c.mask = [False, True, True]
+    assert np.isfinite(c(1.0))
 
 
 def test_BinnedNLL_grad_with_zero_prediction():
@@ -2257,6 +2285,25 @@ def test_model_wrong_shape_int_output():
             c(1)
 
 
+def test_model_scalar_output():
+    # see item 40 in #1192: a scalar is not broadcast and the message says why
+    def model(x, a):
+        return 1.0
+
+    for c, n in (
+        (LeastSquares([1.0, 2.0, 3.0], [1.0, 2.0, 3.0], 1.0, model), 3),
+        (UnbinnedNLL([1.0, 2.0, 3.0], model), 3),
+        (BinnedNLL([1, 2, 3], [0, 1, 2, 3], model), 4),
+        (ExtendedBinnedNLL([1, 2, 3], [0, 1, 2, 3], model), 4),
+    ):
+        with pytest.warns(PerformanceWarning):
+            with pytest.raises(
+                ValueError,
+                match=rf"output of model has shape \(\), but \({n},\) is required",
+            ):
+                c(1)
+
+
 def test_NormalConstraint_bad_input_1():
     with pytest.raises(ValueError, match="scalar or one-dimensional"):
         NormalConstraint("par", [[[1, 2]]], np.eye(2))
@@ -2689,6 +2736,15 @@ def test_deprecated():
     with pytest.warns(FutureWarning):
         from iminuit.cost import barlow_beeston_lite_chi2_hpd
     assert barlow_beeston_lite_chi2_hpd is cost.template_chi2_da
+
+
+def test_missing_attribute():
+    # see item 40 in #1192
+    from iminuit import cost
+
+    msg = "module 'iminuit.cost' has no attribute 'does_not_exist'"
+    with pytest.raises(AttributeError, match=msg):
+        cost.does_not_exist
 
 
 def test_deprecated_Template_method():

@@ -998,7 +998,7 @@ class UnbinnedCost(MaskedCost):
         """
         from matplotlib import pyplot as plt
 
-        x = np.sort(self.data)
+        x = np.sort(self._masked)
 
         if x.ndim > 1:
             raise ValueError("visualize is not implemented for multi-dimensional data")
@@ -1521,7 +1521,8 @@ class BinnedCost(MaskedCostWithPulls):
             s[ma] = np.abs(val[ma]) / var[ma]
             # Use median of s from bins with entries to bins which have zero entries.
             # This is arbitrary, but still better than other arbitrary choices.
-            s[~ma] = np.median(s[ma])
+            # Without bins with entries, use the scale of an unweighted histogram.
+            s[~ma] = np.median(s[ma]) if np.any(ma) else 1.0
             self._bohm_zech_s = s
             self._bohm_zech_n = val * s
         else:
@@ -2646,7 +2647,7 @@ def _normalize_output(x, kind, *shape, msg=None):
         x = np.array(x)
         if x.dtype.kind != "f":
             x = x.astype(float)
-    if x.ndim < len(shape):
+    if x.ndim < len(shape) and x.size == np.prod(shape):
         return x.reshape(*shape)
     elif x.shape != shape:
         # NumPy 2 uses a numpy int here
@@ -2698,4 +2699,4 @@ def __getattr__(name: str) -> Any:
         )
         return obj
 
-    raise AttributeError
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
