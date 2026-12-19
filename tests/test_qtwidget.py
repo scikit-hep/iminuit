@@ -247,3 +247,24 @@ def test_interactive_pyside6_reset_fixed(qtbot):
     assert p1.fit.isChecked() is False
     assert p1.slider.isEnabled() is True
     assert_allclose(m.values, (1, 1), atol=1e-5)
+
+
+@pytest.mark.parametrize("sign", (-1, 1))
+def test_interactive_pyside6_fit_uses_changed_limit(qtbot, sign):
+    def cost(a, b):
+        return (a - sign * 5) ** 2 + b**2
+
+    m = Minuit(cost, 0, 0)
+    m.limits["a"] = (-10, 10)
+    mw = qtinteractive(qtbot, m, lambda args: None, raise_on_exception=True)
+    par = mw.parameters[0]
+    par.fit.click()
+    assert_allclose(m.values["a"], sign * 5, atol=1e-2)
+
+    # the fit triggered by the new limit must already use it
+    box = par.tmin if sign < 0 else par.tmax
+    box.setValue(sign * 2)
+    assert m.limits["a"] == ((-2, 10) if sign < 0 else (-10, 2))
+    assert_allclose(m.values["a"], sign * 2, atol=1e-2)
+    assert_allclose(par.val, sign * 2, atol=1e-2)
+    assert box.value() == sign * 2
