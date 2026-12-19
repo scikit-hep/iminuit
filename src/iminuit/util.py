@@ -1410,11 +1410,14 @@ def _describe_impl_docstring(callable):
     #   "int ncall_me =10000", "resume=True", "int nsplit=1"
     #   "ncall_me: int =10000"
 
-    try:
-        i = items.index("*args")
-        items = items[:i]
-    except ValueError:
-        pass
+    # *args, *vals, ... end the positional parameters; a bare "*" is kept
+    for i, x in enumerate(items):
+        if x.startswith("*") and not x.startswith("**") and x != "*":
+            items = items[:i]
+            break
+
+    # **kwargs is not a parameter
+    items = [x for x in items if not x.startswith("**")]
 
     #   "iterable", "*", "default=obj", "key=func"
     #   "arg1", "arg2", "*", "key=func"
