@@ -2421,3 +2421,76 @@ def test_keyword_cost_function_private_attribute():
     m = Minuit(fcn, a=1)
     with pytest.raises(AttributeError):
         m._fcn._fcn._missing
+
+
+def test_keyword_cost_function_var_keyword_name_keeps_limits():
+    # names select keyword parameters also when the function accepts **kwargs,
+    # so a limit stays with its parameter after reordering
+    def fcn(*, a: Annotated[float, 0:3], b, **kwargs):
+        return (a - 1) ** 2 + (b - 2) ** 2 + sum(v**2 for v in kwargs.values())
+
+    m = Minuit(fcn, 0.5, 1, name=("b", "a"))
+    assert m.limits["a"] == (0, 3)
+    assert m.limits["b"] == (-np.inf, np.inf)
+    m.migrad()
+    assert_allclose(m.values, (2, 1), atol=1e-3)
+
+    # extra names are passed through **kwargs, without limits
+    m = Minuit(fcn, 0.5, 1, 1, name=("c", "a", "b"))
+    assert m.limits["a"] == (0, 3)
+    assert m.limits["c"] == (-np.inf, np.inf)
+    m.migrad()
+    assert_allclose(m.values, (0, 1, 2), atol=1e-3)
+
+
+class _KeywordCostWithDerivatives:
+    # module-level so that Minuit objects using it can be pickled
+    errordef = Minuit.LEAST_SQUARES
+
+    def __init__(self):
+        self.calls = {"grad": 0, "g2": 0, "hessian": 0}
+
+    def __call__(self, *, a, b):
+        return (a - 1) ** 2 + 2 * (b - 2) ** 2
+
+    def grad(self, *, a, b):
+        self.calls["grad"] += 1
+        return np.array([2 * (a - 1), 4 * (b - 2)])
+
+    def g2(self, *, a, b):
+        self.calls["g2"] += 1
+        return np.array([2.0, 4.0])
+
+    def hessian(self, *, a, b):
+        self.calls["hessian"] += 1
+        return np.array([[2.0, 0.0], [0.0, 4.0]])
+
+
+def test_keyword_cost_function_g2_and_hessian():
+    # g2 and hessian of a keyword-only cost are called with keywords, like grad
+    # (Minuit uses g2 only if no hessian is used)
+    fcn = _KeywordCostWithDerivatives()
+    m = Minuit(fcn, a=0, b=0, g2=True, hessian=False)
+    m.migrad()
+    assert m.valid
+    assert_allclose(m.values, (1, 2), atol=1e-6)
+    assert fcn.calls["g2"] > 0
+
+    fcn = _KeywordCostWithDerivatives()
+    m = Minuit(fcn, a=0, b=0, hessian=True)
+    m.migrad()
+    m.hesse()
+    assert m.valid
+    assert_allclose(m.values, (1, 2), atol=1e-6)
+    assert fcn.calls["hessian"] > 0
+
+
+def test_keyword_cost_function_pickle():
+    import pickle
+
+    m = Minuit(_KeywordCostWithDerivatives(), a=0, b=0)
+    m.migrad()
+    m2 = pickle.loads(pickle.dumps(m))
+    assert_allclose(m2.values, m.values)
+    m2.migrad()
+    assert m2.valid

@@ -685,16 +685,17 @@ class Minuit:
             keyword_call = mutil._keyword_call_signature(fcn)
         if keyword_call is not None:
             keyword_only, var_keyword = keyword_call
-            if name is not None and not var_keyword:
+            if name is not None:
                 unknown = [n for n in name if n not in keyword_only]
-                if unknown:
+                if unknown and not var_keyword:
                     msg = (
                         f"{unknown} are not keyword parameters of the function, "
                         f"which accepts {list(keyword_only)}"
                     )
                     raise ValueError(msg)
-                # names select the keyword parameters, they don't rename them
-                annotated = {n: keyword_only[n] for n in name}
+                # names select the keyword parameters, they don't rename them, so
+                # limits stay with their parameter; extra names go to **kwargs
+                annotated = {n: keyword_only.get(n) for n in name}
             elif keyword_only:
                 annotated = keyword_only
             elif name is None and len(start) == 0:
@@ -2841,9 +2842,22 @@ class _KeywordCall:
         if name.startswith("_"):
             raise AttributeError(name)
         attr = getattr(self._fcn, name)
-        if name == "grad" and callable(attr):
-            return lambda *args: attr(**self._kwargs(args))
+        if name in ("grad", "g2", "hessian") and callable(attr):
+            return _KeywordMethod(self, name)
         return attr
+
+
+class _KeywordMethod:
+    # A method of the cost wrapped by _KeywordCall (grad, g2, hessian), called
+    # with keywords. A class rather than a closure, so that Minuit can be pickled.
+
+    def __init__(self, keyword_call: _KeywordCall, name: str):
+        self._keyword_call = keyword_call
+        self._name = name
+
+    def __call__(self, *args: float):
+        kc = self._keyword_call
+        return getattr(kc._fcn, self._name)(**kc._kwargs(args))
 
 
 def _make_init_state(
