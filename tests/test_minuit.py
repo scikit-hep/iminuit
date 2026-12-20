@@ -2494,3 +2494,70 @@ def test_keyword_cost_function_pickle():
     assert_allclose(m2.values, m.values)
     m2.migrad()
     assert m2.valid
+
+
+def test_keyword_derivatives_follow_names():
+    import pickle
+
+    f = _KeywordCostWithDerivatives()
+    m = Minuit(f, 0, 0, name=("b", "a"))
+    assert_equal(m.grad([3, 5]), [4, 8])
+    assert_equal(m.g2(3, 5), [4, 2])
+    assert_equal(m.hessian(3, 5), [[4, 0], [0, 2]])
+    m = pickle.loads(pickle.dumps(m))
+    m.migrad()
+    m.hesse()
+    assert m.valid and m.accurate
+    assert_allclose(m.values, [2, 1], atol=1e-6)
+    assert_allclose(m.errors, [1 / np.sqrt(2), 1])
+
+
+def test_keyword_derivatives_with_extra_names():
+    class Cost:
+        def __call__(self, *, a, b, **kw):
+            return a**2 + a * b + 2 * b**2 + 3 * kw["c"] ** 2
+
+        def grad(self, *, a, b, **kw):
+            return [2 * a + b, a + 4 * b, 6 * kw["c"]]
+
+        def g2(self, **kw):
+            values = {"a": 2, "b": 4, "c": 6}
+            return [values[k] for k in kw]
+
+        def hessian(self, **kw):
+            return [[2, 1, 0], [1, 4, 0], [0, 0, 6]]
+
+    f = Cost()
+    m = Minuit(f, c=3, a=1, b=2)
+    assert m.parameters == ("a", "b", "c")
+    assert_equal(m.grad([1, 2, 3]), [4, 9, 18])
+
+    m = Minuit(f, 3, 1, 2, name=("c", "a", "b"), grad=f.grad)
+    assert_equal(m.grad([3, 1, 2]), [18, 4, 9])
+    assert_equal(m.g2(3, 1, 2), [6, 2, 4])
+    assert_equal(m.hessian(3, 1, 2), [[6, 0, 0], [0, 2, 1], [0, 1, 4]])
+
+
+def test_keyword_name_validation():
+    def f(*, a, b=1, **kw):
+        return a**2 + b**2
+
+    with pytest.raises(ValueError, match="duplicate"):
+        Minuit(f, 1, 2, name=("a", "a"))
+    with pytest.raises(TypeError, match="a"):
+        Minuit(f, 1, name=("b",))
+    m = Minuit(f, 2, name=("a",), grad=lambda a: [2 * a])
+    assert m.fcn([2]) == 5
+    assert_equal(m.grad([2]), [4])
+
+
+def test_keyword_derivative_shape():
+    def f(*, a, b):
+        return a**2 + b**2
+
+    def grad(*, a, b):
+        return [2 * a, 2 * b, 0]
+
+    m = Minuit(f, 0, 0, name=("b", "a"), grad=grad)
+    with pytest.raises(ValueError, match="shape"):
+        m.grad([0, 0])

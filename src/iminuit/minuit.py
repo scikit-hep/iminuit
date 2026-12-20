@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import inspect
 import operator
 import warnings
 from iminuit import util as mutil
@@ -585,7 +586,7 @@ class Minuit:
         properly.
 
         Minuit reads the function signature of `fcn` to detect the number and names of
-        the function parameters. Two kinds of function signatures are understood.
+        the function parameters. Three kinds of function signatures are understood.
 
         a) Function with positional arguments.
 
@@ -622,6 +623,14 @@ class Minuit:
             For keyword-only arguments, the parameter names (and limits from
             annotations) are taken from the signature. For ``**kwargs``, the names
             are taken from the keywords passed to Minuit or from the `name` keyword.
+
+            Derivative methods return entries for the selected parameters in
+            signature order, followed by any extra keywords in fit order.
+            This applies to both axes of the Hessian. For example, with
+            ``fcn_kw`` above and ``name=("b", "a")``, return the derivatives
+            for ``a`` and ``b`` in that order. Minuit reorders them for the fit.
+            This also applies to explicitly supplied keyword-only derivatives.
+            Explicit positional derivatives take and return values in fit order.
 
         In some cases, the detection fails, for example, for a function like this::
 
@@ -685,29 +694,36 @@ class Minuit:
             keyword_call = mutil._keyword_call_signature(fcn)
         if keyword_call is not None:
             keyword_only, var_keyword = keyword_call
-            if name is not None:
-                unknown = [n for n in name if n not in keyword_only]
-                if unknown and not var_keyword:
-                    msg = (
-                        f"{unknown} are not keyword parameters of the function, "
-                        f"which accepts {list(keyword_only)}"
+            if name is None:
+                name = list(keyword_only)
+                if var_keyword:
+                    name.extend(k for k in kwds if k not in keyword_only)
+                if not name:
+                    raise RuntimeError(
+                        "a function which only accepts **kwargs requires parameter "
+                        "names, pass them with the name argument or as keywords"
                     )
-                    raise ValueError(msg)
-                # names select the keyword parameters, they don't rename them, so
-                # limits stay with their parameter; extra names go to **kwargs
-                annotated = {n: keyword_only.get(n) for n in name}
-            elif keyword_only:
-                annotated = keyword_only
-            elif name is None and len(start) == 0:
-                # def f(**kwargs): parameter names come from the keywords
-                annotated = {k: None for k in kwds}
-            if name is None and len(annotated) == 0:
-                raise RuntimeError(
-                    "a function which only accepts **kwargs requires parameter "
-                    "names, pass them with the name argument or as keywords"
+            unknown = [n for n in name if n not in keyword_only]
+            if unknown and not var_keyword:
+                msg = (
+                    f"{unknown} are not keyword parameters of the function, "
+                    f"which accepts {list(keyword_only)}"
                 )
-            fcn = _KeywordCall(fcn, tuple(annotated) if name is None else tuple(name))
-        if name is None:
+                raise ValueError(msg)
+            # Names select keyword parameters, they cannot rename them.
+            annotated = {n: keyword_only.get(n) for n in name}
+            if len(annotated) != len(name):
+                raise ValueError("duplicate keyword parameter names")
+            if keyword_only.keys() - annotated.keys():
+                # Only parameters with defaults may be omitted.
+                inspect.signature(fcn).bind(**dict.fromkeys(name))
+
+            declared = [n for n in keyword_only if n in annotated]
+            fcn = _KeywordCall(fcn, tuple(name), declared + unknown)
+            grad = fcn.wrap(grad)
+            g2 = fcn.wrap(g2)
+            hessian = fcn.wrap(hessian, hessian=True)
+        elif name is None:
             name = list(annotated)
             if len(name) == 0 or (array_call and len(name) == 1):
                 name = tuple(f"x{i}" for i in range(len(start)))
@@ -2823,17 +2839,24 @@ class Minuit:
 
 
 class _KeywordCall:
-    # Wraps a cost function which accepts only keyword arguments, so that it can be
-    # called with positional arguments like any other cost function. See #981.
-    # Other attributes (errordef, ndata, visualize, ...) are looked up on the
-    # wrapped function, and a grad method is called with keywords as well.
-
-    def __init__(self, fcn: Callable, names: tuple[str, ...]):
+    # Minuit supplies positional arguments in fit order. A keyword cost
+    # returns derivatives in declaration order. See #981.
+    def __init__(self, fcn: Callable, names: tuple[str, ...], declared: list[str]):
         self._fcn = fcn
         self._names = names
+        self._declared = declared
+        self._order = None
+        if names != tuple(declared):
+            indices = {n: i for i, n in enumerate(declared)}
+            self._order = [indices[n] for n in names]
 
     def _kwargs(self, args):
         return dict(zip(self._names, args, strict=True))
+
+    def wrap(self, method, *, hessian=False):
+        if callable(method) and mutil._keyword_call_signature(method) is not None:
+            return _KeywordMethod(self, method, hessian)
+        return method
 
     def __call__(self, *args: float) -> float:
         return self._fcn(**self._kwargs(args))
@@ -2843,21 +2866,28 @@ class _KeywordCall:
             raise AttributeError(name)
         attr = getattr(self._fcn, name)
         if name in ("grad", "g2", "hessian") and callable(attr):
-            return _KeywordMethod(self, name)
+            return _KeywordMethod(self, attr, name == "hessian")
         return attr
 
 
 class _KeywordMethod:
-    # A method of the cost wrapped by _KeywordCall (grad, g2, hessian), called
-    # with keywords. A class rather than a closure, so that Minuit can be pickled.
-
-    def __init__(self, keyword_call: _KeywordCall, name: str):
-        self._keyword_call = keyword_call
-        self._name = name
+    # A module-level adapter keeps Minuit picklable.
+    def __init__(self, cost: _KeywordCall, method: Callable, hessian: bool):
+        self._cost = cost
+        self._method = method
+        self._hessian = hessian
 
     def __call__(self, *args: float):
-        kc = self._keyword_call
-        return getattr(kc._fcn, self._name)(**kc._kwargs(args))
+        kw = self._cost._kwargs(args)
+        order = self._cost._order
+        if order is None:
+            return self._method(**kw)
+        # A derivative implemented with **kwargs may iterate over its inputs.
+        data = np.asarray(self._method(**{n: kw[n] for n in self._cost._declared}))
+        shape = (len(order),) * (2 if self._hessian else 1)
+        if data.shape != shape:
+            raise ValueError(f"expected derivative shape {shape}, got {data.shape}")
+        return data[np.ix_(order, order)] if self._hessian else data[order]
 
 
 def _make_init_state(
