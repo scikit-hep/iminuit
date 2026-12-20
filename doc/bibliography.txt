@@ -4,7 +4,16 @@
 .. _numba_stats: https://github.com/HDembinski/numba-stats
 .. _jax: https://jax.readthedocs.io
 .. _nlopt: https://nlopt.readthedocs.io/en/latest
-.. _pyhf: https://github.com/diana-hep/pyhf
+.. _cabinetry: https://github.com/scikit-hep/cabinetry
+.. _evermore: https://github.com/pfackeldey/evermore
+.. _hist: https://github.com/scikit-hep/hist
+.. _PISA: https://github.com/icecube/pisa
+.. _pyerrors: https://github.com/fjosw/pyerrors
+.. _pygama: https://github.com/legend-exp/pygama
+.. _sweights: https://github.com/sweights/sweights
+.. _TensorWaves: https://github.com/ComPWA/tensorwaves
+.. _waffles: https://github.com/DUNE/waffles
+.. _pyhf: https://github.com/scikit-hep/pyhf
 .. _ctapipe: https://github.com/cta-observatory/ctapipe
 .. _lauztat: https://github.com/marinang/lauztat
 .. _threeML: https://github.com/threeML/threeML

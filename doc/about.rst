@@ -36,23 +36,21 @@ iminuit was designed to work with functions implemented in Python and with compi
 
 iminuit is mostly compatible with PyMinuit. Existing PyMinuit code can be ported to iminuit by just changing the import statement.
 
-If you are interested in fitting a curve or distribution, take a look at `probfit`_.
+For fitting curves or distributions, see the :doc:`tutorial on built-in cost functions <notebooks/cost_functions>`.
 
 Who is using iminuit?
 ---------------------
 
-This is a list of known users of iminuit. Please let us know if you use iminuit, we like to keep in touch.
+Before making a backward-incompatible change, check how these projects use the affected API.
+This list is not exhaustive and inclusion does not imply endorsement.
 
-* probfit_
-* gammapy_
-* flavio_
-* Veusz_
-* TensorProb_
-* threeML_
-* pyhf_
-* zfit_
-* ctapipe_
-* lauztat_
+* ctapipe_, flavio_, hist_, PISA_, pyhf_, sweights_, TensorWaves_ and Veusz_ use ``Minuit`` for fits.
+* cabinetry_, Gammapy_, threeML_ and zfit_ use ``Minuit.minos`` for confidence intervals.
+* pygama_ and waffles_ use the built-in cost functions in ``iminuit.cost``.
+* pyerrors_ uses the SciPy-compatible ``iminuit.minimize`` interface.
+* evermore_ shows how to fit a JAX loss with automatic differentiation.
+
+Earlier users include lauztat_, probfit_ and TensorProb_.
 
 Technical docs
 --------------
