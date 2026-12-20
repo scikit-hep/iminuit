@@ -393,6 +393,71 @@ def test_UnbinnedNLL_properties(log):
     assert c.verbose == 1
 
 
+@pytest.mark.parametrize("Cost", (UnbinnedNLL, ExtendedUnbinnedNLL))
+@pytest.mark.parametrize("log", (False, True))
+@pytest.mark.parametrize("order", ("C", "F"))
+@pytest.mark.parametrize(
+    "mask",
+    (
+        [True, False, True, False, True],
+        [4, 0, 2],
+        [4, 0, 4],
+        [-1, 0, 2],
+        [1, 0],
+        np.array([], dtype=int),
+    ),
+)
+def test_UnbinnedNLL_multidimensional_mask(Cost, log, order, mask):
+    data = np.array([[0, 1, 3, 4, 6], [2, 1, -1, 3, 5]], dtype=float, order=order)
+
+    def pdf(x, a, b):
+        assert x.flags[order]
+        lp = -0.5 * ((x[0] - a) ** 2 + (x[1] - b) ** 2) - np.log(2 * np.pi)
+        return lp if log else np.exp(lp)
+
+    def pdf_grad(x, a, b):
+        assert x.flags[order]
+        g = np.array([x[0] - a, x[1] - b])
+        return g if log else g * pdf(x, a, b)
+
+    def scaled_pdf(x, a, b, n):
+        return n, pdf(x, a, b) + np.log(n) if log else n * pdf(x, a, b)
+
+    def scaled_pdf_grad(x, a, b, n):
+        g = pdf_grad(x, a, b)
+        if log:
+            g = np.vstack((g, np.full(g.shape[1], 1 / n)))
+        else:
+            g = np.vstack((n * g, pdf(x, a, b)))
+        return np.array([0, 0, 1]), g
+
+    if Cost is UnbinnedNLL:
+        c = Cost(data, pdf, log=log, grad=pdf_grad)
+        args = (1, 2)
+    else:
+        c = Cost(data, scaled_pdf, log=log, grad=scaled_pdf_grad)
+        args = (1, 2, 8)
+
+    unmasked = c(*args)
+    c.mask = mask
+    selected = data[:, mask]
+    npoints = selected.shape[1]
+    delta = selected - np.array([[1], [2]])
+    expected = np.sum(delta**2) + 2 * npoints * np.log(2 * np.pi)
+    expected_grad = -2 * np.sum(delta, axis=1)
+    if Cost is ExtendedUnbinnedNLL:
+        expected += 2 * (8 - npoints * np.log(8))
+        expected_grad = np.append(expected_grad, 2 * (1 - npoints / 8))
+    assert_allclose(c(*args), expected)
+    with np.errstate(divide="raise", invalid="raise"):
+        assert_allclose(c.grad(*args), expected_grad, atol=1e-12)
+        if not npoints:
+            assert_equal(c.fisher_information(*args), np.zeros((c.npar, c.npar)))
+    c.mask = None
+    assert_allclose(c(*args), unmasked)
+    assert_equal(c.data, data)
+
+
 def test_UnbinnedNLL_scaled_pdf_2D():
     # for multivariate data of shape (D, N) the scale must be the number of
     # data points N, not D * N
@@ -817,8 +882,8 @@ def test_BinnedNLL_bad_input_4():
 
 
 def test_BinnedNLL_bad_input_5():
-    with pytest.raises(ValueError, match="n must either have same dimension as xe"):
-        BinnedNLL([[1, 2, 3]], [1, 2], lambda x, a: 0)
+    with pytest.raises(ValueError, match="incompatible shapes along dimension 1"):
+        BinnedNLL([[1], [2]], ([0, 1, 2], [0, 1, 2]), lambda x, a: 0)
 
 
 def test_BinnedNLL_bad_input_6():
@@ -1079,6 +1144,32 @@ def test_BinnedNLL_with_pdf_3D(use_pdf):
         assert_allclose(c1.prediction(par), c2.prediction(par), rtol=1e-3)
 
 
+@pytest.mark.parametrize("cost", (BinnedNLL, ExtendedBinnedNLL))
+def test_binned_cost_with_pdf_approximate_2D(cost):
+    # the pdf must receive points with shape (D, N), like the cdf; a non-square
+    # histogram checks that the bin axes are not swapped
+    xe = np.linspace(-1, 1, 21)
+    ye = np.linspace(-1, 1, 11)
+    n = np.ones((20, 10))
+    scale = 1 if cost is BinnedNLL else np.sum(n)
+
+    def cdf(xy, mux, muy):
+        return scale * mvnorm(mux, muy, 0.2, 0.5).cdf(xy.T)
+
+    def pdf(xy, mux, muy):
+        assert xy.shape == (2, 200)
+        return scale * mvnorm(mux, muy, 0.2, 0.5).pdf(xy.T)
+
+    c1 = cost(n, (xe, ye), pdf, use_pdf="approximate")
+    c2 = cost(n, (xe, ye), cdf)
+
+    par = (0.1, -0.2)
+    mu1 = c1.prediction(par)
+    mu2 = c2.prediction(par)
+    assert mu1.shape == (20, 10)
+    assert_allclose(mu1, mu2, atol=0.02 * np.max(mu2))
+
+
 @pytest.mark.parametrize("verbose", (0, 1))
 @pytest.mark.parametrize("use_grad", (False, True))
 def test_ExtendedBinnedNLL(binned, verbose, use_grad):
@@ -1293,10 +1384,11 @@ def test_ExtendedBinnedNLL_visualize_2D():
 
 
 def test_ExtendedBinnedNLL_pickle():
-    c = BinnedNLL([1], [1, 2], expon_cdf)
-    b = pickle.dumps(c)
-    c2 = pickle.loads(b)
+    c = ExtendedBinnedNLL([1], [1, 2], expon_cdf)
+    c2 = pickle.loads(pickle.dumps(c))
+    assert isinstance(c2, ExtendedBinnedNLL)
     assert_equal(c.data, c2.data)
+    assert c2(1) == pytest.approx(c(1))
 
 
 def test_ExtendedBinnedNLL_weighted_pulls():
@@ -1316,6 +1408,48 @@ def test_ExtendedBinnedNLL_weighted_pulls():
     pulls = c.pulls(m.values)
     assert np.nanmean(pulls) == pytest.approx(0, abs=0.1)
     assert np.nanvar(pulls) == pytest.approx(1, abs=0.2)
+
+
+@pytest.mark.parametrize("weighted", (False, True))
+def test_ExtendedBinnedNLL_2D_mask_pulls_and_ndata(weighted):
+    # a boolean mask of a 2D histogram has the shape of the histogram
+    xe = np.linspace(-2, 2, 5)
+    ye = np.linspace(-2, 2, 4)
+    n = np.arange(1.0, 13.0).reshape(4, 3)
+    data = np.stack([n, 0.5 * n], axis=-1) if weighted else n
+
+    def model(xy, s):
+        x, y = xy
+        return s / ((1 + np.exp(-x)) * (1 + np.exp(-y)))
+
+    c = ExtendedBinnedNLL(data, (xe, ye), model)
+    mask = np.ones((4, 3), dtype=bool)
+    mask[0, 0] = mask[2, 1] = False
+    c.mask = mask
+
+    assert c.ndata == 10
+    pulls = c.pulls((80.0,))
+    assert pulls.shape == (4, 3)
+    assert np.all(np.isnan(pulls[~mask]))
+    assert np.all(np.isfinite(pulls[mask]))
+
+
+def test_Template_2D_mask_pulls():
+    xe = np.linspace(0, 1, 4)
+    ye = np.linspace(0, 1, 3)
+    t1 = np.array([[5.0, 3.0], [2.0, 4.0], [1.0, 6.0]])
+    t2 = np.array([[1.0, 2.0], [6.0, 3.0], [4.0, 2.0]])
+    n = np.array([[7.0, 4.0], [9.0, 8.0], [5.0, 9.0]])
+    c = Template(n, (xe, ye), (t1, t2))
+    mask = np.ones((3, 2), dtype=bool)
+    mask[1, 0] = False
+    c.mask = mask
+
+    assert c.ndata == 5
+    pulls = c.pulls((20.0, 20.0))
+    assert pulls.shape == (3, 2)
+    assert np.isnan(pulls[1, 0])
+    assert np.all(np.isfinite(pulls[mask]))
 
 
 @pytest.mark.parametrize(
@@ -2360,6 +2494,26 @@ def test_Template_bad_input():
         Template([1], [1, 2], [[1], None])
 
 
+@pytest.mark.parametrize(
+    "cls",
+    (
+        UnbinnedNLL,
+        ExtendedUnbinnedNLL,
+        BinnedNLL,
+        ExtendedBinnedNLL,
+        Template,
+        LeastSquares,
+        NormalConstraint,
+        CostSum,
+        Constant,
+    ),
+)
+def test_cost_classes_have_no_instance_dict(cls):
+    # see item 78 in #1192; one base class without __slots__ gives all
+    # derived classes a __dict__ and makes their __slots__ ineffective
+    assert [k.__name__ for k in cls.__mro__[:-1] if "__slots__" not in vars(k)] == []
+
+
 def test_Template_visualize():
     pytest.importorskip("matplotlib")
 
@@ -2577,3 +2731,14 @@ def test_binned_cost_with_model_shape_error_message_2D(cost):
         match=(r"output of model has shape \(11,\), but \(12,\) is required"),
     ):
         c(1)
+
+
+def test_mask_rejected_keeps_previous_mask():
+    # see item 32 in #1192
+    c = LeastSquares([1.0, 2.0, 3.0], [1.0, 2.0, 3.0], 1.0, lambda x, a: a * x)
+    c.mask = [True, False, True]
+    expected = c(2.0)
+    with pytest.raises(IndexError):
+        c.mask = [True, False]
+    assert_equal(c.mask, [True, False, True])
+    assert c(2.0) == expected

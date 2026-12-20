@@ -131,9 +131,8 @@ def pdg_format(value, error, *errors, labels=None, format=term, leader=None, exp
             if c == "n":  # nan, -nan
                 x = trans[0]
             elif c == "f":  # inf, -inf
-                if x[0] == "-":
-                    x = "-" + trans[1]
-                x = trans[1]
+                # keep the sign of the value, errors are always shown positive
+                x = "-" + trans[1] if i == 0 and x[0] == "-" else trans[1]
             strings[i] = x
 
     s = strings[0]
@@ -268,13 +267,17 @@ def _round(values, leader, n_exp_extern):
         return ([fmt(v * scale, 4) for v in values], n_exp)
 
     scale = 10**-n_exp
-    digits = round(lerror * scale, 3)
-    if digits < 0.355:
+    # between 0.1 and 1; round only removes binary noise, 0.045 * 10 is 0.44999999999999996
+    digits = round(lerror * scale, 12)
+    # The rule looks at the three highest order digits of the error as they are,
+    # so the error must not be rounded to three digits first.
+    leading = math.floor(round(digits * 1e3, 6))
+    if leading < 355:
         n_digits = 2
         digits = round(digits, 2)
     else:
         n_digits = 1
-        if digits < 0.95:
+        if leading < 950:
             digits = round(digits, 1)
         else:
             digits = 1.0

@@ -7,6 +7,7 @@ import numpy as np
 from iminuit._core import MnUserParameterState
 from iminuit._optional_dependencies import optional_module_for
 import pickle
+import warnings
 from iminuit._hide_modules import hide_modules
 from iminuit.util import is_module_available
 from iminuit.typing import Annotated, Gt, Lt
@@ -787,7 +788,7 @@ def test_progressbar_no_ipykernel(capsys):
         assert stdout == "\r0 %\r25 %\r50 %\r75 %\r100 %\r     "
 
 
-def test_progressbar_html(capsys):
+def test_progressbar_html(capsys, monkeypatch):
     import sys
 
     m_iostream = pytest.importorskip("ipykernel.iostream")
@@ -804,18 +805,16 @@ def test_progressbar_html(capsys):
         sys.stdout.write(msg._repr_html_())
 
     original_stdout = sys.stdout
-    # make ProgressBar think it is running in Jupyter
-    sys.stdout = OutStream()
+    with monkeypatch.context() as mp:
+        # make ProgressBar think it is running in Jupyter
+        mp.setattr(sys, "stdout", OutStream())
+        mp.setattr(m_iostream, "OutStream", OutStream)
+        mp.setattr(m_display, "display", display)
 
-    # monkey-patching our mockups
-    m_iostream.OutStream = OutStream
-    m_display.display = display
+        with util.ProgressBar(max_value=4) as bar:
+            for i in range(4):
+                bar += 1
 
-    with util.ProgressBar(max_value=4) as bar:
-        for i in range(4):
-            bar += 1
-
-    sys.stdout = original_stdout
     stdout, stderr = capsys.readouterr()
 
     assert stdout == (
@@ -865,10 +864,18 @@ def test_smart_sampling_4():
 
 @pytest.mark.parametrize(
     "x,expected",
-    [([1, 2, 3], False), ([-1, 1000, 100000], False), ([1, 10, 100], True)],
+    [
+        ([1, 2, 3], False),
+        ([-1, 1000, 100000], False),
+        ([1, 10, 100], True),
+        ([1], False),
+        ([1, 10], False),
+    ],
 )
 def test_detect_log_spacing_1(x, expected):
-    assert util._detect_log_spacing(x) == expected
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert util._detect_log_spacing(np.array(x)) == expected
 
 
 def test_optional_module_for_1():
@@ -939,3 +946,18 @@ def test_keyword_call_signature():
     assert util._keyword_call_signature(positional) is None
     assert util._keyword_call_signature(no_args) is None
     assert util._keyword_call_signature(max) is None  # no signature
+
+
+@pytest.mark.parametrize(
+    "val,vmin,vmax,expected",
+    [
+        (1.5, 0.0, 10.0, 0.1),
+        (1.5, -np.inf, np.inf, 0.015),
+        (-200.0, -np.inf, np.inf, 2.0),
+        (1e-6, 0.0, np.inf, 1e-8),
+        (0.0, -np.inf, np.inf, 0.01),
+    ],
+)
+def test_widget_guess_initial_step(val, vmin, vmax, expected):
+    # see item 45 in #1192: without limits the step must scale with the value
+    assert util._widget_guess_initial_step(val, vmin, vmax) == pytest.approx(expected)

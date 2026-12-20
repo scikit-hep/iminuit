@@ -115,6 +115,13 @@ def test_term_format():
     assert ft(2.3456, 0.355) == "2.3 ± 0.4"
     assert ft(2.3456, 0.949) == "2.3 ± 0.9"
     assert ft(2.3456, 0.95) == "2.3 ± 1.0"
+    # see item 31 in #1192: the rule looks at the three highest order digits of the
+    # error as they are, 0.3549 has the digits 354 and 0.9499 has 949
+    assert ft(2.3456, 0.3549) == "2.35 ± 0.35"
+    assert ft(2.3456, 0.9499) == "2.3 ± 0.9"
+    # and the error is rounded once, not first to three digits and then to two
+    assert ft(2.3456, 0.3446) == "2.35 ± 0.34"
+    assert ft(2.3456, 0.1254) == "2.35 ± 0.13"
     assert ft(2.3456, 0.999) == "2.3 ± 1.0"
 
     assert ft(2.3456, 1) == "2.3 ± 1.0"
@@ -229,6 +236,8 @@ def test_latex_format():
     assert ft(inf, 2.345e3) == r"(\infty \pm 2.3) \times 10^{3}"
     assert ft(1.2345e9, inf) == r"(1.2345 \pm \infty) \times 10^{9}"
     assert ft(inf, -inf) == r"\infty \pm \infty"  # tolerance against input errors
+    assert ft(-inf, 2.345e3) == r"(-\infty \pm 2.3) \times 10^{3}"
+    assert ft(-inf, 1.0) == r"-\infty \pm 1"
     assert ft(0, 0) == r"0 \pm 0"
     assert ft(1.234, 0.123, 2.345) == r"1.23 \pm 0.12 \pm 2.35"
     assert ft(1.234, 0.96, 0.45) == r"1.2 \pm 1.0 \pm 0.5"

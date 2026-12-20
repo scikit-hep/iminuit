@@ -157,8 +157,9 @@ def log_or_zero(x):
 
 
 def _unbinned_nll(x):
-    # sorting makes sum more accurate, protect against x = 0
-    return -np.sum(np.sort(np.log(x + _TINY_FLOAT)))
+    # adding tiny protects against x = 0; np.sum sums pairwise, which is accurate
+    # enough that pre-sorting is not worth its cost
+    return -np.sum(np.log(x + _TINY_FLOAT))
 
 
 def _z_squared(y, ye, ym):
@@ -461,14 +462,8 @@ try:
     def _ol_z_squared(y, ye, ym):
         return _z_squared  # pragma: no cover
 
-    _unbinned_nll_np = _unbinned_nll
-    _unbinned_nll_nb = jit(_unbinned_nll_np)
-
-    def _unbinned_nll(x):
-        if x.dtype in (np.float32, np.float64):
-            return _unbinned_nll_nb(x)
-        # fallback to numpy for float128
-        return _unbinned_nll_np(x)
+    # _unbinned_nll is not jitted: numba's naive sum is both slower and less accurate
+    # than the pairwise sum of np.sum.
 
     _multinomial_chi2_np = multinomial_chi2
     _multinomial_chi2_nb = jit(_multinomial_chi2_np)
@@ -834,14 +829,22 @@ class MaskedCost(Cost):
         Boolean array, array of indices, or None.
 
         If not None, only values selected by the mask are considered. The mask acts on
-        the first dimension of a value array, i.e. values[mask]. Default is None.
+        the last dimension of multidimensional unbinned data, i.e. data[..., mask].
+        For other data, it acts on the first dimension, i.e. data[mask]. Default is None.
         """
         return self._mask
 
     @mask.setter
     def mask(self, mask: ArrayLike | None):
+        old_mask = self._mask
         self._mask = None if mask is None else np.asarray(mask)
-        self._update_cache()
+        try:
+            self._update_cache()
+        except Exception:
+            # keep the cost function usable if the new mask is invalid
+            self._mask = old_mask
+            self._update_cache()
+            raise
 
     @property
     def data(self):
@@ -867,6 +870,8 @@ class MaskedCostWithPulls(MaskedCost):
 
     :meta private:
     """
+
+    __slots__ = ()
 
     def pulls(self, args: Sequence[float]) -> NDArray:
         """
@@ -957,6 +962,16 @@ class UnbinnedCost(MaskedCost):
         # cannot use len(self._masked) because multi-dimensional data has format
         # (K, N) with K dimensions and N points
         return self._masked.shape[-1]
+
+    def _update_cache(self):
+        if self._mask is None:
+            self._masked = self._data
+            return
+        # data[..., mask] does not keep the memory layout of data
+        f_order = self._data.flags.f_contiguous and not self._data.flags.c_contiguous
+        self._masked = np.asarray(
+            self._data[..., self._mask], order="F" if f_order else "C"
+        )
 
     @deprecated_parameter(bins="nbins")
     def visualize(
@@ -1253,12 +1268,18 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
         return 2 * (fint + _unbinned_nll(f))
 
     def _grad(self, args: Sequence[float]) -> NDArray:
+        if self._npoints() == 0:
+            # With no events, only the derivative of the integral contributes.
+            gint, _ = self._eval_model_grad(args)
+            return 2 * gint
         g = self._pointwise_score(args)
         return -2 * np.sum(g, axis=1)
 
     def _pointwise_score(self, args: Sequence[float]) -> NDArray:
         gint, g = self._eval_model_grad(args)
         m = self._npoints()
+        if m == 0:
+            return g
         if self._log:
             return g - (gint / m)[:, np.newaxis]
         _, f = self._eval_model(args)
@@ -1466,10 +1487,12 @@ class BinnedCost(MaskedCostWithPulls):
         # mask values where error is zero
         ma = err == 0
         if self.mask is not None:
-            # the mask acts on the first dimension; broadcast the per-bin
-            # exclusion across the remaining dimensions before combining
+            # a boolean mask has the shape of the histogram, an index mask selects
+            # along the first axis; broadcast the exclusion over any remaining axes
             excluded = _exclusion_from_mask(self.mask, n.shape[0])
-            excluded = excluded.reshape((-1,) + (1,) * (n.ndim - 1))
+            excluded = excluded.reshape(
+                excluded.shape + (1,) * (n.ndim - excluded.ndim)
+            )
             ma = ma | excluded
         n[ma] = np.nan
         err[ma] = np.nan
@@ -1479,6 +1502,13 @@ class BinnedCost(MaskedCostWithPulls):
         mu = self.prediction(args)
         n, ne = self._n_err()
         return (n - mu) / ne
+
+    def _ndata(self):
+        shape = self._masked.shape
+        if self._bohm_zech_s is not None:
+            # the last axis holds the sum of weights and the sum of weights squared
+            shape = shape[:-1]
+        return np.prod(shape)
 
     def _update_cache(self):
         super()._update_cache()
@@ -1590,7 +1620,8 @@ class BinnedCostWithModel(BinnedCost):
                 ]
                 xm = np.meshgrid(*xm, indexing="ij")
                 dx = np.meshgrid(*dx, indexing="ij")
-                self._model_xm = np.array(xm)
+                # the model expects points with shape (D, N), like the cdf
+                self._model_xm = np.vstack([x.flatten() for x in xm])
                 self._model_dx = np.prod(dx, axis=0)
             elif use_pdf == "numerical":
                 raise ValueError(
@@ -1617,6 +1648,9 @@ class BinnedCostWithModel(BinnedCost):
 
     def _pred_approximate(self, args: Sequence[float]) -> NDArray:
         y = self._model(self._model_xm, *args)
+        if self._ndim > 1:
+            y = _normalize_output(y, "model", self._model_dx.size)
+            y = y.reshape(self._model_dx.shape)
         return y * self._model_dx
 
     def _pred_numerical(self, args: Sequence[float]) -> NDArray:
