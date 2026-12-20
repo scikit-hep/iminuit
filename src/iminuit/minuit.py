@@ -624,13 +624,10 @@ class Minuit:
             annotations) are taken from the signature. For ``**kwargs``, the names
             are taken from the keywords passed to Minuit or from the `name` keyword.
 
-            Derivative methods return entries for the selected parameters in
-            signature order, followed by any extra keywords in fit order.
-            This applies to both axes of the Hessian. For example, with
-            ``fcn_kw`` above and ``name=("b", "a")``, return the derivatives
-            for ``a`` and ``b`` in that order. Minuit reorders them for the fit.
-            This also applies to explicitly supplied keyword-only derivatives.
-            Explicit positional derivatives take and return values in fit order.
+            If `name` is used, it must list the keyword-only arguments in
+            signature order (those with defaults may be left out), followed by
+            any names passed through ``**kwargs``. Derivatives return their
+            entries in the order of `Minuit.parameters`, as for other functions.
 
         In some cases, the detection fails, for example, for a function like this::
 
@@ -718,11 +715,19 @@ class Minuit:
                 # Only parameters with defaults may be omitted.
                 inspect.signature(fcn).bind(**dict.fromkeys(name))
 
-            declared = [n for n in keyword_only if n in annotated]
-            fcn = _KeywordCall(fcn, tuple(name), declared + unknown)
+            # Derivatives carry no names. Keeping the fit order equal to the
+            # signature order leaves only one way to read them.
+            expected = [n for n in keyword_only if n in annotated] + unknown
+            if list(name) != expected:
+                msg = (
+                    "name must list keyword parameters in signature order, "
+                    f"followed by other keywords: {expected}"
+                )
+                raise ValueError(msg)
+            fcn = _KeywordCall(fcn, tuple(name))
             grad = fcn.wrap(grad)
             g2 = fcn.wrap(g2)
-            hessian = fcn.wrap(hessian, hessian=True)
+            hessian = fcn.wrap(hessian)
         elif name is None:
             name = list(annotated)
             if len(name) == 0 or (array_call and len(name) == 1):
@@ -2839,23 +2844,18 @@ class Minuit:
 
 
 class _KeywordCall:
-    # Minuit supplies positional arguments in fit order. A keyword cost
-    # returns derivatives in declaration order. See #981.
-    def __init__(self, fcn: Callable, names: tuple[str, ...], declared: list[str]):
+    # Minuit calls the cost with positional arguments, this passes them on as
+    # keywords. Other attributes are looked up on the cost. See #981.
+    def __init__(self, fcn: Callable, names: tuple[str, ...]):
         self._fcn = fcn
         self._names = names
-        self._declared = declared
-        self._order = None
-        if names != tuple(declared):
-            indices = {n: i for i, n in enumerate(declared)}
-            self._order = [indices[n] for n in names]
 
     def _kwargs(self, args):
         return dict(zip(self._names, args, strict=True))
 
-    def wrap(self, method, *, hessian=False):
+    def wrap(self, method):
         if callable(method) and mutil._keyword_call_signature(method) is not None:
-            return _KeywordMethod(self, method, hessian)
+            return _KeywordMethod(self, method)
         return method
 
     def __call__(self, *args: float) -> float:
@@ -2865,29 +2865,19 @@ class _KeywordCall:
         if name.startswith("_"):
             raise AttributeError(name)
         attr = getattr(self._fcn, name)
-        if name in ("grad", "g2", "hessian") and callable(attr):
-            return _KeywordMethod(self, attr, name == "hessian")
+        if name in ("grad", "g2", "hessian"):
+            return self.wrap(attr)
         return attr
 
 
 class _KeywordMethod:
     # A module-level adapter keeps Minuit picklable.
-    def __init__(self, cost: _KeywordCall, method: Callable, hessian: bool):
+    def __init__(self, cost: _KeywordCall, method: Callable):
         self._cost = cost
         self._method = method
-        self._hessian = hessian
 
     def __call__(self, *args: float):
-        kw = self._cost._kwargs(args)
-        order = self._cost._order
-        if order is None:
-            return self._method(**kw)
-        # A derivative implemented with **kwargs may iterate over its inputs.
-        data = np.asarray(self._method(**{n: kw[n] for n in self._cost._declared}))
-        shape = (len(order),) * (2 if self._hessian else 1)
-        if data.shape != shape:
-            raise ValueError(f"expected derivative shape {shape}, got {data.shape}")
-        return data[np.ix_(order, order)] if self._hessian else data[order]
+        return self._method(**self._cost._kwargs(args))
 
 
 def _make_init_state(

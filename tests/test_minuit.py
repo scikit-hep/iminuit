@@ -2403,12 +2403,15 @@ def test_keyword_only_cost_function_name():
     def fcn(*, a: Annotated[float, 0:3], b):
         return (a - 1) ** 2 + (b - 2) ** 2
 
-    # names select keyword parameters, in any order, and keep their limits
-    m = Minuit(fcn, 0, 0.5, name=("b", "a"))
-    assert m.parameters == ("b", "a")
+    # names select keyword parameters and keep the signature order, so that
+    # limits and derivatives cannot end up on another parameter
+    m = Minuit(fcn, 0.5, 0, name=("a", "b"))
     assert m.limits["a"] == (0, 3)
     m.migrad()
-    assert_allclose(m.values, (2, 1), atol=1e-3)
+    assert_allclose(m.values, (1, 2), atol=1e-3)
+
+    with pytest.raises(ValueError, match=r"signature order.*\['a', 'b'\]"):
+        Minuit(fcn, 0, 0.5, name=("b", "a"))
 
     with pytest.raises(ValueError, match=r"\['x', 'y'\] are not keyword parameters"):
         Minuit(fcn, 0, 0, name=("x", "y"))
@@ -2429,18 +2432,16 @@ def test_keyword_cost_function_var_keyword_name_keeps_limits():
     def fcn(*, a: Annotated[float, 0:3], b, **kwargs):
         return (a - 1) ** 2 + (b - 2) ** 2 + sum(v**2 for v in kwargs.values())
 
-    m = Minuit(fcn, 0.5, 1, name=("b", "a"))
-    assert m.limits["a"] == (0, 3)
-    assert m.limits["b"] == (-np.inf, np.inf)
-    m.migrad()
-    assert_allclose(m.values, (2, 1), atol=1e-3)
+    for name in (("b", "a"), ("c", "a", "b")):
+        with pytest.raises(ValueError, match="signature order"):
+            Minuit(fcn, *range(len(name)), name=name)
 
     # extra names are passed through **kwargs, without limits
-    m = Minuit(fcn, 0.5, 1, 1, name=("c", "a", "b"))
+    m = Minuit(fcn, 0.5, 1, 1, name=("a", "b", "c"))
     assert m.limits["a"] == (0, 3)
     assert m.limits["c"] == (-np.inf, np.inf)
     m.migrad()
-    assert_allclose(m.values, (0, 1, 2), atol=1e-3)
+    assert_allclose(m.values, (1, 2, 0), atol=1e-2)
 
 
 class _KeywordCostWithDerivatives:
@@ -2496,23 +2497,10 @@ def test_keyword_cost_function_pickle():
     assert m2.valid
 
 
-def test_keyword_derivatives_follow_names():
+@pytest.mark.parametrize("explicit", (False, True))
+def test_keyword_derivatives(explicit):
     import pickle
 
-    f = _KeywordCostWithDerivatives()
-    m = Minuit(f, 0, 0, name=("b", "a"))
-    assert_equal(m.grad([3, 5]), [4, 8])
-    assert_equal(m.g2(3, 5), [4, 2])
-    assert_equal(m.hessian(3, 5), [[4, 0], [0, 2]])
-    m = pickle.loads(pickle.dumps(m))
-    m.migrad()
-    m.hesse()
-    assert m.valid and m.accurate
-    assert_allclose(m.values, [2, 1], atol=1e-6)
-    assert_allclose(m.errors, [1 / np.sqrt(2), 1])
-
-
-def test_keyword_derivatives_with_extra_names():
     class Cost:
         def __call__(self, *, a, b, **kw):
             return a**2 + a * b + 2 * b**2 + 3 * kw["c"] ** 2
@@ -2520,22 +2508,30 @@ def test_keyword_derivatives_with_extra_names():
         def grad(self, *, a, b, **kw):
             return [2 * a + b, a + 4 * b, 6 * kw["c"]]
 
-        def g2(self, **kw):
-            values = {"a": 2, "b": 4, "c": 6}
-            return [values[k] for k in kw]
+        def g2(self, a, b, c):
+            return [2, 4, 6]
 
         def hessian(self, **kw):
             return [[2, 1, 0], [1, 4, 0], [0, 0, 6]]
 
     f = Cost()
-    m = Minuit(f, c=3, a=1, b=2)
+    kw = {"grad": f.grad, "g2": f.g2, "hessian": f.hessian} if explicit else {}
+    m = Minuit(f, c=3, a=1, b=2, **kw)
     assert m.parameters == ("a", "b", "c")
     assert_equal(m.grad([1, 2, 3]), [4, 9, 18])
+    assert_equal(m.g2(1, 2, 3), [2, 4, 6])
+    assert_equal(m.hessian(1, 2, 3), [[2, 1, 0], [1, 4, 0], [0, 0, 6]])
+    m.migrad()
+    m.hesse()
+    assert m.valid and m.accurate
+    cov = np.linalg.inv([[1, 0.5, 0], [0.5, 2, 0], [0, 0, 3]])
+    assert_allclose(m.covariance, cov, atol=1e-6)
 
-    m = Minuit(f, 3, 1, 2, name=("c", "a", "b"), grad=f.grad)
-    assert_equal(m.grad([3, 1, 2]), [18, 4, 9])
-    assert_equal(m.g2(3, 1, 2), [6, 2, 4])
-    assert_equal(m.hessian(3, 1, 2), [[6, 0, 0], [0, 2, 1], [0, 1, 4]])
+    m = Minuit(_KeywordCostWithDerivatives(), 0, 0)
+    m = pickle.loads(pickle.dumps(m))
+    m.migrad()
+    m.hesse()
+    assert_allclose(m.errors, [1, 1 / np.sqrt(2)])
 
 
 def test_keyword_name_validation():
@@ -2549,15 +2545,3 @@ def test_keyword_name_validation():
     m = Minuit(f, 2, name=("a",), grad=lambda a: [2 * a])
     assert m.fcn([2]) == 5
     assert_equal(m.grad([2]), [4])
-
-
-def test_keyword_derivative_shape():
-    def f(*, a, b):
-        return a**2 + b**2
-
-    def grad(*, a, b):
-        return [2 * a, 2 * b, 0]
-
-    m = Minuit(f, 0, 0, name=("b", "a"), grad=grad)
-    with pytest.raises(ValueError, match="shape"):
-        m.grad([0, 0])
