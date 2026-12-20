@@ -82,7 +82,7 @@ conversion and compilation. We ran seven fits after warm-up with ROOT
 within a millionth of a standard error and uncertainties within 0.001%.
 
 See the `script, timing spread and Linux results
-<https://github.com/cdeil/minuit-checks/blob/3689a77cbd188cb344bbd566bf8c20c84582143e/benchmarks.md#roofit-and-iminuit>`_.
+<https://github.com/cdeil/minuit-checks/blob/3689a77cbd188cb344bbd566bf8c20c84582143e/benchmarks.md>`_.
 
 Minuit2 vs other optimisers
 ---------------------------
