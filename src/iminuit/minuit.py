@@ -1117,6 +1117,9 @@ class Minuit:
         criterion is evaluated only after the original algorithm already stopped. This
         means that usually SciPy minimizers will use more iterations than Migrad and
         the tolerance :attr:`tol` has no effect on SciPy minimizers.
+        If the solver returns no gradient, iminuit estimates it for the EDM with
+        one additional function call per free parameter. These calls respect the
+        parameter limits and are included in :attr:`nfcn`.
 
         You can specify convergence tolerance and other options for the SciPy minimizers
         through the `options` parameter. Note that providing the SciPy options
@@ -1131,7 +1134,6 @@ class Minuit:
                 Bounds,
                 NonlinearConstraint,
                 LinearConstraint,
-                approx_fprime,
             )
         except ModuleNotFoundError as exc:
             exc.msg += "\n\nPlease install scipy to use scipy minimizers in iminuit."
@@ -1427,7 +1429,22 @@ class Minuit:
             jac = r.jac
         else:
             dx = np.sqrt(np.diag(matrix) * 1e-10)
-            jac = approx_fprime(r.x, fcn, epsilon=dx)
+            # Methods without a Jacobian need one extra call per free parameter.
+            # Use FCN for the counters and reuse the cost at the returned point.
+            par = cpar.copy()
+            par[cfree] = r.x
+            jac = np.empty(self.nfit)
+            for i, j in enumerate(np.flatnonzero(cfree)):
+                x = par[j]
+                lo, hi = lower_bound[i], upper_bound[i]
+                d = dx[i]
+                if x + d == x or x - d == x:
+                    d = np.sqrt(np.finfo(float).eps) * max(1.0, abs(x))
+                if x + d > hi and hi - x < x - lo:
+                    d = -d
+                par[j] = np.clip(x + d, lo, hi)
+                jac[i] = (self._fcn(par) - r.fun) / (par[j] - x)
+                par[j] = x
 
         edm_goal = self._edm_goal(migrad_factor=True)
         fm = FunctionMinimum(

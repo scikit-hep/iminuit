@@ -165,6 +165,43 @@ def test_scipy_fixed(grad):
         assert m.fmin.ngrad == 0
 
 
+@pytest.mark.parametrize("fixed", [False, True])
+@pytest.mark.parametrize("strategy", [0, 1])
+def test_scipy_count_probes(fixed, strategy):
+    calls = []
+
+    def f(y, x):
+        calls.append((y, x))
+        return y**2 + (x - 0.6) ** 2
+
+    m = Minuit(f, 0, 0.8)
+    m.fixed["y"] = fixed
+    m.strategy = strategy
+    m.scipy(method="Nelder-Mead")
+    assert m.nfcn == len(calls)
+    assert m.fmin.nfcn == len(calls)
+
+
+@pytest.mark.parametrize("step", [0.1, 1e-20])
+def test_scipy_probe_respects_limit(step):
+    calls = []
+
+    def f(p):
+        x = p[0]
+        calls.append(x)
+        assert 0 <= x <= 1
+        return (x - 2) ** 2
+
+    m = Minuit(f, [0.8])
+    m.limits[0] = (0, 1)
+    m.errors[0] = step
+    m.strategy = 0
+    m.scipy(method="Nelder-Mead")
+    assert_allclose(m.values[0], 1, atol=1e-5)
+    assert calls[-1] < max(calls)
+    assert m.nfcn == len(calls)
+
+
 def test_scipy_clears_merrors():
     m = Minuit(fcn, a=1, b=2)
     m.migrad()
