@@ -104,6 +104,18 @@ def test_unsupported():
         minimize(func, (1, 1, 1), constraints=[])
     with pytest.raises(ValueError):
         minimize(func, (1, 1, 1), jac=True)
+    # see item 37 in #1192
+    with pytest.raises(ValueError, match="jac='2-point' is not supported"):
+        minimize(func, (1, 1, 1), jac="2-point")
+
+
+def test_hess_inv_without_covariance():
+    # see item 37 in #1192
+    r = minimize(lambda x: 1.0, (1, 1))
+    assert not r.success
+    assert r.minuit.covariance is None
+    assert r.hess_inv.shape == (2, 2)
+    assert np.all(np.isnan(r.hess_inv))
 
 
 def test_call_limit():
