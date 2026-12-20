@@ -77,7 +77,8 @@ def cov(session: nox.Session) -> None:
     """Run coverage and place in 'htmlcov' directory."""
     session.install("--only-binary=:all:", "-e.", *DEPS["dev"])
     session.run("coverage", "run", "-m", "pytest", env=ENV)
-    session.run("coverage", "html", "-d", "build/htmlcov")
+    # Still show missing lines in the report below if coverage is too low (exit 2).
+    session.run("coverage", "html", "-d", "build/htmlcov", success_codes=[0, 2])
     session.run("coverage", "report", "-m")
 
 

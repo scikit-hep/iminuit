@@ -132,6 +132,7 @@ source = ["src/iminuit"]
 relative_files = true
 
 [tool.coverage.report]
+fail_under = 100
 exclude_lines = ["pragma: no cover"]
 
 [tool.ruff]
