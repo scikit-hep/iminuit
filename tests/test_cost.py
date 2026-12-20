@@ -1574,6 +1574,18 @@ def test_LeastSquares_soft_l1_extreme_residuals(residual, expected, derivative):
     assert_allclose(cost.grad(0.0), [derivative])
 
 
+def test_LeastSquares_float16_model():
+    # float16 exercises the NumPy fallback even on platforms without float128.
+    def model(x, a):
+        return (a * x).astype(np.float16)
+
+    cost = LeastSquares([1.0], [4.0], 1, model)
+    assert cost(1) == 9
+    cost.loss = "soft_l1"
+    assert_allclose(cost(1), 2 * (np.sqrt(10) - 1))
+    assert cost(np.inf) == np.inf
+
+
 def test_LeastSquares_name():
     rng = np.random.default_rng(1)
 
