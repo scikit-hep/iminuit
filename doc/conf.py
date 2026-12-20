@@ -52,6 +52,17 @@ llms_txt_description = (
     " Minuit2 C++ minimizer, with cost functions for likelihood fits."
 )
 
+# Keep the contents of notebook cells and inline markup in the Markdown
+# export. Warn if the exporter encounters any other unsupported node.
+llms_txt_preserve_unknown_nodes = True
+llms_txt_suppress_unknown_node_warnings = [
+    "CodeAreaNode",
+    "FancyOutputNode",
+    "abbreviation",
+    "desc_optional",
+    "meta",
+]
+
 nbsphinx_kernel_name = "python3"
 nbsphinx_execute_arguments = [
     "--InlineBackend.figure_formats={'svg', 'pdf'}",
