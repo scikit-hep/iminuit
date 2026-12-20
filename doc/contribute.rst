@@ -58,23 +58,34 @@ Generate a coverage report:
     nox -s cov
     <your-web-browser> build/htmlcov/index.htm
 
-If you change something on the C++ side, then ``nox`` is not ideal. In this case you should install the build dependencies ``build``, ``pybind11``, ``scikit-build-core``.
+For C++ development, install the build requirements in your active environment
+so your editor can find the headers. You can omit CMake and Ninja if suitable
+versions are already on your system.
 
-Then you can run
+.. code-block:: bash
+
+    python -m pip install build 'scikit-build-core>=0.11' 'pybind11>=3.0' cmake ninja
+
+To build a distribution without installing it, run
 
 .. code-block:: bash
 
     python -m build --no-isolation
 
-Note, however, that this only builds the package and does not install it.
-
-To build and install in one step, use an editable install without build isolation:
+For an editable install that also writes a compilation database, run
 
 .. code-block:: bash
 
-    pip install --no-build-isolation -e . -C build-dir=build -C cmake.define.CMAKE_EXPORT_COMPILE_COMMANDS=ON
+    python -m pip install --no-build-isolation -e . -C build-dir=build -C cmake.define.CMAKE_EXPORT_COMPILE_COMMANDS=ON
 
-This also lets your editor find all C++ headers. The command writes ``build/compile_commands.json``, which clangd finds by itself; for the C/C++ extension of VS Code, set ``C_Cpp.default.compileCommands`` to this path. It does not work with an isolated build, which is the default: ``pybind11`` is then installed into a temporary environment and deleted after the build, so the header paths in ``compile_commands.json`` no longer exist. If you use ``uv``, run the command with ``uv pip``, because ``uv sync`` removes the build dependencies again. The `scikit-build-core documentation <https://scikit-build-core.readthedocs.io/en/stable/guide/debugging.html>`_ has more details.
+clangd finds ``build/compile_commands.json`` automatically. For the VS Code C/C++
+extension, set ``C_Cpp.default.compileCommands`` to this path. An isolated build
+installs ``pybind11`` in a temporary environment and removes it afterwards,
+leaving the database pointing at missing headers. If you use ``uv``, replace
+``python -m pip`` with ``uv pip`` in both install commands. A subsequent
+``uv sync`` can remove the build requirements. See the
+`scikit-build-core guide <https://scikit-build-core.readthedocs.io/en/stable/guide/debugging.html>`_
+for more details.
 
 If you need to debug the build, you can increase output by adding
 
