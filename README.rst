@@ -107,8 +107,9 @@ Fit performance
 ---------------
 
 For large samples, try a binned fit or compile your model with `numba`_.
-The `benchmarks <https://scikit-hep.org/iminuit/benchmark.html>`_ compare
-unbinned fit times, function calls and the accuracy of different minimizers.
+In our `unbinned fit benchmark <https://scikit-hep.org/iminuit/benchmark.html#how-does-iminuit-compare-with-roofit>`_,
+RooFit was faster on one thread. With six threads, a custom Numba cost
+with iminuit was faster than single-threaded RooFit for the two largest samples.
 
 Citation
 --------

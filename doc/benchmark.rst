@@ -54,6 +54,36 @@ include the spread and a comparison before and after removing the sort
 from ``UnbinnedNLL``. On the Mac the million-event fit went from 5.78 s
 to 0.97 s. The ten-event fit went from 0.21 ms to 0.30 ms.
 
+How does iminuit compare with RooFit?
+-------------------------------------
+
+On the same unbinned fit, `RooFit`_ was faster than :class:`iminuit.cost.UnbinnedNLL`
+on one thread. A custom Numba cost using six threads was fastest on the
+two larger samples. At 1,000 events the overhead of parallel execution
+outweighed the gain. We did not test parallel RooFit.
+
+.. csv-table:: Median milliseconds per fit on an Apple M5 Pro
+   :header: "Events", "RooFit CPU", "iminuit + UnbinnedNLL", "iminuit + Numba (6 threads)"
+
+   "1,000", 0.698, 1.05, 16.1
+   "100,000", 77.6, 139, 46.4
+   "1,000,000", 877, "1,614", 326
+
+Both packages use Minuit2. We gave them the same events, starting values,
+step sizes and limits. Both densities are normalized on [0, 1]. The fit
+varies the Gaussian mean and width, exponential slope and signal fraction.
+The single-thread iminuit fit uses a Numba-compiled density. The parallel
+cost computes the negative log-likelihood directly with fast math.
+
+Unlike the first table, this comparison includes an explicit HESSE step
+after MIGRAD. The times cover minimizer setup and fitting, excluding data
+conversion and compilation. We ran seven fits after warm-up with ROOT
+6.42.02 for RooFit and Minuit2 6.42.00 for iminuit. Fitted values agreed
+within a millionth of a standard error and uncertainties within 0.001%.
+
+See the `script, timing spread and Linux results
+<https://github.com/cdeil/minuit-checks/blob/3689a77cbd188cb344bbd566bf8c20c84582143e/benchmarks.md#roofit-and-iminuit>`_.
+
 Minuit2 vs other optimisers
 ---------------------------
 
