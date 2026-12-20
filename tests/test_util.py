@@ -129,6 +129,40 @@ def test_FixedView_as_mask_for_other_views():
     assert_equal(v, [2, 5, 4])
 
 
+def test_views_with_mask_of_wrong_length():
+    # see item 40 in #1192
+    state = MnUserParameterState()
+    state.add("x", 1, 0.1)
+    state.add("y", 2, 0.1)
+    state.add("z", 3, 0.1)
+
+    fake_minuit = Namespace(
+        _var2pos={"x": 0, "y": 1, "z": 2},
+        _pos2var=("x", "y", "z"),
+        npar=3,
+        _last_state=state,
+        _copy_state_if_needed=lambda: None,
+    )
+
+    v = util.ValueView(fake_minuit)
+    f = util.FixedView(fake_minuit)
+
+    # a mask that is too short raised "list index out of range",
+    # a mask that is too long was silently cut off
+    for mask in ([True, False], [False, True, False, True]):
+        msg = f"size is 3 but corresponding boolean size is {len(mask)}"
+        for key in (mask, np.array(mask)):
+            with pytest.raises(IndexError, match=msg):
+                v[key]
+            with pytest.raises(IndexError, match=msg):
+                v[key] = 5
+            with pytest.raises(IndexError, match=msg):
+                f[key] = True
+
+    assert_equal(v, [1, 2, 3])
+    assert_equal(f, [False, False, False])
+
+
 def test_FixedView_comparison_with_broadcasting():
     state = MnUserParameterState()
     state.add("x", 1, 0.1)
@@ -307,6 +341,35 @@ def test_Params():
     # an unknown name raises KeyError, not a bare AssertionError
     with pytest.raises(KeyError):
         p["baz"]
+
+
+def test_Params_slice():
+    # see item 40 in #1192
+    p = util.Params(
+        [
+            util.Param(0, "foo", 1.2, 3.4, None, False, False, 42, None),
+            util.Param(1, "bar", 3.4, 4.5, None, False, False, 42, None),
+        ]
+    )
+
+    # a slice is a Params object, so it keeps the table output
+    ps = p[1:]
+    assert type(ps) is util.Params
+    assert ps == (p[1],)
+    assert ps["bar"] is p[1]
+    assert "bar" in str(ps) and "foo" not in str(ps)
+    assert "bar" in ps._repr_html_() and "foo" not in ps._repr_html_()
+    assert [row[1] for row in ps.to_table()[0]] == ["bar"]
+    assert type(p[:]) is util.Params
+    assert p[:] == p
+    assert type(p[2:]) is util.Params
+    assert len(p[2:]) == 0
+
+    # an integer or a name still returns a single Param
+    assert type(p[0]) is util.Param
+    assert type(p[-1]) is util.Param
+    assert type(p[np.int64(1)]) is util.Param
+    assert type(p["foo"]) is util.Param
 
 
 def test_MError():
@@ -577,6 +640,19 @@ def test_make_with_signature():
 
     with pytest.raises(ValueError):
         util.make_with_signature(f, "a", "b", "c", b="z")
+
+
+def test_make_with_signature_with_unknown_name():
+    # see item 40 in #1192
+    def f(a, b):
+        return a + b
+
+    with pytest.raises(ValueError, match=r"'c'.*\['a', 'b'\]"):
+        util.make_with_signature(f, c="z")
+
+    # "a" is already replaced by "x", so there is no parameter "a" to replace
+    with pytest.raises(ValueError, match=r"'a'.*\['x', 'b'\]"):
+        util.make_with_signature(f, "x", a="z")
 
 
 def test_make_with_signature_on_func_without_code_object():
