@@ -5,6 +5,56 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+Compatibility
+~~~~~~~~~~~~~
+- Require Python 3.10 or later and NumPy 1.21.3 or later. NumPy 1.x remains supported (`#1135 <https://github.com/scikit-hep/iminuit/pull/1135>`_, `#1238 <https://github.com/scikit-hep/iminuit/pull/1238>`_)
+- Ship a ``py.typed`` marker and correct public type hints (`#1264 <https://github.com/scikit-hep/iminuit/pull/1264>`_)
+- ``LeastSquares``, ``BinnedNLL``, ``ExtendedBinnedNLL`` and ``Template`` now reject arbitrary new instance attributes with ``AttributeError`` (`#1288 <https://github.com/scikit-hep/iminuit/pull/1288>`_)
+- ``describe`` raises ``ValueError`` if a keyword bound with ``functools.partial`` hides later positional parameters (`#1251 <https://github.com/scikit-hep/iminuit/pull/1251>`_)
+
+Minuit and minimization
+~~~~~~~~~~~~~~~~~~~~~~~
+- Use the standalone GooFit/Minuit2 6.42.00 sources. This fixes analytical second derivatives for bounded parameters, Hessian indexing with fixed parameters and the fallback to the Hessian diagonal when ``g2`` is omitted (`#1215 <https://github.com/scikit-hep/iminuit/pull/1215>`_, `#1270 <https://github.com/scikit-hep/iminuit/pull/1270>`_)
+- Allow ``g2`` and ``hessian`` together without a warning. MIGRAD can use both during a fit (`#1252 <https://github.com/scikit-hep/iminuit/pull/1252>`_)
+- Make ``hesse()`` honor ``precision`` even before the first fit and use the current ``tol`` and ``errordef`` for the EDM goal (`#1271 <https://github.com/scikit-hep/iminuit/pull/1271>`_, `#1289 <https://github.com/scikit-hep/iminuit/pull/1289>`_)
+- Emit an ``IMinuitWarning`` if ``hesse()`` invalidates a previously valid, unchanged minimum (`#1280 <https://github.com/scikit-hep/iminuit/pull/1280>`_)
+- When all parameters are fixed, ``minos()`` warns and returns. Refresh ``ng2`` and ``nhessian`` after MINOS and name the parameter in errors about nonnumeric starting values (`#1302 <https://github.com/scikit-hep/iminuit/pull/1302>`_)
+- Fix the gradient transformation used to compute EDM and fit validity for bounded parameters in ``Minuit.scipy()`` (`#1240 <https://github.com/scikit-hep/iminuit/pull/1240>`_)
+- Restore the global print level after ``iminuit.minimize``, reject unsupported ``jac`` values with ``ValueError`` and return NaNs in ``hess_inv`` when the covariance is unavailable (`#1262 <https://github.com/scikit-hep/iminuit/pull/1262>`_, `#1299 <https://github.com/scikit-hep/iminuit/pull/1299>`_)
+- Preserve correlations for very small covariance matrices (`#1259 <https://github.com/scikit-hep/iminuit/pull/1259>`_)
+- Keep the second derivatives when pickling a ``FunctionMinimum`` (`#1291 <https://github.com/scikit-hep/iminuit/pull/1291>`_)
+- Allow ``m.limits = None`` to remove all limits. Use the parameter value to replace a nonpositive error estimate (`#1284 <https://github.com/scikit-hep/iminuit/pull/1284>`_, `#1285 <https://github.com/scikit-hep/iminuit/pull/1285>`_)
+
+Cost functions
+~~~~~~~~~~~~~~
+- Speed up unbinned likelihoods by skipping the sort before summation for ``log=False``. The change in summation order can affect rounding (`#1175 <https://github.com/scikit-hep/iminuit/pull/1175>`_)
+- Apply unbinned masks along the last data axis, preserve memory layout and respect the mask in ``visualize`` (`#1224 <https://github.com/scikit-hep/iminuit/pull/1224>`_, `#1276 <https://github.com/scikit-hep/iminuit/pull/1276>`_, `#1301 <https://github.com/scikit-hep/iminuit/pull/1301>`_)
+- Fix the ``ExtendedUnbinnedNLL`` gradient when the mask selects no events (`#1277 <https://github.com/scikit-hep/iminuit/pull/1277>`_)
+- Restore the previous mask if assigning a new one fails (`#1273 <https://github.com/scikit-hep/iminuit/pull/1273>`_)
+- Pass bin centers with shape ``(D, N)`` to multidimensional binned models with ``use_pdf="approximate"`` (`#1232 <https://github.com/scikit-hep/iminuit/pull/1232>`_)
+- Correct pulls for masked multidimensional histograms and the number of degrees of freedom for weighted ones (`#1242 <https://github.com/scikit-hep/iminuit/pull/1242>`_)
+- Use unit scale for entirely empty weighted histograms and report the expected model output shape for scalar results (`#1301 <https://github.com/scikit-hep/iminuit/pull/1301>`_)
+- Use the Poisson likelihood in bins with zero model variance in ``Template`` with ``method="asy"`` (`#1231 <https://github.com/scikit-hep/iminuit/pull/1231>`_)
+- Promote narrow integer counts before taking logarithms to avoid loss of precision (`#1256 <https://github.com/scikit-hep/iminuit/pull/1256>`_)
+- Stabilize the ``soft_l1`` loss and its gradient for extreme residuals (`#1258 <https://github.com/scikit-hep/iminuit/pull/1258>`_)
+- Allow switching between diagonal and full covariance matrices in ``NormalConstraint`` (`#1223 <https://github.com/scikit-hep/iminuit/pull/1223>`_)
+
+Parameter access and display
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+- Raise ``IndexError`` for boolean masks of the wrong length in parameter views, preserve ``Params`` on slicing and identify unknown names in ``make_with_signature`` (`#1300 <https://github.com/scikit-hep/iminuit/pull/1300>`_)
+- Ignore ``**kwargs`` when reading a signature from a docstring (`#1286 <https://github.com/scikit-hep/iminuit/pull/1286>`_)
+- Scale initial slider steps with the parameter value in the notebook and Qt widgets. Apply changed limits before fitting in the Qt widget (`#1290 <https://github.com/scikit-hep/iminuit/pull/1290>`_, `#1275 <https://github.com/scikit-hep/iminuit/pull/1275>`_)
+- Escape parameter names in HTML, preserve the sign of negative infinity in LaTeX and avoid double rounding uncertainties in ``pdg_format`` (`#1287 <https://github.com/scikit-hep/iminuit/pull/1287>`_, `#1274 <https://github.com/scikit-hep/iminuit/pull/1274>`_, `#1293 <https://github.com/scikit-hep/iminuit/pull/1293>`_)
+
+Build and documentation
+~~~~~~~~~~~~~~~~~~~~~~~
+- Fix cross-compilation for free-threaded Python and Pyodide (`#1236 <https://github.com/scikit-hep/iminuit/pull/1236>`_, `#1245 <https://github.com/scikit-hep/iminuit/pull/1245>`_)
+- Allow ``nox`` to start offline (`#1294 <https://github.com/scikit-hep/iminuit/pull/1294>`_)
+- Explain local minimization and retries in ``migrad()``, illustrate uncertainties near a parameter limit and correct the documented confidence level for ``cl=2`` (`#1279 <https://github.com/scikit-hep/iminuit/pull/1279>`_, `#1239 <https://github.com/scikit-hep/iminuit/pull/1239>`_, `#1248 <https://github.com/scikit-hep/iminuit/pull/1248>`_)
+
 2.33.0 (September 16, 2026)
 ---------------------------
 This release collects a large number of bug fixes in the Python API and the C++
