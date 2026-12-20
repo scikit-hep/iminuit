@@ -1,4 +1,5 @@
 import pytest
+import sys
 from iminuit import Minuit
 from numpy.testing import assert_allclose
 import contextlib
@@ -117,11 +118,12 @@ def test_interactive_ipywidgets(mock_ipython):
         (3, (None, 4.5), (0, 4.5)),  # was (0, 4.0)
         (123, (None, None), (0, 300)),  # was (0, 200), the slider ends at 246
         (-0.7, (None, None), (-2, 0)),  # was (-1, 0), the slider starts at -1.4
+        (1e308, (None, None), (0, sys.float_info.max)),
     ],
 )
 def test_interactive_ipywidgets_range_boxes(mock_ipython, value, limits, expected):
     # see item 45 in #1192
-    m = Minuit(lambda x: x**2, value)
+    m = Minuit(lambda x: x, value)
     m.limits[0] = limits
     out = m.interactive(lambda args: None)
     _, _, parameters = _ipywidgets_controls(out)
@@ -166,14 +168,24 @@ def test_interactive_ipywidgets_redraw_clears_figure(mock_ipython):
     def plot(args):
         plt.plot(args)
 
+    other, ax = plt.subplots()
+    ax.plot([1, 2])
     m = Minuit(lambda a, b: a**2 + b**2, 1, 1)
     out = m.interactive(plot)
+    figure = plt.gcf()
+    assert figure is not other
     _, _, parameters = _ipywidgets_controls(out)
     for value in (0.5, 0.6):
+        plt.figure(other.number)
         parameters[0].slider.value = value
+        assert plt.gcf() is figure
+    assert other.axes == [ax]
+    assert_allclose(ax.lines[0].get_ydata(), [1, 2])
     # the Agg backend keeps the figure, it must not collect the previous draws
     assert len(plt.gca().lines) == 1
     assert [t.get_text() for t in plt.gca().texts] == ["FCN = 1.360"]
+    plt.close(other)
+    plt.close(figure)
 
 
 def _ipywidgets_controls(out):

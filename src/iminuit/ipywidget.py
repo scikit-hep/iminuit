@@ -38,14 +38,15 @@ def make_widget(
     original_fixed = minuit.fixed[:]
 
     def plot_with_frame(from_fit, report_success):
-        # backends other than the inline one keep the figure of the last draw
-        plt.clf()
+        # Reuse only this widget's figure if the backend kept it open.
+        figure = plt.figure(f"iminuit-{out.model_id}", clear=True)
         trans = plt.gca().transAxes
         try:
             with warnings.catch_warnings():
                 minuit.visualize(plot, **kwargs)
         except Exception:
             if raise_on_exception:
+                plt.close(figure)
                 raise
 
             import traceback
@@ -144,8 +145,8 @@ def make_widget(
             val = minuit.values[par]
             vmin, vmax = minuit.limits[par]
             step = _widget_guess_initial_step(val, vmin, vmax)
-            vmin2 = vmin if np.isfinite(vmin) else val - 100 * step
-            vmax2 = vmax if np.isfinite(vmax) else val + 100 * step
+            vmin2 = vmin if np.isfinite(vmin) else _make_finite(val - 100 * step)
+            vmax2 = vmax if np.isfinite(vmax) else _make_finite(val + 100 * step)
 
             tlabel = widgets.Label(par, layout=widgets.Layout(width=f"{longest_par}em"))
 
@@ -284,7 +285,5 @@ def make_widget(
 def _round(x: float, rounding: str) -> float:
     # Round to one significant digit, a minimum down and a maximum up, so that the
     # shown range never excludes the value. The box clips the result to the limits.
-    if not np.isfinite(x):
-        return x
     d = Decimal(repr(float(x)))
     return float(d.quantize(Decimal(1).scaleb(d.adjusted()), rounding=rounding))
