@@ -507,6 +507,14 @@ def test_UnbinnedNLL_visualize_mask():
     assert np.sum(n) == 50
     assert np.max(cx) < 0.5
 
+    c.mask = x < 0
+    with pytest.raises(ValueError, match="model_points"):
+        c.visualize((0.5, 1))
+    c.visualize((0.5, 1), model_points=x)
+    _, n = plt.gca().lines[0].get_data()
+    plt.close("all")
+    assert np.sum(n) == 0
+
 
 def test_UnbinnedNLL_visualize_2D():
     pytest.importorskip("matplotlib")

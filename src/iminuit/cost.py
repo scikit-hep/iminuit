@@ -990,9 +990,9 @@ class UnbinnedCost(MaskedCost):
         args : array-like
             Parameter values.
         model_points : int or array-like, optional
-            How many points to use to draw the model. Default is 0, in this case
-            an smart sampling algorithm selects the number of points. If array-like,
-            it is interpreted as the point locations.
+            Number of points used to draw the model. By default, smart sampling
+            selects the points. If no data remain after masking, pass an array of
+            point locations to specify the plotting range.
         bins : int, optional
             number of bins. Default is 50 bins.
         """
@@ -1008,6 +1008,8 @@ class UnbinnedCost(MaskedCost):
         if isinstance(model_points, Iterable):
             xm = np.array(model_points)
             ym = self.scaled_pdf(xm, *args)
+        elif x.size == 0:
+            raise ValueError("pass an array of model_points when no data are selected")
         elif model_points > 0:
             if _detect_log_spacing(x):
                 xm = np.geomspace(x[0], x[-1], model_points)
