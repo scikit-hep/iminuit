@@ -2441,11 +2441,13 @@ def test_Template(method):
     n = t[0] + t[1]
 
     c = Template(n, xe, t, method=method)
+    assert c.has_grad
     m = Minuit(c, 1, 1)
     assert m.limits[0] == (0, np.inf)
     assert m.limits[1] == (0, np.inf)
     m.migrad()
     assert m.valid
+    assert m.ngrad > 0
     assert m.ndof == 1
     if method == "asy":
         assert c.errordef == 0.5
@@ -2523,6 +2525,55 @@ def test_Template_weighted(method, with_mask, weighted_data):
         z.append((m.values[1] - truth[1]) / m.errors[1])
     assert_allclose(np.mean(z), 0, atol=0.3)
     assert_allclose(np.std(z), 1, rtol=0.1)
+
+
+@pytest.mark.parametrize("method", ("jsc", "da", "asy"))
+@pytest.mark.parametrize("weighted", (False, True))
+def test_Template_grad(method, weighted):
+    if method == "asy":
+        pytest.importorskip("scipy.special")
+    xe = np.arange(4)
+    n = np.array([3, 0, 7])
+    t = np.array([[8, 2, 0], [1, 5, 6]])
+    if weighted:
+        n = np.stack((n, [6, 0, 5]), axis=-1)
+        t = np.stack((t, [[3, 9, 0], [2, 7, 4]]), axis=-1)
+    c = Template(n, xe, t, method=method)
+    ref = numerical_cost_gradient(c)
+    for mask in (None, [2, 0], [False, False, False]):
+        c.mask = mask
+        assert_allclose(c.grad(4, 9), ref(4, 9), rtol=1e-6, atol=1e-8)
+
+
+@pytest.mark.parametrize("method", ("jsc", "da", "asy"))
+def test_Template_grad_2D(method):
+    if method == "asy":
+        pytest.importorskip("scipy.special")
+    edges = np.arange(3)
+    c = Template(
+        [[5, 0], [3, 9]],
+        (edges, edges),
+        [np.array([[2, 0], [4, 1]]), np.array([[1, 0], [0, 3]])],
+        method=method,
+    )
+    ref = numerical_cost_gradient(c)
+    for mask in (None, [True, False], [[True, False], [True, True]]):
+        c.mask = mask
+        assert_allclose(c.grad(4, 9), ref(4, 9), rtol=1e-6, atol=1e-8)
+
+
+def test_Template_grad_asy_zero_variance():
+    pytest.importorskip("scipy.special")
+    c = Template([5, 3], [0, 1, 2], [[[2, 0], [4, 3]]], method="asy")
+    assert_allclose(c.grad(8), numerical_cost_gradient(c)(8), rtol=1e-6)
+
+
+def test_Template_grad_negative_data():
+    c = Template([[-2, 2], [10, 20]], [0, 1, 2], [[1, 1], [0.1, 1]])
+    assert not c.has_grad
+    c.mask = [False, True]
+    assert c.has_grad
+    assert_allclose(c.grad(15, 10), numerical_cost_gradient(c)(15, 10), rtol=1e-6)
 
 
 def test_Template_bad_input():
@@ -2613,6 +2664,9 @@ def test_Template_with_model():
     t = np.array([0.1, 0, 1])
 
     c = Template(n, xe, (t, scaled_cdf))
+    assert not c.has_grad
+    with pytest.raises(ValueError, match="no gradient available"):
+        c.grad(1, 1, 0.5, 1)
     assert describe(c) == ["x0", "x1_n", "x1_mu", "x1_sigma"]
 
     m = Minuit(c, 1, 1, 0.5, 1)

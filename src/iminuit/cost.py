@@ -60,10 +60,10 @@ can have negative amplitudes. To achieve this, simply reset the limits with
 
 User-defined gradients
 ----------------------
-If the user provides a model gradient, the cost functions defined here except
-:class:`Template` will then also make their gradient available, which is then
-automatically used by :class:`iminuit.Minuit` (see the constructor for details) to
-potentially improve the fit (improve convergence  or robustness).
+If the user provides a model gradient, the cost functions defined here can also
+provide their gradient. :class:`Template` computes its gradient automatically
+for histogram templates with non-negative data. :class:`iminuit.Minuit` uses available
+gradients by default (see the constructor for details).
 
 Note that it is perfectly normal to use Minuit without a user-defined gradient, and
 Minuit does not always benefit from a user-defined gradient. If the gradient is
@@ -357,13 +357,15 @@ def template_chi2_jsc(n: ArrayLike, mu: ArrayLike, mu_var: ArrayLike) -> float:
     """
     n, mu, mu_var = np.atleast_1d(n, mu, mu_var)
 
-    beta_var = mu_var / mu**2
-
-    # Eq. 15 from https://doi.org/10.48550/arXiv.2206.12346
-    p = 0.5 - 0.5 * mu * beta_var
-    beta = p + np.sqrt(p**2 + n * beta_var)
-
+    beta, beta_var = _jsc_beta(n, mu, mu_var)
     return poisson_chi2(n, mu * beta) + np.sum((beta - 1) ** 2 / beta_var)
+
+
+def _jsc_beta(n, mu, mu_var):
+    # Eq. 15 from https://doi.org/10.48550/arXiv.2206.12346
+    beta_var = mu_var / mu**2
+    p = 0.5 - 0.5 * mu * beta_var
+    return p + np.sqrt(p**2 + n * beta_var), beta_var
 
 
 def template_chi2_da(n: ArrayLike, mu: ArrayLike, mu_var: ArrayLike) -> float:
@@ -388,10 +390,25 @@ def template_chi2_da(n: ArrayLike, mu: ArrayLike, mu_var: ArrayLike) -> float:
         Asymptotically chi-square-distributed test statistic.
     """
     n, mu, mu_var = np.atleast_1d(n, mu, mu_var)
-    k = mu**2 / mu_var
-    # avoid divide by zero
-    beta = (n + k) / (mu + k + _TINY_FLOAT)
+    beta, k = _da_beta(n, mu, mu_var)
     return poisson_chi2(n, mu * beta) + poisson_chi2(k, k * beta)
+
+
+def _da_beta(n, mu, mu_var):
+    k = mu**2 / mu_var
+    return (n + k) / (mu + k + _TINY_FLOAT), k
+
+
+def _template_chi2_grad(n, mu, mu_var, method):
+    # At the profiled minimum the derivative with respect to beta vanishes.
+    # Both penalties are proportional to k = mu**2 / mu_var at fixed beta.
+    if method is template_chi2_jsc:
+        beta, beta_var = _jsc_beta(n, mu, mu_var)
+        penalty = (beta - 1) ** 2 / beta_var
+    else:
+        beta, k = _da_beta(n, mu, mu_var)
+        penalty = 2 * k * (beta - 1 - np.log(beta))
+    return 2 * (beta + (penalty - n) / mu), -penalty / mu_var
 
 
 def template_nll_asy(n: ArrayLike, mu: ArrayLike, mu_var: ArrayLike) -> float:
@@ -443,6 +460,23 @@ def template_nll_asy(n: ArrayLike, mu: ArrayLike, mu_var: ArrayLike) -> float:
         + lg(n + alpha)
         - (lg(n + 1) + (n + alpha) * np.log(1 + beta) + lg(alpha))
     )
+
+
+def _template_nll_asy_grad(n, mu, mu_var):
+    from scipy.special import digamma
+
+    # Zero-variance bins are Poisson. Their variance has zero yield derivative.
+    dmu = 1 - n / mu
+    dvar = np.zeros_like(mu)
+    ma = mu_var > 0
+    n, mu, mu_var = n[ma], mu[ma], mu_var[ma]
+    alpha = mu**2 / mu_var + 1
+    beta = mu / mu_var
+    dalpha = digamma(alpha) - digamma(n + alpha) + np.log1p(1 / beta)
+    dbeta = (n - alpha / beta) / (1 + beta)
+    dmu[ma] = 2 * beta * dalpha + dbeta / mu_var
+    dvar[ma] = -beta * (beta * dalpha + dbeta / mu_var)
+    return dmu, dvar
 
 
 # If numba is available, use it to accelerate computations in float32 and float64
@@ -618,7 +652,7 @@ class Cost(abc.ABC):
         """
         Compute gradient of the cost function.
 
-        This requires that a model gradient is provided.
+        Check :attr:`has_grad` to see whether a gradient is available.
 
         Parameters
         ----------
@@ -1723,6 +1757,10 @@ class Template(BinnedCost):
     with sWeights will only be approximately correct [6]_. The methods have been further
     generalized to allow fitting a mixture of parametric models and templates.
 
+    For histogram templates, all three methods provide an analytic gradient
+    with respect to the yields. Minuit uses numerical derivatives if any
+    component is a parametric model or an included data bin is negative.
+
     .. [1] Barlow and Beeston, Comput.Phys.Commun. 77 (1993) 219-228
     .. [2] Conway, PHYSTAT 2011 proceeding, https://doi.org/10.48550/arXiv.1103.0354
     .. [3] Argüelles, Schneider, Yuan, JHEP 06 (2019) 030
@@ -1900,10 +1938,29 @@ class Template(BinnedCost):
         return self._impl(n[ma].reshape(-1), mu[ma].reshape(-1), mu_var[ma].reshape(-1))
 
     def _grad(self, args: Sequence[float]) -> NDArray:
-        raise NotImplementedError  # pragma: no cover
+        if not self._has_grad():
+            raise ValueError("no gradient available")
+
+        n, mu, mu_var = self._transformed2(*self._pred(args))
+        ma = mu > 0
+        if self._impl is template_nll_asy:
+            dmu, dvar = _template_nll_asy_grad(n[ma], mu[ma], mu_var[ma])
+        else:
+            dmu, dvar = _template_chi2_grad(n[ma], mu[ma], mu_var[ma], self._impl)
+
+        # Each yield contributes a * t to mu and a**2 * t2 to its variance.
+        templates = cast("list[tuple[NDArray, NDArray]]", self._model_data)
+        grad = np.empty(len(args))
+        for i, (t, t2) in enumerate(templates):
+            _, t, t2 = self._transformed2(t, t2)
+            grad[i] = np.sum(dmu * t[ma] + 2 * args[i] * dvar * t2[ma])
+        return grad
 
     def _has_grad(self) -> bool:
-        return False
+        # Negative counts can give a non-positive profiled Poisson mean.
+        return all(
+            isinstance(t, np.ndarray) for t, _ in self._model_data
+        ) and not np.any(self._bohm_zech_n < 0)
 
     def _errordef(self) -> float:
         return NEGATIVE_LOG_LIKELIHOOD if self._impl is template_nll_asy else CHISQUARE
