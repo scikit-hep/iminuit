@@ -3,150 +3,120 @@
 Benchmarks
 ==========
 
+A fit can take a long time because each call to the cost function is
+expensive, or because the minimizer makes many calls. Time the cost
+function on its own and check :attr:`iminuit.Minuit.nfcn` after the fit.
+
 Speed of an unbinned fit
 ------------------------
 
-``iminuit`` comes with a couple of built-in cost functions, but also makes it easy for users to implement their own. One motivation to use your own cost function is to get the best possible performance. If your fit takes more than a minute (possible if you do an unbinned fit on a large sample or if you have a model with many parameters), you may wonder whether there are wells to speed things up. There are, read on.
+We fit a signal fraction, a Gaussian mean and width, and an exponential
+background scale. The model uses `numba_stats`_ and the data come from a
+fixed random seed. Each timing includes resetting the fit and running
+:meth:`iminuit.Minuit.migrad`. Compilation and data generation are excluded.
 
-There are a few simple steps which increase performance without much effort.
+The table shows median times in **milliseconds per fit** on an Apple
+M5 Pro. The parallel implementation uses six threads and fast math.
 
-- If you have a large sample, use a binned fit instead of an unbinned fit, e.g. :class:`iminuit.cost.BinnedNLL` instead of :class:`iminuit.cost.UnbinnedNLL`. This can easily give you a factor 100 speed-up.
-- Use faster implementations of probability densities from `numba_stats`_.
-- Use `numba`_ to compile the cost function; try options `parallel=True` and `fastmath=True` to parallelize the computation. This works best if you use the distributions from `numba_stats`_.
+.. csv-table::
+   :header: "Events", "UnbinnedNLL", "Numba", "Numba cfunc", "Parallel Numba"
 
-Next we show some benchmarks to prove some of these points. The gain of using a binned fit is demonstrated elsewhere, see "Binned vs. unbinned fits" in :ref:`studies`.
+   "10", 0.295, 0.117, 0.083, 17.0
+   "1,000", 0.722, 0.663, 0.596, 9.16
+   "100,000", 90.2, 140, 90.6, 39.4
+   "1,000,000", 967, 1015, 995, 234
 
-For the following benchmarks, we consider a common model in high-energy physics which describes a mixture of two components, a background described by a truncated exponential and a signal described by a normal distribution. The model is fitted to a dataset of varying size using the maximum-likelihood method. Our cost function is the negative sum of log-probabilities.
+* Start with :class:`iminuit.cost.UnbinnedNLL`. On this model it is close
+  to a compiled cost with a C callback for large samples.
+* For many small fits, the call overhead can matter. At ten events a
+  `numba`_ ``cfunc`` saved about 0.2 ms per fit here.
+* For large samples, try parallelizing the cost. The overhead outweighed
+  the gain at 1,000 events. Measure with different values of
+  ``NUMBA_NUM_THREADS`` and check the fitted values and uncertainties.
+  Fast math permits changes to floating-point arithmetic.
+* If you can integrate the model over bins, consider a
+  :doc:`binned fit <notebooks/binned_vs_unbinned>`. Its cost depends
+  primarily on the number of bins.
 
-.. code-block:: python
+The choice of density implementation also matters. Evaluating the same
+negative log-likelihood once on this machine took 25 µs with
+``scipy.stats`` and 1.1 µs with ``numba_stats`` at ten events. At a
+million events it took 16 ms and 11 ms, respectively. See the
+:doc:`Numba examples <notebooks/numba>`.
 
-    import numpy as np
-    from numba_stats import norm, truncexpon
-
-    x = ... # data
-
-    def model(x, z, mu, sigma, slope):
-        # background is truncated to the observation window [0, 1]
-        b = truncexpon.pdf(x, 0, 1, 0, slope)
-        s = norm.pdf(x, mu, sigma)
-        return (1 - z) * b + z * s
-
-    # handwritten negative log-likelihood
-    def nll(z, mu, sigma, slope):
-        ll = np.log(model(x, z, mu, sigma, slope))
-        return -np.sum(ll)
-
-It is also possible to write down a ``log_model`` computed from the ``logpdf`` functions which are available for the two component distributions, but the code is more complex and the gain is small, so it is not explicitly shown here.
-
-The following plot shows that this cost function computed with pdfs from `numba_stats`_ is much faster than using those from `scipy`_.
-
-.. image:: _static/numba_vs_scipy.svg
-
-It is an order of magnitude for small samples and still a factor of three for very large samples.
-
-Instead of using a handwritten negative log-likelihood, it is convenient to use the built-in class :class:`iminuit.cost.UnbinnedNLL`. This increases the call overhead slightly compared to a handwritten function compiled with `numba`_. The smallest possible overhead is obtained by compiling the function with a ``numba.cfunc`` interface, which ``iminuit`` supports as a special case.
-
-.. code-block:: python
-
-    import numba as nb
-    import numpy as np
-    from numba_stats import norm, truncexpon
-
-    # mark function for inlining to improve performance
-    @nb.njit(inline="always")
-    def model(x, z, mu, sigma, slope):
-        b = truncexpon.pdf(x, 0, 1, 0, slope)
-        s = norm.pdf(x, mu, sigma)
-        return (1 - z) * b + z * s
-
-    # Just-in-time-compiled negative log-likelihood
-    @nb.njit
-    def nll(z, mu, sigma, slope):
-        ll = np.log(model(x, z, mu, sigma, slope))
-        return -np.sum(ll)
-
-    # as before, but with a cfunc interface
-    @nb.cfunc(nb.double(nb.uintc, nb.types.CPointer(nb.double)))
-    def nll2(n, par):
-        z, mu, sigma, slope = nb.carray(par, (n,))
-        ll = np.log(model(x, z, mu, sigma, slope))
-        return -np.sum(ll)
-
-The three ways of calling the function are compared in the following plot. The call overhead is only relevant for small samples, where speed is usally no concern. For most users, :class:`iminuit.cost.UnbinnedNLL` incurs a neglible performance loss compared to the best handwritten solution.
-
-.. image:: _static/overhead.svg
-
-A very powerful feature of `numba`_ is auto-parallelization. The distributions in `numba_stats`_ are written so that they benefit optimally from auto-parallelization. To enable this, we only have to change the decorator.
-
-.. code-block:: python
-
-    import numba as nb
-    import numpy as np
-    from numba_stats import norm, truncexpon
-
-    @nb.njit(parallel=True, fastmath=True)
-    def nll(z, mu, sigma, slope):
-        ll = np.log(model(x, z, mu, sigma, slope))
-        return -np.sum(ll)
-
-The combination ``parallel=True`` and ``fastmath=True`` provides the best performance. Auto-parallelization speeds up the calculation of the cost function over large datasets considerably, but slows it down over small datasets. Only enable it when you profit from it.
-
-The following plot compares the performance of iminuit with `numba`_ JIT'ed NLL functions to an equivalent fit with the `RooFit`_ framework (from ROOT-v6.30/02 installed with ``conda``). RooFit can compute with several backends. The fastest is the ``CPU`` backend, which is comparable to the numba-compiled NLL function. The other backends run slower in this example. RooFit also has a parallel computation mode, but the auto-parallelized NLL function outperforms it by a large margin.
-
-When the dataset is small (< 1000), RooFit is slightly faster due to the Python call overhead, which we previously discussed.
-
-.. image:: _static/roofit_vs_iminuit+numba.svg
-
-Performance hints
-^^^^^^^^^^^^^^^^^
-- Use the distributions from `numba_stats`_ instead of the `scipy`_ equivalents to get large performance gains.
-- Use auto-parallelization to speed up the computation of the cost function for large datasets. Always combine the options `parallel=True` and `fastmath=True`, which allows the compiler to run the parallel computation out-of-order (among other things).
-- When the computation is split into several functions, use the option `inline="always"` for the inner `numba.njit` functions. Without inlining, the compiler will miss important global optimization opportunities.
-- If you don't need to parallelize the computation, use :class:`iminuit.cost.UnbinnedNLL`. It is likely as good as the fastest function you can write by hand.
-- Dramatic (100x) performance gains also be achieved by replacing unbinned fits with binned fits, see `binned vs. unbinned fits`_.
-
-.. _binned vs. unbinned fits: notebooks/binned_vs_unbinned.ipynb
+These measurements use iminuit `e030ff1
+<https://github.com/scikit-hep/iminuit/commit/e030ff15a06f50a7f15a3da3422aaa91869c427e>`_
+with Minuit2 6.42.00, Python 3.14.10, NumPy 2.5.5, Numba 0.68.1,
+numba-stats 1.14.0 and SciPy 1.18.1. The
+`measurements on macOS and Linux
+<https://github.com/cdeil/minuit-checks/blob/fcfd855bbbfd6359c181068172fd9bbe503aa7d6/benchmarks.md>`_
+include the spread and a comparison before and after removing the sort
+from ``UnbinnedNLL``. On the Mac the million-event fit went from 5.78 s
+to 0.97 s. The ten-event fit went from 0.21 ms to 0.30 ms.
 
 Minuit2 vs other optimisers
 ---------------------------
 
-We compare the performance of Minuit2 (the code that is wrapped by iminuit) with other minimizers available in Python. We compare Minuit with the strategy settings 0 to 2 with several algorithms implemented in the `nlopt`_ library and `scipy.optimize`_.
-
-All algorithms minimize a dummy cost function
+How many calls does each algorithm need, and how close does it get to
+the known minimum? We start at zero and minimize a separable function
+without supplying derivatives.
 
 .. code-block:: python
 
-    def cost_function(par):
-        z = (y - par)
-        return sum(z ** 2 + 0.1 * z ** 4)
+    def cost(x):
+        z = y - x
+        return np.sum(z**2 + 0.1 * z**4)
 
-where ``y`` are samples from a normal distribution scaled by a factor of 5. The second term in the sum assures that the cost function is non-linear in the parameters and not too easy to minimize. No analytical gradient is provided, since this is the most common way how minimizers are used for small problems.
+Each component of ``y`` is drawn from a normal distribution with mean
+zero and standard deviation five. The minimum is at ``x = y``.
+Each cell gives **calls per parameter / largest absolute parameter error**.
+The two numbers are separate medians over the same 16 targets for every
+method, including runs that reached their evaluation limit.
 
-The cost function is minimized for a variable number of parameters from 1 to 100. The number of function calls is recorded and the largest absolute deviation of the solution from the truth. The fit is repeated 100 times for each configuration to reduce the scatter of the results, and the medians of these trails are computed.
+.. csv-table::
+   :header: "Method", "2 parameters", "10 parameters", "100 parameters"
 
-The scipy algorithms are run with default settings. For nlopt, a stopping criterion must be selected. We stop when the absolute variation in the parameters is becomes less than 1e-3.
+   MIGRAD 0, 16.8 / 0.00089, 29.8 / 0.013, 57.2 / 0.015
+   MIGRAD 1 (default), 21.8 / 0.00089, 41.0 / 2.4e-06, 113.4 / 1.4e-06
+   MIGRAD 2, 27.2 / 0.00089, 55.3 / 2.4e-06, 221.5 / 1.4e-06
+   NLopt BOBYQA, 16.8 / 0.0011, 34.5 / 0.04, 25.0 / 0.032
+   NLopt NEWUOA, 12.8 / 9.4e-05, 32.4 / 0.0085, 56.1 / 0.031
+   NLopt PRAXIS, 23.8 / 1.6e-15, 50.0 / 1.6e-06, 219.2 / 0.025
+   NLopt SBPLX, 32.2 / 0.0013, 43.5 / 0.0013, 50.7 / 0.00072
+   SciPy BFGS, 16.5 / 7e-07, 36.8 / 1.5e-06, 100.0 / 2.1e-06
+   SciPy CG, 17.2 / 4.6e-08, 12.1 / 6e-07, 14.1 / 1.5e-07
+   SciPy L-BFGS-B, 14.2 / 7.4e-07, 15.4 / 2.9e-07, 16.2 / 8e-07
+   SciPy Powell, 42.5 / 3.4e-12, 39.8 / 5.7e-12, 48.8 / 7e-12
+   SciPy Nelder-Mead, 69.0 / 2.6e-05, 200.0 / 3, 200.0 / 10
 
-The results are shown in the following three plots. The best algorithms require the fewest function calls to achieve the highest accuracy.
+MIGRAD uses the indicated :attr:`iminuit.Minuit.strategy`.
+`scipy.optimize`_ uses each solver's defaults. For `NLopt`_ 2.11.0
+we set the absolute parameter tolerance to ``0.01``. Nelder-Mead
+reported success in 2 of 16 runs at ten parameters and none at 100.
+All other configurations reported success in all 16 runs.
 
-.. image:: _static/bench.svg
+At 100 parameters strategy 0 used about half as many calls as strategy 1,
+with a larger error. SciPy's CG needed very few calls on this problem.
+The coordinates are independent and stopping criteria differ. The table
+does not measure wall time, the quality of uncertainty estimates or
+performance on correlated fits.
 
-.. image:: _static/bench2d.svg
+Reproduce the measurements
+--------------------------
 
-Shown in the first plot is the number of calls to the cost function divided by the number of parameters. Smaller is better. Note that the algorithms achieve varying levels of accuracy, therefore this plot alone cannot show which algorithm is best. Shown in the second plot is the accuracy of  the solution when the minimizer is stopped. The stopping criteria vary from algorithm to algorithm.
+From an iminuit checkout with submodules initialized, run the following
+in a fresh environment. The first benchmark selection times a small
+subset of the `cost benchmarks
+<https://github.com/scikit-hep/iminuit/blob/develop/bench/test_cost.py>`_.
 
-The third plot combines both and shows accuracy vs. number of function calls per parameter for fits with 2, 10, and 100 parameters, as indicated by the marker size. Since higher accuracy can be achieved with more function evaluations, the most efficient algorithms follow diagonal lines from the top left to the bottom right in the lower left edge of the plot.
+.. code-block:: bash
 
-Discussion
-^^^^^^^^^^
+    uv venv --python 3.14
+    uv pip install . numba-stats scipy pytest-benchmark nlopt
+    NUMBA_NUM_THREADS=6 .venv/bin/python -m pytest bench/test_cost.py \
+        -k 'test_minuit_UnbinnedNLL and False' \
+        --benchmark-warmup=on --benchmark-min-rounds=7
+    .venv/bin/python doc/plots/bench.py
 
-The following discussion should be taken with a grain of salt, since experiments have shown that the results depend on the minimisation problem. Also not tested here is the robustness of these algorithms when the cost function is more complicated or not perfectly analytical.
-
-* Minuit2 is average in terms of accuracy vs. efficiency. Strategy 0 is pretty efficient for fits with less than 10 parameters. The typical accuracy achieved in this problem is about 0.1 to 1 %. Experiments with other cost functions have shown that the accuracy strongly depends on how parabolic the function is near the minimum. Minuit2 seems to stop earlier when the function is not parabolic, achieving lower accuracy.
-
-* The scipy methods Powell and CG are the most efficient algorithms on this problem. Both are more accurate than Minuit2 and CG uses much fewer function evaluations, especially in fits with many parameters. Powell uses a similar amount of function calls as Minuit2, but achieves accuracy at the level of 1e-12, while Minuit2 achieves 1e-3 to 1e-6.
-
-* An algorithm with a constant curve in the first plot has a computation time which scales linearly in the number of parameters. This is the case for the Powell and CG methods, but Minuit2 and others that compute an approximation to the Hesse matrix scale quadratically.
-
-* The Nelder-Mead algorithm shows very bad performance with weird features. It should not be used. On the other hand, the SBPLX algorithm does fairly well although it is a variant of the same idea.
-
-In summary, Minuit2 (and therefore iminuit) is a good allrounder, but it is not outstanding in terms of convergence rate or accuracy. Using strategy 0 seem safe to use: it speeds up the convergence without reducing the accuracy of the result. If fast convergence is critical, it can be useful to try others minimisers. The scipy minimisers are accessible through :meth:`iminuit.Minuit.scipy`.
+The :download:`optimizer comparison script <plots/bench.py>` prints
+the medians and the number of successful fits for each configuration.
