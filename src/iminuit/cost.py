@@ -909,9 +909,6 @@ class MaskedCostWithPulls(MaskedCost):
         """
         return self._pulls(args)
 
-    def _ndata(self):
-        return np.prod(self._masked.shape[: self._ndim])
-
     @abc.abstractmethod
     def _pulls(self, args: Sequence[float]) -> NDArray: ...  # pragma: no cover
 

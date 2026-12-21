@@ -197,6 +197,7 @@ def test_func0():
     assert m2.nfcn < m1.nfcn
     assert m3.ngrad > 0
     assert m3.ng2 > 0
+    assert f"Ng2 = {m3.ng2}" in str(m3.fmin)
     assert m3.nhessian == 0
     # check that providing gradient and g2 further reduces number of function calls
     assert m3.nfcn < m2.nfcn
@@ -2181,22 +2182,35 @@ def test_annotated_cost_function():
     assert_allclose(m2.values, (0, 0.1), atol=1e-2)
 
 
-def test_enforced_grad():
-    def cost(a, b):
-        return a**2 + b**2
-
-    with pytest.raises(ValueError):
-        Minuit(cost, 0, 0, grad=True)
+@pytest.mark.parametrize("option", ["grad", "g2", "hessian"])
+def test_enforced_derivative(option):
+    with pytest.raises(ValueError, match="enforced"):
+        Minuit(func0, 0, 0, **{option: True})
 
 
-def test_bad_grad():
-    def cost(a, b):
-        return a**2 + b**2
-
+@pytest.mark.parametrize(
+    "option, kind", [("grad", "gradient"), ("g2", "g2"), ("hessian", "hessian")]
+)
+def test_bad_derivative(option, kind):
     with pytest.raises(
-        ValueError, match="provided gradient function is not a CostVector"
+        ValueError, match=f"provided {kind} function is not a CostVector"
     ):
-        Minuit(cost, 0, 0, grad="foo")
+        Minuit(func0, 0, 0, **{option: "foo"})
+
+
+def test_second_derivative_switches():
+    def cost(x, y):
+        return func0(x, y)
+
+    cost.g2 = func0_g2
+    cost.hessian = func0_hessian
+    m = Minuit(cost, 0, 0, g2=True, hessian=False)
+    assert m.g2 is func0_g2
+    assert m.hessian is None
+
+    m = Minuit(cost, 0, 0, g2=False, hessian=True)
+    assert m.g2 is None
+    assert m.hessian is func0_hessian
 
 
 def test_errordef_already_set_warning():
