@@ -2664,13 +2664,11 @@ class NormalConstraint(Cost):
 
         n = len(par)
 
-        i = 0
         max_pull = 0
-        for v, e, a in zip(val, err, args, strict=False):
+        for i, (v, e, a) in enumerate(zip(val, err, args, strict=False)):
             pull = (a - v) / e
             max_pull = max(abs(pull), max_pull)
             plt.errorbar(pull, -i, 0, 1, fmt="o", color="C0")
-            i += 1
         plt.axvline(0, color="k")
         plt.xlim(-max_pull - 1.1, max_pull + 1.1)
         yaxis = plt.gca().yaxis
