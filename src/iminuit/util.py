@@ -125,7 +125,7 @@ class BasicView(abc.ABC):
 
     def __eq__(self, other: object) -> bool:
         """Return true if all values are equal."""
-        a, b = np.broadcast_arrays(self, other)  # type:ignore
+        a, b = np.broadcast_arrays(self, other)  # type: ignore[arg-type]
         return bool(np.all(a == b))
 
     def __repr__(self) -> str:
@@ -702,7 +702,7 @@ class FMin:
             a = getattr(a, k)
             b = getattr(b, k)
             if isinstance(a, float) and np.isnan(a):
-                return np.isnan(b)
+                return isinstance(b, float) and np.isnan(b)
             return a == b
 
         return all(relaxed_equal(k, self, other) for k in self.__slots__)
@@ -1522,12 +1522,14 @@ class ProgressBar:
 
     value: int = 0
     max_value: int
+    _update: Callable[[float], object]
+    _finish: Callable[[], object]
 
-    def _update(self, fraction):
+    def _write_update(self, fraction: float) -> None:
         self._out.write(f"\r{100 * fraction:.0f} %")
         self._out.flush()
 
-    def _finish(self):
+    def _write_finish(self) -> None:
         self._out.write("\r     ")
         self._out.flush()
 
@@ -1542,6 +1544,8 @@ class ProgressBar:
         """
         self.max_value = max_value
         self._out = sys.stdout
+        self._update = self._write_update
+        self._finish = self._write_finish
 
         try:
             with warnings.catch_warnings():

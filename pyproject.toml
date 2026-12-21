@@ -173,6 +173,41 @@ pretty = true
 mypy_path = "src"
 files = ["src", "tests/test_typing.py"]
 
+[tool.pyrefly]
+project-includes = ["src/iminuit", "tests/test_typing.py"]
+search-path = ["src"]
+# optional dependencies, and the C++ module until it has type information
+ignore-missing-imports = [
+    "iminuit._core",
+    "IPython.*",
+    "ipykernel.*",
+    "ipywidgets.*",
+    "matplotlib.*",
+    "numba.*",
+    "numba_stats.*",
+    "PySide6.*",
+    "scipy.*",
+    "unicodeitplus.*",
+]
+
+[tool.ty.src]
+include = ["src/iminuit", "tests/test_typing.py"]
+
+[tool.ty.analysis]
+# optional dependencies, and the C++ module until it has type information
+allowed-unresolved-imports = [
+    "iminuit._core",
+    "IPython.**",
+    "ipykernel.**",
+    "ipywidgets.**",
+    "matplotlib.**",
+    "numba.**",
+    "numba_stats.**",
+    "PySide6.**",
+    "scipy.**",
+    "unicodeitplus.**",
+]
+
 [tool.cibuildwheel]
 build-frontend = "build[uv]"
 skip = [
