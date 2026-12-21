@@ -911,6 +911,8 @@ def test_mncontour_no_fmin():
 
 
 def test_mncontour_experimental_after_simplex():
+    pytest.importorskip("scipy.optimize")
+
     m = Minuit(func0, x=0, y=0)
     m.simplex()
     assert m.covariance is None
