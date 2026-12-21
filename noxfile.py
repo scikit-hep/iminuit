@@ -111,3 +111,26 @@ def links(session: nox.Session) -> None:
         "doc",
         "build/linkcheck",
     )
+
+
+@nox.session(reuse_venv=True)
+def stubs(session: nox.Session) -> None:
+    """Generate the type stub of the C++ module and check it against the build."""
+    import shutil
+
+    session.install(".", "pybind11-stubgen", "mypy", "ruff")
+    session.run("pybind11-stubgen", "iminuit._core", "-o", "build/stubs")
+    stub = "build/stubs/iminuit/_core.pyi"
+    session.run("ruff", "check", "--fix", "--quiet", stub)
+    session.run("ruff", "format", "--quiet", stub)
+    shutil.copy(stub, "src/iminuit/_core.pyi")
+    session.run(
+        "python",
+        "-m",
+        "mypy.stubtest",
+        "iminuit._core",
+        "--mypy-config-file",
+        "pyproject.toml",
+        "--allowlist",
+        ".ci/stubtest-allowlist.txt",
+    )

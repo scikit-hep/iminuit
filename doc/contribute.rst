@@ -87,6 +87,15 @@ leaving the database pointing at missing headers. If you use ``uv``, replace
 `scikit-build-core guide <https://scikit-build-core.readthedocs.io/en/stable/guide/debugging.html>`_
 for more details.
 
+The type checkers see the C++ module through ``src/iminuit/_core.pyi``. After you
+change the Python bindings in ``src/*.cpp``, regenerate this file with
+
+.. code-block:: bash
+
+    nox -s stubs
+
+CI compares the file with the compiled module and fails if they differ.
+
 If you need to debug the build, you can increase output by adding
 
 .. code-block:: toml

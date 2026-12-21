@@ -416,7 +416,7 @@ class Minuit:
         return self.npar - sum(self.fixed)
 
     @property
-    def ndof(self) -> int:
+    def ndof(self) -> float:
         """
         Get number of degrees of freedom if cost function supports this.
 
@@ -792,7 +792,7 @@ class Minuit:
         else:
             self._copy_state_if_needed()
             self._last_state.fix(index)
-            self._last_state.set_value(index, value)
+            self._last_state.set_value(index, cast(float, value))
         return self  # return self for method chaining
 
     def reset(self) -> Minuit:
@@ -2749,6 +2749,8 @@ class Minuit:
 
         center = self.values[[ix, iy]]
         assert self.covariance is not None
+        fval = self.fval
+        assert fval is not None
         # the covariance block is symmetric, so eigh gives real eigenvalues;
         # eig would return complex128 even for real symmetric input (numpy >= 2.5).
         # eigh sorts ascending, reverse to descending to keep the phase of the
@@ -2799,7 +2801,7 @@ class Minuit:
                     iterate,
                     use_simplex,
                 )
-                return fm.fval - self.fval - factor * self._fcn._errordef
+                return fm.fval - fval - factor * self._fcn._errordef
 
             # find bracket
             a = 0.5

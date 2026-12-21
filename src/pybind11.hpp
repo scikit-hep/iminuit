@@ -60,7 +60,9 @@ struct type_caster<std::vector<double>> {
     return arr.release();
   }
 
-  PYBIND11_TYPE_CASTER(vec_t, _("List[") + value_conv::name + _("]"));
+  // accepts any sequence of numbers or array, returns a numpy array
+  PYBIND11_TYPE_CASTER(vec_t, io_name("numpy.typing.ArrayLike",
+                                      "numpy.typing.NDArray[numpy.float64]"));
 };
 
 } // namespace detail

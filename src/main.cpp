@@ -21,21 +21,24 @@ void bind_userparameterstate(py::module);
 void bind_usertransformation(py::module);
 
 PYBIND11_MODULE(_core, m, py::mod_gil_not_used()) {
-  bind_application(m);
-  bind_contours(m);
-  bind_fcn(m);
-  bind_functionminimum(m);
-  bind_hesse(m);
+  // Register each class before the classes and functions that use it in their
+  // signatures. Otherwise pybind11 writes the C++ name into the signature, for
+  // example ROOT::Minuit2::MnStrategy, and type stubs cannot be generated.
   bind_machineprecision(m);
-  bind_migrad(m);
-  bind_minimumstate(m);
-  bind_minos(m);
-  bind_minuitparameter(m);
   bind_print(m);
+  bind_strategy(m);
+  bind_fcn(m);
+  bind_minuitparameter(m);
+  bind_usercovariance(m);
+  bind_usertransformation(m);
+  bind_userparameterstate(m);
+  bind_minimumstate(m);
+  bind_functionminimum(m);
+  bind_application(m);
+  bind_hesse(m);
+  bind_migrad(m);
   bind_scan(m);
   bind_simplex(m);
-  bind_strategy(m);
-  bind_usercovariance(m);
-  bind_userparameterstate(m);
-  bind_usertransformation(m);
+  bind_minos(m);
+  bind_contours(m);
 }

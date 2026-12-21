@@ -465,7 +465,7 @@ class FMin:
         ngrad: int,
         ng2: int,
         nhessian: int,
-        ndof: int,
+        ndof: float,
         edm_goal: float,
         time: float,
     ):

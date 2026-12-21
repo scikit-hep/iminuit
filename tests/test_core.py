@@ -494,6 +494,24 @@ def test_FunctionMinimum():
     assert not fm2.is_valid
 
 
+def test_FunctionMinimum_from_arrays():
+    st = MnUserParameterState()
+    st.add("x", 1, 0.1)
+    st.add("y", 2, 0.1)
+    # parameters, inverse Hessian, gradient, fval, up, edm_goal, nfcn, max_nfcn, exact
+    fm = FunctionMinimum(
+        st.trafo, [1.0, 2.0], np.eye(2), [0.0, 0.0], 3, 1, 0.1, 5, 10, True
+    )
+    assert fm.is_valid
+    assert fm.fval == 3
+    with pytest.raises(ValueError, match="number of free parameters"):
+        FunctionMinimum(st.trafo, [1.0], np.eye(2), [0.0, 0.0], 3, 1, 0.1, 5, 10, True)
+    with pytest.raises(ValueError, match="number of free parameters"):
+        FunctionMinimum(
+            st.trafo, [1.0, 2.0], np.eye(3), [0.0, 0.0], 3, 1, 0.1, 5, 10, True
+        )
+
+
 def test_FunctionMinimum_pickle():
     st = MnUserParameterState()
     st.add("x", 1, 0.1)
