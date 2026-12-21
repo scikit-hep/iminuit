@@ -7,6 +7,16 @@ Changelog
 
 Unreleased
 ----------
+This release updates Minuit2 to the version of ROOT 6.42. It now comes from the
+standalone `GooFit/Minuit2 <https://github.com/GooFit/Minuit2>`_ repository instead of a
+copy of all of ROOT. Large unbinned fits are faster, ``Template`` has analytic
+gradients, and type hints are shipped. The release also collects a large number of bug
+fixes, many of them found in a systematic review of the code
+(`#1192 <https://github.com/scikit-hep/iminuit/issues/1192>`_).
+
+Note: Python 3.10 or later is required. ``util.propagate``, ``util.make_func_code`` and
+the ``nbins`` keyword of ``UnbinnedCost.visualize``, deprecated since 2022 and 2023,
+are removed (`#1305 <https://github.com/scikit-hep/iminuit/pull/1305>`_).
 
 Compatibility
 ~~~~~~~~~~~~~
