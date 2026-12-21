@@ -14,6 +14,8 @@ Compatibility
 - Ship a ``py.typed`` marker and correct public type hints (`#1264 <https://github.com/scikit-hep/iminuit/pull/1264>`_)
 - ``LeastSquares``, ``BinnedNLL``, ``ExtendedBinnedNLL`` and ``Template`` now reject arbitrary new instance attributes with ``AttributeError`` (`#1288 <https://github.com/scikit-hep/iminuit/pull/1288>`_)
 - ``describe`` raises ``ValueError`` if a keyword bound with ``functools.partial`` hides later positional parameters (`#1251 <https://github.com/scikit-hep/iminuit/pull/1251>`_)
+- Remove ``util.propagate`` (deprecated since 2.11.1, use ``jacobi.propagate``), ``util.make_func_code`` (deprecated since 2.22.0, set ``_parameters`` instead) and the ``nbins`` keyword of ``UnbinnedCost.visualize`` (use ``bins``) (`#1305 <https://github.com/scikit-hep/iminuit/pull/1305>`_)
+- Deprecate the module ``iminuit.minimize``, which had the same name as the function ``iminuit.minimize``. Importing the module emits a ``FutureWarning``; the function is unchanged (`#1314 <https://github.com/scikit-hep/iminuit/pull/1314>`_)
 
 Minuit and minimization
 ~~~~~~~~~~~~~~~~~~~~~~~
@@ -27,9 +29,12 @@ Minuit and minimization
 - Preserve correlations for very small covariance matrices (`#1259 <https://github.com/scikit-hep/iminuit/pull/1259>`_)
 - Keep the second derivatives when pickling a ``FunctionMinimum`` (`#1291 <https://github.com/scikit-hep/iminuit/pull/1291>`_)
 - Allow ``m.limits = None`` to remove all limits. Use the parameter value to replace a nonpositive error estimate (`#1284 <https://github.com/scikit-hep/iminuit/pull/1284>`_, `#1285 <https://github.com/scikit-hep/iminuit/pull/1285>`_)
+- Keep the points of ``mncontour(..., interpolated=n)`` inside the parameter limits. If the spline leaves them, warn and connect the vertices with straight lines (`#1312 <https://github.com/scikit-hep/iminuit/pull/1312>`_)
+- In ``Minuit.scipy()``, keep the gradient estimate for the EDM inside the parameter limits and count its function calls (`#1313 <https://github.com/scikit-hep/iminuit/pull/1313>`_)
 
 Cost functions
 ~~~~~~~~~~~~~~
+- Add analytic yield gradients to ``Template`` when all components are histograms, so MIGRAD needs fewer function calls (`#1307 <https://github.com/scikit-hep/iminuit/pull/1307>`_)
 - Speed up unbinned likelihoods by skipping the sort before summation for ``log=False``. The change in summation order can affect rounding (`#1175 <https://github.com/scikit-hep/iminuit/pull/1175>`_)
 - Apply unbinned masks along the last data axis, preserve memory layout and respect the mask in ``visualize`` (`#1224 <https://github.com/scikit-hep/iminuit/pull/1224>`_, `#1276 <https://github.com/scikit-hep/iminuit/pull/1276>`_, `#1301 <https://github.com/scikit-hep/iminuit/pull/1301>`_)
 - Fix the ``ExtendedUnbinnedNLL`` gradient when the mask selects no events (`#1277 <https://github.com/scikit-hep/iminuit/pull/1277>`_)
@@ -47,6 +52,7 @@ Parameter access and display
 - Raise ``IndexError`` for boolean masks of the wrong length in parameter views, preserve ``Params`` on slicing and identify unknown names in ``make_with_signature`` (`#1300 <https://github.com/scikit-hep/iminuit/pull/1300>`_)
 - Ignore ``**kwargs`` when reading a signature from a docstring (`#1286 <https://github.com/scikit-hep/iminuit/pull/1286>`_)
 - Scale initial slider steps with the parameter value in the notebook and Qt widgets. Apply changed limits before fitting in the Qt widget (`#1290 <https://github.com/scikit-hep/iminuit/pull/1290>`_, `#1275 <https://github.com/scikit-hep/iminuit/pull/1275>`_)
+- Notebook widget: keep the first slider move after a fit, round the min and max boxes outwards and clear the figure before each redraw. Qt widget: close the figure with the widget and restore the previous signal state (`#1304 <https://github.com/scikit-hep/iminuit/pull/1304>`_, `#1303 <https://github.com/scikit-hep/iminuit/pull/1303>`_)
 - Escape parameter names in HTML, preserve the sign of negative infinity in LaTeX and avoid double rounding uncertainties in ``pdg_format`` (`#1287 <https://github.com/scikit-hep/iminuit/pull/1287>`_, `#1274 <https://github.com/scikit-hep/iminuit/pull/1274>`_, `#1293 <https://github.com/scikit-hep/iminuit/pull/1293>`_)
 
 Build and documentation
@@ -54,6 +60,8 @@ Build and documentation
 - Fix cross-compilation for free-threaded Python and Pyodide (`#1236 <https://github.com/scikit-hep/iminuit/pull/1236>`_, `#1245 <https://github.com/scikit-hep/iminuit/pull/1245>`_)
 - Allow ``nox`` to start offline (`#1294 <https://github.com/scikit-hep/iminuit/pull/1294>`_)
 - Explain local minimization and retries in ``migrad()``, illustrate uncertainties near a parameter limit and correct the documented confidence level for ``cl=2`` (`#1279 <https://github.com/scikit-hep/iminuit/pull/1279>`_, `#1239 <https://github.com/scikit-hep/iminuit/pull/1239>`_, `#1248 <https://github.com/scikit-hep/iminuit/pull/1248>`_)
+- Show how to fit the parameters of a JAX pytree, how to set up an editable build so editors find the C++ headers, and group the projects using iminuit by field (`#1309 <https://github.com/scikit-hep/iminuit/pull/1309>`_, `#1298 <https://github.com/scikit-hep/iminuit/pull/1298>`_, `#1310 <https://github.com/scikit-hep/iminuit/pull/1310>`_)
+- Require 100% Python statement coverage in CI (`#1306 <https://github.com/scikit-hep/iminuit/pull/1306>`_)
 
 2.33.0 (September 16, 2026)
 ---------------------------
