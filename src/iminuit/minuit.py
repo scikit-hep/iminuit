@@ -40,21 +40,21 @@ class Minuit:
     """Function minimizer and error computer."""
 
     __slots__ = (
-        "_fcn",
-        "_strategy",
-        "_tolerance",
-        "_precision",
-        "_values",
-        "_errors",
-        "_merrors",
-        "_fixed",
-        "_limits",
-        "_fmin",
         "_covariance",
-        "_var2pos",
-        "_pos2var",
+        "_errors",
+        "_fcn",
+        "_fixed",
+        "_fmin",
         "_init_state",
         "_last_state",
+        "_limits",
+        "_merrors",
+        "_pos2var",
+        "_precision",
+        "_strategy",
+        "_tolerance",
+        "_values",
+        "_var2pos",
     )
 
     _fmin: mutil.FMin | None

@@ -34,27 +34,27 @@ from dataclasses import dataclass, asdict
 T = TypeVar("T")
 
 __all__ = (
-    "IMinuitWarning",
-    "HesseFailedWarning",
-    "PerformanceWarning",
-    "ValueView",
-    "FixedView",
-    "LimitView",
-    "Matrix",
     "FMin",
-    "Param",
-    "Params",
+    "FixedView",
+    "HesseFailedWarning",
+    "IMinuitWarning",
+    "LimitView",
     "MError",
     "MErrors",
-    "make_with_signature",
-    "merge_signatures",
+    "Matrix",
+    "Param",
+    "Params",
+    "PerformanceWarning",
+    "ValueView",
     "describe",
-    "gradient",
     "g2",
+    "gradient",
     "hessian",
-    "is_positive_definite",
     "is_jupyter",
     "is_module_available",
+    "is_positive_definite",
+    "make_with_signature",
+    "merge_signatures",
 )
 
 
@@ -445,15 +445,15 @@ class FMin:
     """
 
     __slots__ = (
-        "_src",
         "_algorithm",
-        "_has_parameters_at_limit",
-        "_nfcn",
-        "_ngrad",
-        "_ng2",
-        "_nhessian",
-        "_ndof",
         "_edm_goal",
+        "_has_parameters_at_limit",
+        "_ndof",
+        "_nfcn",
+        "_ng2",
+        "_ngrad",
+        "_nhessian",
+        "_src",
         "_time",
     )
 

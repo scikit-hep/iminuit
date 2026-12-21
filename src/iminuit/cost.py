@@ -106,22 +106,22 @@ import warnings
 __all__ = [
     "CHISQUARE",
     "NEGATIVE_LOG_LIKELIHOOD",
+    "BinnedNLL",
+    "Constant",
+    "Cost",
+    "CostSum",
+    "ExtendedBinnedNLL",
+    "ExtendedUnbinnedNLL",
+    "LeastSquares",
+    "NormalConstraint",
+    "Template",
+    "UnbinnedNLL",
     "chi2",
     "multinomial_chi2",
     "poisson_chi2",
-    "template_chi2_jsc",
     "template_chi2_da",
+    "template_chi2_jsc",
     "template_nll_asy",
-    "Cost",
-    "CostSum",
-    "Constant",
-    "BinnedNLL",
-    "UnbinnedNLL",
-    "ExtendedBinnedNLL",
-    "ExtendedUnbinnedNLL",
-    "Template",
-    "LeastSquares",
-    "NormalConstraint",
 ]
 
 
@@ -953,7 +953,7 @@ class UnbinnedCost(MaskedCost):
     :meta private:
     """
 
-    __slots__ = "_model", "_model_grad", "_log"
+    __slots__ = "_log", "_model", "_model_grad"
 
     def __init__(
         self,
@@ -1391,7 +1391,7 @@ class BinnedCost(MaskedCostWithPulls):
     :meta private:
     """
 
-    __slots__ = "_xe", "_ndim", "_bohm_zech_n", "_bohm_zech_s"
+    __slots__ = "_bohm_zech_n", "_bohm_zech_s", "_ndim", "_xe"
 
     _xe: NDArray | tuple[NDArray, ...]
     _ndim: int
@@ -1596,14 +1596,14 @@ class BinnedCostWithModel(BinnedCost):
     """
 
     __slots__ = (
-        "_xe_shape",
         "_model",
+        "_model_dx",
+        "_model_grad",
+        "_model_len",
         "_model_xe",
         "_model_xm",
-        "_model_dx",
-        "_model_len",
-        "_model_grad",
         "_pred_impl",
+        "_xe_shape",
     )
 
     _model_xe: np.ndarray
@@ -1764,7 +1764,7 @@ class Template(BinnedCost):
     .. [6] Langenbruch, Eur.Phys.J.C 82 (2022) 5, 393
     """
 
-    __slots__ = "_model_data", "_model_xe", "_xe_shape", "_impl", "_model_len"
+    __slots__ = "_impl", "_model_data", "_model_len", "_model_xe", "_xe_shape"
 
     _model_data: list[tuple[NDArray, NDArray] | tuple[Model, float]]
     _model_xe: np.ndarray
@@ -2263,7 +2263,7 @@ class LeastSquares(MaskedCostWithPulls):
     :meth:`__init__` for details on how to use a multivariate model.
     """
 
-    __slots__ = "_loss", "_cost", "_cost_grad", "_model", "_model_grad", "_ndim"
+    __slots__ = "_cost", "_cost_grad", "_loss", "_model", "_model_grad", "_ndim"
 
     _loss: str | LossFunction
     _cost: Callable[[ArrayLike, ArrayLike, ArrayLike], float]
@@ -2539,7 +2539,7 @@ class NormalConstraint(Cost):
     result.
     """
 
-    __slots__ = "_expected", "_cov", "_covinv"
+    __slots__ = "_cov", "_covinv", "_expected"
 
     def __init__(
         self,
