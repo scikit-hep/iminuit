@@ -30,7 +30,8 @@ add_subdirectory(extern/Minuit2 EXCLUDE_FROM_ALL)
 
 file(GLOB SOURCES CONFIGURE_DEPENDS "src/*.cpp")
 # App Store requires a dylib on iOS, MODULE makes a bundle
-if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS" OR PYTHON_MODULE_EXTENSION MATCHES
+                                       "-iphone")
   set(core_type SHARED)
 else()
   set(core_type MODULE)
