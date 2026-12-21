@@ -48,7 +48,7 @@ class Runner:
                 data.append((key, npar, fcn.ncall, max_dev))
 
             for algo in ("BOBYQA", "NEWUOA", "PRAXIS", "SBPLX"):
-                if npar == 1 and algo in ("NEWUOA", "PRAXIS"):
+                if npar == 1 and algo in {"NEWUOA", "PRAXIS"}:
                     continue  # these need at least two parameters
                 print(algo, npar)
                 fcn.ncall = 0
