@@ -275,7 +275,7 @@ def make_widget(
         def make_parameter_scroll_area(self):
             par_scroll_area = QtWidgets.QScrollArea(parent=self)
             par_scroll_area.setContentsMargins(0, 0, 0, 0)
-            par_scroll_area.setFrameShape(QtWidgets.QFrame.NoFrame)
+            par_scroll_area.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
             par_scroll_area.setWidgetResizable(True)
             par_scroll_area.setSizePolicy(
                 QtWidgets.QSizePolicy.Policy.Minimum,
@@ -299,7 +299,7 @@ def make_widget(
                 with warnings.catch_warnings():
                     fig_size = plt.gcf().get_size_inches()
                     minuit.visualize(plot, **kwargs)
-                    plt.gcf().set_size_inches(fig_size)
+                    plt.gcf().set_size_inches(*fig_size)
             except Exception:
                 if raise_on_exception:
                     raise
