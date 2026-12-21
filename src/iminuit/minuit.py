@@ -995,12 +995,6 @@ class Minuit:
         # disadvantage into an advantage here by tricking Minuit2 into computing updates
         # of the step sizes and to estimate the EDM value.
 
-        # Running MnScan would look like this:
-        #  scan = MnScan(self._fcn, self._last_state, self.strategy)
-        #  fm = scan(0, 0)  # args are ignored
-        #  self._last_state = fm.state
-        #  self._fmin = mutil.FMin(fm, self._fcn.nfcn, self._fcn.ngrad, self._tolerance)
-
         n = self.nfit
         if n == 0:
             raise RuntimeError("all parameters are fixed")
@@ -2338,16 +2332,12 @@ class Minuit:
         --------
         mncontour, draw_contour, draw_mnmatrix, draw_profile
         """
-        from matplotlib import __version__ as mpl_version_string
         from matplotlib import pyplot as plt
         from matplotlib.path import Path
         from matplotlib.contour import ContourSet
-        from ._parse_version import parse_version
 
         ix, xname = self._normalize_key(x)
         iy, yname = self._normalize_key(y)
-
-        mpl_version = parse_version(mpl_version_string)
 
         cls = [replace_none(x, 0.68) for x in mutil._iterate(cl)]
 
@@ -2364,8 +2354,6 @@ class Minuit:
                 experimental=experimental,
             )
             n_lineto = len(pts) - 2
-            if mpl_version < (3, 5):
-                n_lineto -= 1  # pragma: no cover
             c_val.append(cl)
             c_pts.append([pts])  # level can have more than one contour in mpl
             codes.append([[Path.MOVETO] + [Path.LINETO] * n_lineto + [Path.CLOSEPOLY]])
