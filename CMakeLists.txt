@@ -29,9 +29,8 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 add_subdirectory(extern/Minuit2 EXCLUDE_FROM_ALL)
 
 file(GLOB SOURCES CONFIGURE_DEPENDS "src/*.cpp")
-# App Store requires a dylib on iOS, MODULE makes a bundle
-if(CMAKE_SYSTEM_NAME STREQUAL "iOS" OR PYTHON_MODULE_EXTENSION MATCHES
-                                       "-iphone")
+# Apple's app stores require a dylib on mobile platforms, MODULE makes a bundle
+if(SKBUILD_SOABI MATCHES "(iphone|appletv|watch|xr)(os|simulator)$")
   set(core_type SHARED)
 else()
   set(core_type MODULE)
