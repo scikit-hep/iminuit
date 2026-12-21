@@ -2,14 +2,11 @@ from argparse import Namespace
 from iminuit.util import describe
 from iminuit.typing import Annotated, Gt, Lt, Ge, Le, Interval
 from math import ldexp
-import platform
 import functools
 from functools import wraps, partial
 import pytest
 import numpy as np
 from numpy.typing import NDArray
-
-is_pypy = platform.python_implementation() == "PyPy"
 
 
 def test_function():

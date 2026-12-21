@@ -1,7 +1,12 @@
 import pytest
 from iminuit import Minuit
 from numpy.testing import assert_allclose
-import contextlib
+from widget_helpers import (
+    Plot,
+    RaisingCost,
+    TraceArgs,
+    make_visualized_cost,
+)
 import subprocess
 import sys
 
@@ -23,22 +28,6 @@ def qtinteractive(qtbot, m, plot=None, raise_on_exception=False, **kwargs):
 def test_interactive_pyside6(qtbot):
     def cost(a, b):
         return a**2 + b**2
-
-    class Plot:
-        def __init__(self):
-            self.called = False
-            self.raises = False
-
-        def __call__(self, args):
-            self.called = True
-            if self.raises:
-                raise ValueError("foo")
-
-        @contextlib.contextmanager
-        def assert_call(self):
-            self.called = False
-            yield
-            assert self.called
 
     plot = Plot()
 
@@ -94,14 +83,7 @@ def test_interactive_pyside6(qtbot):
     assert_allclose(m.limits["a"], (-1, 0), atol=1e-5)
     assert_allclose(m.values, (0, 0), atol=1e-5)
 
-    class Cost:
-        def visualize(self, args):
-            return plot(args)
-
-        def __call__(self, a, b):
-            return (a - 100) ** 2 + (b + 100) ** 2
-
-    c = Cost()
+    c = make_visualized_cost(plot)
     m = Minuit(c, 0, 0)
     with plot.assert_call():
         mw = qtinteractive(qtbot, m, raise_on_exception=True)
@@ -137,12 +119,6 @@ def test_interactive_pyside6_raises(qtbot):
 def test_interactive_pyside6_with_array_func(qtbot):
     def cost(par):
         return par[0] ** 2 + (par[1] / 2) ** 2
-
-    class TraceArgs:
-        nargs = 0
-
-        def __call__(self, par):
-            self.nargs = len(par)
 
     trace_args = TraceArgs()
     m = Minuit(cost, (1, 2))
@@ -206,18 +182,7 @@ def test_interactive_pyside6_fix_fit_exclusive(qtbot):
 
 
 def test_interactive_pyside6_fixed_restored_on_error(qtbot):
-    class Cost:
-        raises = False
-
-        def visualize(self, args):
-            pass
-
-        def __call__(self, a, b):
-            if self.raises:
-                raise ValueError("foo")
-            return a**2 + b**2
-
-    c = Cost()
+    c = RaisingCost()
     m = Minuit(c, 1, 1)
     mw = qtinteractive(qtbot, m, raise_on_exception=True)
 

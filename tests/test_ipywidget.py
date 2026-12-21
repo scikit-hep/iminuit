@@ -4,7 +4,12 @@ import subprocess
 import sys
 from iminuit import Minuit
 from numpy.testing import assert_allclose
-import contextlib
+from widget_helpers import (
+    Plot,
+    RaisingCost,
+    TraceArgs,
+    make_visualized_cost,
+)
 
 mpl = pytest.importorskip("matplotlib")
 plt = pytest.importorskip("matplotlib.pyplot")
@@ -25,22 +30,6 @@ def test_interactive_ipywidgets(mock_ipython):
 
     def cost(a, b):
         return a**2 + b**2
-
-    class Plot:
-        def __init__(self):
-            self.n = 0
-            self.raises = False
-
-        def __call__(self, args):
-            self.n += 1
-            if self.raises:
-                raise ValueError("foo")
-
-        @contextlib.contextmanager
-        def assert_call(self, n=1):
-            self.n = 0
-            yield
-            assert self.n == n
 
     plot = Plot()
 
@@ -87,14 +76,7 @@ def test_interactive_ipywidgets(mock_ipython):
     with plot.assert_call():
         parameters.children[0].fit.value = True
 
-    class Cost:
-        def visualize(self, args):
-            return plot(args)
-
-        def __call__(self, a, b):
-            return (a - 100) ** 2 + (b + 100) ** 2
-
-    c = Cost()
+    c = make_visualized_cost(plot)
     m = Minuit(c, 0, 0)
     with plot.assert_call():
         out = m.interactive(raise_on_exception=True)
@@ -159,12 +141,6 @@ def test_interactive_ipywidgets_with_array_func(mock_ipython):
     def cost(par):
         return par[0] ** 2 + (par[1] / 2) ** 2
 
-    class TraceArgs:
-        nargs = 0
-
-        def __call__(self, par):
-            self.nargs = len(par)
-
     trace_args = TraceArgs()
     m = Minuit(cost, (1, 2))
 
@@ -205,18 +181,7 @@ def _ipywidgets_controls(out):
 
 
 def test_interactive_ipywidgets_fixed_restored_on_error(mock_ipython):
-    class Cost:
-        raises = False
-
-        def visualize(self, args):
-            pass
-
-        def __call__(self, a, b):
-            if self.raises:
-                raise ValueError("foo")
-            return a**2 + b**2
-
-    c = Cost()
+    c = RaisingCost()
     m = Minuit(c, 1, 1)
     out = m.interactive(raise_on_exception=True)
     _, _, parameters = _ipywidgets_controls(out)
