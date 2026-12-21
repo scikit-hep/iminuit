@@ -22,7 +22,7 @@
    :target: https://ascl.net/2108.024
    :alt: ascl:2108.024
 .. image:: https://mybinder.org/badge_logo.svg
-   :target: https://mybinder.org/v2/gh/scikit-hep/iminuit/develop?filepath=doc%2Ftutorial
+   :target: https://mybinder.org/v2/gh/scikit-hep/iminuit/develop?filepath=doc%2Fnotebooks%2Fbasic.ipynb
 
 ``iminuit`` is a Jupyter-friendly Python interface for the ``Minuit2`` C++ library maintained by CERN's `ROOT team <https://root.cern.ch>`_.
 
@@ -30,7 +30,7 @@ Minuit was designed to optimize statistical cost functions, for maximum-likeliho
 
 The iminuit package brings additional features:
 
-- Builtin cost functions for statistical fits to N-dimensional data
+- Built-in cost functions for statistical fits to N-dimensional data
 
   - Unbinned and binned maximum-likelihood + extended versions
   - `Template fits with error propagation <https://doi.org/10.1140/epjc/s10052-022-11019-z>`_
@@ -47,7 +47,7 @@ Minimal dependencies
 ``iminuit`` is promised to remain a lean package which only depends on ``numpy``, but additional features are enabled if the following optional packages are installed.
 
 - ``numba``: Cost functions are partially JIT-compiled if ``numba`` is installed.
-- ``matplotlib``: Visualization of fitted model for builtin cost functions
+- ``matplotlib``: Visualization of fitted model for built-in cost functions
 - ``ipywidgets``: Interactive fitting in Jupyter notebooks, see example below (also requires ``matplotlib``)
 - ``PySide6``: Interactive fitting outside of Jupyter notebooks (also requires ``matplotlib``)
 - ``scipy``: SciPy minimizers, Minos intervals for arbitrary confidence levels, and more
@@ -146,7 +146,7 @@ Partner projects
 ----------------
 
 * `numba_stats`_ provides faster implementations of probability density functions than scipy, and a few specific ones used in particle physics that are not in scipy.
-* `boost-histogram`_ from Scikit-HEP provides fast generalized histograms that you can use with the builtin cost functions.
+* `boost-histogram`_ from Scikit-HEP provides fast generalized histograms that you can use with the built-in cost functions.
 * `jacobi`_ provides a robust, fast, and accurate calculation of the Jacobi matrix of any transformation function and building a function for generic error propagation.
 
 Versions
@@ -160,8 +160,8 @@ All interface changes from 1.x to 2.x are documented in the `changelog`_ with re
 .. _tutorials: https://scikit-hep.org/iminuit/tutorials.html
 .. _discussions: https://github.com/scikit-hep/iminuit/discussions
 .. _issues: https://github.com/scikit-hep/iminuit/issues
-.. _jacobi: https://github.com/hdembinski/jacobi
-.. _numba_stats: https://github.com/HDembinski/numba-stats
+.. _jacobi: https://github.com/scikit-hep/jacobi
+.. _numba_stats: https://github.com/scikit-hep/numba-stats
 .. _boost-histogram: https://github.com/scikit-hep/boost-histogram
 .. _numba: https://numba.pydata.org
 .. _RooFit: https://root.cern/manual/roofit/
