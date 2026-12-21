@@ -58,15 +58,34 @@ Generate a coverage report:
     nox -s cov
     <your-web-browser> build/htmlcov/index.htm
 
-If you change something on the C++ side, then ``nox`` is not ideal. In this case you should install the build dependencies ``build``, ``pybind11``, ``scikit-build-core``.
+For C++ development, install the build requirements in your active environment
+so your editor can find the headers. You can omit CMake and Ninja if suitable
+versions are already on your system.
 
-Then you can run
+.. code-block:: bash
+
+    python -m pip install build scikit-build-core pybind11 cmake ninja
+
+To build a distribution without installing it, run
 
 .. code-block:: bash
 
     python -m build --no-isolation
 
-Note, however, that this only builds the package and does not install it.
+For an editable install that also writes a compilation database, run
+
+.. code-block:: bash
+
+    python -m pip install --no-build-isolation -e . -C build-dir=build -C cmake.define.CMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+clangd finds ``build/compile_commands.json`` automatically. For the VS Code C/C++
+extension, set ``C_Cpp.default.compileCommands`` to this path. An isolated build
+installs ``pybind11`` in a temporary environment and removes it afterwards,
+leaving the database pointing at missing headers. If you use ``uv``, replace
+``python -m pip`` with ``uv pip`` in both install commands. A subsequent
+``uv sync`` can remove the build requirements. See the
+`scikit-build-core guide <https://scikit-build-core.readthedocs.io/en/stable/guide/debugging.html>`_
+for more details.
 
 If you need to debug the build, you can increase output by adding
 
