@@ -819,22 +819,17 @@ def test_optional_module_for_1():
 def test_optional_module_for_2():
     from iminuit.warnings import OptionalDependencyWarning
 
-    with (
-        pytest.warns(
-            OptionalDependencyWarning, match="foo requires optional package 'foobarbaz'"
-        ),
-        optional_module_for("foo"),
-    ):
+    msg = "foo requires optional package 'foobarbaz'"
+    with pytest.warns(OptionalDependencyWarning, match=msg), optional_module_for("foo"):
         import foobarbaz  # noqa
 
 
 def test_optional_module_for_3():
     from iminuit.warnings import OptionalDependencyWarning
 
+    msg = "foo requires optional package 'foo'"
     with (
-        pytest.warns(
-            OptionalDependencyWarning, match="foo requires optional package 'foo'"
-        ),
+        pytest.warns(OptionalDependencyWarning, match=msg),
         optional_module_for("foo", replace={"foobarbaz": "foo"}),
     ):
         import foobarbaz  # noqa
