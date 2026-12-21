@@ -1,8 +1,6 @@
 #include "lasymmatrix.hpp"
 #include "lavector.hpp"
 #include <Minuit2/MinimumState.h>
-#include <cmath>
-#include <type_traits>
 
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
@@ -13,25 +11,15 @@ py::tuple par2py(const MinimumParameters& pars) {
 }
 
 MinimumParameters py2par(py::tuple tp) {
-  static_assert(std::is_standard_layout<MinimumParameters>(), "");
+  const auto& vec = py2lavector(tp[0]);
+  const auto& dirin = py2lavector(tp[1]);
+  const auto fval = tp[2].cast<double>();
+  const auto valid = tp[3].cast<bool>();
+  const auto has_step = tp[4].cast<bool>();
 
-  struct Layout {
-    MnAlgebraicVector fParameters;
-    MnAlgebraicVector fStepSize;
-    double fFVal;
-    bool fValid;
-    bool fHasStep;
-  };
-
-  MinimumParameters pars(py2lavector(tp[0]), py2lavector(tp[1]), tp[2].cast<double>());
-
-  // evil workaround, will segfault or cause UB if source layout changes
-  auto& ptr = reinterpret_cast<std::shared_ptr<Layout>&>(pars);
-  auto d = ptr.get();
-  d->fValid = tp[3].cast<bool>();
-  d->fHasStep = tp[4].cast<bool>();
-
-  return pars;
+  if (!valid) return MinimumParameters(vec.size(), fval);
+  if (has_step) return MinimumParameters(vec, dirin, fval);
+  return MinimumParameters(vec, fval);
 }
 
 py::tuple err2py(const MinimumError& err) {
@@ -89,28 +77,8 @@ void bind_minimumstate(py::module m) {
                                   grad2py(self.Gradient()), self.Edm(), self.NFcn());
           },
           [](py::tuple tp) {
-            static_assert(std::is_standard_layout<MinimumState>(), "");
-
-            struct Layout {
-              MinimumParameters fParameters;
-              MinimumError fError;
-              FunctionGradient fGradient;
-              double fEDM;
-              int fNFcn;
-            };
-
-            MinimumState st{0};
-
-            // evil workaround, will segfault or cause UB if source layout changes
-            auto& ptr = reinterpret_cast<std::shared_ptr<Layout>&>(st);
-            auto d = ptr.get();
-            d->fParameters = py2par(tp[0]);
-            d->fError = py2err(tp[1]);
-            d->fGradient = py2grad(tp[2]);
-            d->fEDM = tp[3].cast<double>();
-            d->fNFcn = tp[4].cast<int>();
-
-            return st;
+            return MinimumState(py2par(tp[0]), py2err(tp[1]), py2grad(tp[2]),
+                                tp[3].cast<double>(), tp[4].cast<int>());
           }))
 
       ;
