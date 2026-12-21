@@ -49,7 +49,7 @@ def test_ValueView():
         )
     )
 
-    assert v == v
+    assert v == v  # noqa: PLR0124, tests __eq__
     assert v == (1.0, 2.2, 3.3)
     assert v != (1.0, 2.1, 3.3)
     assert v != 0

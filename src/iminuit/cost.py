@@ -690,7 +690,7 @@ class Constant(Cost):
     constant that brings the value closer to zero may improve the numerical stability.
     """
 
-    __slots__ = "value"
+    __slots__ = ("value",)
 
     def __init__(self, value: float):
         """Initialize constant with a value."""

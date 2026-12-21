@@ -147,7 +147,6 @@ lint.ignore = [
     "D212", # multi-line-summary-first-line
     "FLY002", # joining the lines of a table is easier to read than one long f-string
     "I", # TODO
-    "PL", # TODO
     "BLE001", # TODO
     "RUF059", # TODO
     "S110", # the fallbacks for annotations and in the benchmark catch all errors
