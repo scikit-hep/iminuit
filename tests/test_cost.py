@@ -2367,6 +2367,14 @@ def test_poisson_chi2_small_integer_dtypes(dtype, count, mu_dtype):
     assert_allclose(poisson_chi2(n, mu), expected, atol=1e-9)
 
 
+def test_chi2_two_dimensional_input():
+    from iminuit.cost import chi2
+
+    assert chi2([1, 2], [1, 1], [0, 0]) == 5
+    with pytest.raises(ValueError, match="one-dimensional"):
+        chi2([[1, 2]], [[1, 1]], [[0, 0]])
+
+
 def test_multinomial_chi2():
     zero = np.array(0)
     one = np.array(1)

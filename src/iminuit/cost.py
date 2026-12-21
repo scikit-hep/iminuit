@@ -205,7 +205,8 @@ def chi2(y: ArrayLike, ye: ArrayLike, ym: ArrayLike) -> float:
         Value of cost function.
     """
     y, ye, ym = np.atleast_1d(y, ye, ym)
-    assert y.ndim == 1
+    if y.ndim != 1:
+        raise ValueError(f"y must be one-dimensional, but has shape {y.shape}")
     return np.sum(_z_squared(y, ye, ym))
 
 
