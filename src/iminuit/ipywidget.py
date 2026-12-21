@@ -3,6 +3,7 @@
 from .util import _widget_guess_initial_step, _make_finite
 import warnings
 import numpy as np
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from typing import Any
 from collections.abc import Callable
 
@@ -37,12 +38,15 @@ def make_widget(
     original_fixed = minuit.fixed[:]
 
     def plot_with_frame(from_fit, report_success):
+        # Reuse only this widget's figure if the backend kept it open.
+        figure = plt.figure(f"iminuit-{out.model_id}", clear=True)
         trans = plt.gca().transAxes
         try:
             with warnings.catch_warnings():
                 minuit.visualize(plot, **kwargs)
         except Exception:
             if raise_on_exception:
+                plt.close(figure)
                 raise
 
             import traceback
@@ -90,20 +94,7 @@ def make_widget(
         return True
 
     class OnParameterChange:
-        # Ugly implementation notes:
-        # We want the plot when the user moves the slider widget, but not when
-        # we update the slider value manually from our code. Unfortunately,
-        # the latter also calls OnParameterChange, which leads to superfluous plotting.
-        # I could not find a nice way to prevent that (and I tried many), so as a workaround
-        # we optionally skip a number of calls, when the slider is updated.
-        def __init__(self, skip: int = 0):
-            self.skip = skip
-
         def __call__(self, change: dict[str, Any] = {}):  # noqa: B006
-            if self.skip > 0:
-                self.skip -= 1
-                return
-
             from_fit = change.get("from_fit", False)
             report_success = change.get("report_success", False)
             if not from_fit:
@@ -154,13 +145,13 @@ def make_widget(
             val = minuit.values[par]
             vmin, vmax = minuit.limits[par]
             step = _widget_guess_initial_step(val, vmin, vmax)
-            vmin2 = vmin if np.isfinite(vmin) else val - 100 * step
-            vmax2 = vmax if np.isfinite(vmax) else val + 100 * step
+            vmin2 = vmin if np.isfinite(vmin) else _make_finite(val - 100 * step)
+            vmax2 = vmax if np.isfinite(vmax) else _make_finite(val + 100 * step)
 
             tlabel = widgets.Label(par, layout=widgets.Layout(width=f"{longest_par}em"))
 
             tmin = widgets.BoundedFloatText(
-                _round(vmin2),
+                _round(vmin2, ROUND_FLOOR),
                 min=_make_finite(vmin),
                 max=vmax2,
                 step=1e-1 * (vmax2 - vmin2),
@@ -168,7 +159,7 @@ def make_widget(
             )
 
             tmax = widgets.BoundedFloatText(
-                _round(vmax2),
+                _round(vmax2, ROUND_CEILING),
                 min=vmin2,
                 max=_make_finite(vmax),
                 step=1e-1 * (vmax2 - vmin2),
@@ -241,13 +232,12 @@ def make_widget(
                 self.slider.disabled = False
                 self.fix.observe(self.on_fix_toggled, "value")
                 self.fit.observe(self.on_fit_toggled, "value")
+            # Block notifications while we write the new slider settings.
             self.slider.unobserve_all("value")
             self.slider.value = value
             if limits:
                 self.slider.min, self.slider.max = limits
-            # Installing the observer actually triggers a notification,
-            # we skip it. See notes in OnParameterChange.
-            self.slider.observe(OnParameterChange(1), "value")
+            self.slider.observe(OnParameterChange(), "value")
 
     longest_par = max(len(par) for par in minuit.parameters)
     parameters = [Parameter(minuit, par) for par in minuit.parameters]
@@ -292,5 +282,8 @@ def make_widget(
     return widgets.HBox([out, ui])
 
 
-def _round(x: float) -> float:
-    return float(f"{x:.1g}")
+def _round(x: float, rounding: str) -> float:
+    # Round to one significant digit, a minimum down and a maximum up, so that the
+    # shown range never excludes the value. The box clips the result to the limits.
+    d = Decimal(repr(float(x)))
+    return float(d.quantize(Decimal(1).scaleb(d.adjusted()), rounding=rounding))
