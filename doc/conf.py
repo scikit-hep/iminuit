@@ -70,7 +70,7 @@ nbsphinx_execute_arguments = [
 ]
 nbsphinx_execute = "auto"
 # use FAST=1 to speed up doc build
-if bool(os.environ.get("FAST", False)):
+if os.environ.get("FAST"):
     print("Fast generation activated")
     nbsphinx_execute = "never"
 

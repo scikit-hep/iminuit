@@ -200,7 +200,7 @@ def test_interactive_ipywidgets_redraw_clears_figure(mock_ipython):
 def _ipywidgets_controls(out):
     ui = out.children[1]
     header, parameters = ui.children
-    fit_button, update_button, reset_button, algo_select = header.children
+    fit_button, _update_button, reset_button, _algo_select = header.children
     return fit_button, reset_button, parameters.children
 
 

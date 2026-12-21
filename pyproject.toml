@@ -144,26 +144,20 @@ lint.extend-select = [
     "D", # pydocstyle
 ]
 lint.ignore = [
-    "D212", # multi-line-summary-first-line
-    "FLY002", # joining the lines of a table is easier to read than one long f-string
     "I", # TODO
-    "PL", # TODO
-    "BLE001", # TODO
-    "RUF059", # TODO
-    "S110", # the fallbacks for annotations and in the benchmark catch all errors
     "TRY004", # ValueError to TypeError would break code that catches ValueError
 ]
 lint.pydocstyle.convention = "numpy"
 
 [tool.ruff.lint.per-file-ignores]
-"test_*.py" = ["B", "D"]
-"conftest.py" = ["B", "D"]
+# no docstrings needed in tests, benchmarks and examples
+"tests/*" = ["D"]
+"bench/*" = ["D"]
+"doc/*.py" = ["D"]
 "*.ipynb" = ["B", "D"]
+# names defined by cell magics
 "automatic_differentiation.ipynb" = ["F821"]
 "cython.ipynb" = ["F821"]
-".ci/*.py" = ["D"]
-"bench/*.py" = ["D"]
-"doc/*.py" = ["B", "D"]
 
 [tool.mypy]
 ignore_missing_imports = true

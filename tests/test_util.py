@@ -49,7 +49,7 @@ def test_ValueView():
         )
     )
 
-    assert v == v
+    assert v == v  # noqa: PLR0124, tests __eq__
     assert v == (1.0, 2.2, 3.3)
     assert v != (1.0, 2.1, 3.3)
     assert v != 0
@@ -706,18 +706,18 @@ def test_is_module_available():
 
 def test_progressbar(capsys):
     with util.ProgressBar(max_value=4) as bar:
-        for i in range(4):
+        for _ in range(4):
             bar += 1
-    stdout, stderr = capsys.readouterr()
+    stdout, _stderr = capsys.readouterr()
     assert stdout == "\r0 %\r25 %\r50 %\r75 %\r100 %\r     "
 
 
 def test_progressbar_no_ipykernel(capsys, hide_modules):
     with hide_modules("ipykernel"):
         with util.ProgressBar(max_value=4) as bar:
-            for i in range(4):
+            for _ in range(4):
                 bar += 1
-        stdout, stderr = capsys.readouterr()
+        stdout, _stderr = capsys.readouterr()
         assert stdout == "\r0 %\r25 %\r50 %\r75 %\r100 %\r     "
 
 
@@ -745,10 +745,10 @@ def test_progressbar_html(capsys, monkeypatch):
         mp.setattr(m_display, "display", display)
 
         with util.ProgressBar(max_value=4) as bar:
-            for i in range(4):
+            for _ in range(4):
                 bar += 1
 
-    stdout, stderr = capsys.readouterr()
+    stdout, _stderr = capsys.readouterr()
 
     assert stdout == (
         "<progress value='0' max='100'></progress> 0 %"
@@ -764,13 +764,13 @@ def test_progressbar_html(capsys, monkeypatch):
 )
 def test_smart_sampling_1(fn_expected):
     fn, expected = fn_expected
-    x, y = util._smart_sampling(fn, 1e-10, 5)
+    _x, y = util._smart_sampling(fn, 1e-10, 5)
     assert len(y) < expected
 
 
 def test_smart_sampling_2():
     # should not raise a warning
-    x, y = util._smart_sampling(np.log, 1e-10, 1, tol=1e-5)
+    x, _y = util._smart_sampling(np.log, 1e-10, 1, tol=1e-5)
     assert 0 < len(x) < 1000
 
 
@@ -779,7 +779,7 @@ def test_smart_sampling_3():
         return np.where(x > 0.5, 0, 1)
 
     with pytest.warns(RuntimeWarning, match="Iteration limit"):
-        x, y = util._smart_sampling(step, 0, 1, tol=0)
+        x, _y = util._smart_sampling(step, 0, 1, tol=0)
     assert 0 < len(x) < 80
 
 
@@ -791,7 +791,7 @@ def test_smart_sampling_4():
         return np.where(x > 0.5, 0, 1)
 
     with pytest.warns(RuntimeWarning, match="Time limit"):
-        x, y = util._smart_sampling(step, 0, 1, maxtime=0)
+        x, _y = util._smart_sampling(step, 0, 1, maxtime=0)
     assert 0 < len(x) < 30
 
 

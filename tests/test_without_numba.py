@@ -21,14 +21,14 @@ def npa(*args, **kwargs):
     ),
 )
 def test_no_numba(func, args, hide_modules):
-    import iminuit.cost as cost
+    from iminuit import cost
 
     assert "jit" in dir(cost)
 
     expected = getattr(cost, func)(*args)
 
     with hide_modules("numba", reload="iminuit.cost"):
-        import iminuit.cost as cost
+        from iminuit import cost
 
         assert "jit" not in dir(cost)
 

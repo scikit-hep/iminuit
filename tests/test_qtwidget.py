@@ -173,6 +173,7 @@ def test_import_in_fresh_process():
         [sys.executable, "-c", "import iminuit.qtwidget"],
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stderr
 

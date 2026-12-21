@@ -1878,7 +1878,7 @@ class Minuit:
         --------
         mnprofile, draw_profile, draw_contour, draw_mnmatrix
         """
-        ipar, pname = self._normalize_key(vname)
+        ipar, _pname = self._normalize_key(vname)
         del vname
         if "subtract_min" not in kwargs:
             kwargs["subtract_min"] = True
@@ -1972,7 +1972,7 @@ class Minuit:
         --------
         profile, draw_mnprofile, draw_contour, draw_mncontourprofile
         """
-        ipar, pname = self._normalize_key(vname)
+        ipar, _pname = self._normalize_key(vname)
         del vname
 
         if "subtract_min" not in kwargs:
@@ -2347,17 +2347,17 @@ class Minuit:
         c_val = []
         c_pts = []
         codes = []
-        for cl in cls:
+        for cli in cls:
             pts = self.mncontour(
                 ix,
                 iy,
-                cl=cl,
+                cl=cli,
                 size=size,
                 interpolated=interpolated,
                 experimental=experimental,
             )
             n_lineto = len(pts) - 2
-            c_val.append(cl)
+            c_val.append(cli)
             c_pts.append([pts])  # level can have more than one contour in mpl
             codes.append([[Path.MOVETO] + [Path.LINETO] * n_lineto + [Path.CLOSEPOLY]])
         assert len(c_val) == len(codes), f"{len(c_val)} {len(codes)}"
@@ -2445,8 +2445,8 @@ class Minuit:
             for i, par1 in enumerate(pars):
                 plt.sca(ax[i, i])
                 fmax = 0
-                for k, cl in enumerate(cls):
-                    f = _cl_to_errordef(cl, 1, 0.68)
+                for k, cli in enumerate(cls):
+                    f = _cl_to_errordef(cli, 1, 0.68)
                     fmax = max(fmax, f)
                     plt.axhline(f, color=f"C{k}")
                 bound = fmax**0.5 + 1

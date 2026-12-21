@@ -1089,13 +1089,13 @@ def test_normalize_key_negative_and_numpy_int():
     m.migrad()
 
     # negative index
-    x, y, _ = m.mnprofile(-1, size=3)
-    x2, y2, _ = m.mnprofile(1, size=3)
+    x, _y, _ = m.mnprofile(-1, size=3)
+    x2, _y2, _ = m.mnprofile(1, size=3)
     assert_allclose(x, x2)
 
     # numpy integer index
-    x3, y3, _ = m.mnprofile(np.int64(0), size=3)
-    x4, y4, _ = m.mnprofile(0, size=3)
+    x3, _y3, _ = m.mnprofile(np.int64(0), size=3)
+    x4, _y4, _ = m.mnprofile(0, size=3)
     assert_allclose(x3, x4)
 
     # out-of-range index gives a clear error mentioning the correct max
@@ -1968,7 +1968,7 @@ def test_confidence_level(cl, experimental):
 
     # check that minos interval  indeed contains fraction of random points equal to CL
     m.minos(cl=cl)
-    for ipar, (v, me) in enumerate(zip(m.values, m.merrors.values())):
+    for ipar, (v, me) in enumerate(zip(m.values, m.merrors.values(), strict=True)):
         a = v + me.lower
         b = v + me.upper
         cl2 = np.sum((a < r[:, ipar]) & (r[:, ipar] < b)) / n
