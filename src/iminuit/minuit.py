@@ -2198,7 +2198,9 @@ class Minuit:
             to a value larger than size, cubic spline interpolation is used to generate
             a smoother curve and the interpolated coordinates are returned. Values
             smaller than size are ignored. Good results can be obtained with size=20,
-            interpolated=200. This requires scipy.
+            interpolated=200. This requires scipy. If the spline samples exceed the
+            parameter limits, a warning is issued and linear interpolation is used.
+            The original points must be within the limits for interpolation.
         experimental : bool, optional
             If true, use experimental implementation to compute contour, otherwise use
             MnContour from the Minuit2 library. The experimental implementation was
@@ -2269,9 +2271,24 @@ class Minuit:
             with optional_module_for("interpolation"):
                 from scipy.interpolate import CubicSpline
 
+                lower, upper = np.asarray(self.limits[[ix, iy]]).T
+                if np.any((pts < lower) | (pts > upper)):
+                    raise RuntimeError(
+                        "Cannot interpolate points outside parameter limits"
+                    )
+
                 xg = np.linspace(0, 1, len(pts))
-                spl = CubicSpline(xg, pts, bc_type="periodic")
-                pts = spl(np.linspace(0, 1, interpolated))
+                t = np.linspace(0, 1, interpolated)
+                smooth = CubicSpline(xg, pts, bc_type="periodic")(t)
+                if np.any((smooth < lower) | (smooth > upper)):
+                    warnings.warn(
+                        "Contour spline exceeds parameter limits, "
+                        "using linear interpolation",
+                        mutil.IMinuitWarning,
+                        stacklevel=2,
+                    )
+                    smooth = np.column_stack([np.interp(t, xg, p) for p in pts.T])
+                pts = smooth
         return pts
 
     def draw_mncontour(

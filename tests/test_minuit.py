@@ -180,6 +180,39 @@ def test_mncontour_interpolated_2():
     assert len(pts) == 200
 
 
+@pytest.mark.parametrize("bound", (0.75, 1.5))
+def test_mncontour_interpolated_limits(bound):
+    pytest.importorskip("scipy.interpolate")
+
+    # A unit circle around (0, 3), with the contour axes swapped.
+    m = Minuit(lambda x, y: x**2 + (y - 3) ** 2, 0, 3)
+    m.limits = [(-bound, bound), (3 - bound, 3 + bound)]
+    m.migrad()
+    cl = -np.expm1(-0.5)
+    if bound < 1:
+        with pytest.warns(IMinuitWarning, match="linear interpolation"):
+            pts = m.mncontour("y", "x", cl=cl, size=16, interpolated=33)
+        assert np.all(np.abs(pts - [3, 0]) <= bound)
+        assert_allclose(pts[1::2], (pts[:-1:2] + pts[2::2]) / 2, atol=1e-14)
+    else:
+        pts = m.mncontour("y", "x", cl=cl, size=16, interpolated=33)
+        # Replacing a feasible cubic by straight segments would miss by 0.019.
+        assert_allclose(np.linalg.norm(pts - [3, 0], axis=1), 1, atol=1e-3)
+    assert pts.shape == (33, 2)
+    assert_equal(pts[0], pts[-1])
+
+
+def test_mncontour_infeasible_points(monkeypatch):
+    pytest.importorskip("scipy.interpolate")
+    m = Minuit(lambda x, y: x**2 + y**2, 0, 0)
+    m.limits = (-1, 1)
+    m.migrad()
+    pts = [(-1, 0), (0, -1), (2, 0), (0, 1)]
+    monkeypatch.setattr(Minuit, "_experimental_mncontour", lambda *args: pts)
+    with pytest.raises(RuntimeError, match="outside parameter limits"):
+        m.mncontour("x", "y", size=4, interpolated=21, experimental=True)
+
+
 def test_func0():
     m1 = func_test_helper(func0)
     m2 = func_test_helper(func0, grad=func0_grad)
