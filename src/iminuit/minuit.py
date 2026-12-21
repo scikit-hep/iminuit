@@ -1401,14 +1401,13 @@ class Minuit:
         accurate_covar = bool(hess) or bool(hessp)
 
         # Newton-CG neither returns hessian nor inverted hessian
-        if matrix is None:
-            if accurate_covar:
-                if hessp:
-                    matrix = [hessp(r.x, ei) for ei in np.eye(self.nfit)]
-                else:
-                    assert hess is not None
-                    matrix = hess(r.x)
-                needs_invert = True
+        if matrix is None and accurate_covar:
+            if hessp:
+                matrix = [hessp(r.x, ei) for ei in np.eye(self.nfit)]
+            else:
+                assert hess is not None
+                matrix = hess(r.x)
+            needs_invert = True
 
         if needs_invert:
             matrix = np.linalg.inv(matrix)  # type:ignore
@@ -1716,29 +1715,28 @@ class Minuit:
                     ipars.append(ip)
 
         t = mutil._Timer(self._fmin)
-        with t:
-            with _TemporaryErrordef(self._fcn, factor):
-                minos = MnMinos(self._fcn, fm, self.strategy)
-                for ipar in ipars:
-                    par = self._pos2var[ipar]
-                    me = minos(ipar, replace_none(ncall, 0), self._tolerance)
-                    self._merrors[par] = mutil.MError(
-                        me.number,
-                        par,
-                        me.lower,
-                        me.upper,
-                        me.is_valid,
-                        me.lower_valid,
-                        me.upper_valid,
-                        me.at_lower_limit,
-                        me.at_upper_limit,
-                        me.at_lower_max_fcn,
-                        me.at_upper_max_fcn,
-                        me.lower_new_min,
-                        me.upper_new_min,
-                        me.nfcn,
-                        me.min,
-                    )
+        with t, _TemporaryErrordef(self._fcn, factor):
+            minos = MnMinos(self._fcn, fm, self.strategy)
+            for ipar in ipars:
+                par = self._pos2var[ipar]
+                me = minos(ipar, replace_none(ncall, 0), self._tolerance)
+                self._merrors[par] = mutil.MError(
+                    me.number,
+                    par,
+                    me.lower,
+                    me.upper,
+                    me.is_valid,
+                    me.lower_valid,
+                    me.upper_valid,
+                    me.at_lower_limit,
+                    me.at_upper_limit,
+                    me.at_lower_max_fcn,
+                    me.at_upper_max_fcn,
+                    me.lower_new_min,
+                    me.upper_new_min,
+                    me.nfcn,
+                    me.min,
+                )
 
         if self._fmin:
             self._fmin._nfcn = self.nfcn

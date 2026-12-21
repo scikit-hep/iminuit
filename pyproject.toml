@@ -147,7 +147,6 @@ lint.ignore = [
     "FLY002", # joining the lines of a table is easier to read than one long f-string
     "I", # TODO
     "PL", # TODO
-    "SIM", # TODO
     "BLE001", # TODO
     "RUF013", # TODO
     "RUF059", # TODO

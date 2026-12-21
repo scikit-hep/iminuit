@@ -532,7 +532,7 @@ def test_FMin(errordef):
     # comparison with non-FMin objects returns False instead of raising
     assert fmin != 5
     assert fmin != None
-    assert not (fmin == None)
+    assert not (fmin == None)  # noqa: SIM201, tests __eq__
     assert (fmin == 5) is False
 
     if errordef == 1:
@@ -819,21 +819,25 @@ def test_optional_module_for_1():
 def test_optional_module_for_2():
     from iminuit.warnings import OptionalDependencyWarning
 
-    with pytest.warns(
-        OptionalDependencyWarning, match="foo requires optional package 'foobarbaz'"
+    with (
+        pytest.warns(
+            OptionalDependencyWarning, match="foo requires optional package 'foobarbaz'"
+        ),
+        optional_module_for("foo"),
     ):
-        with optional_module_for("foo"):
-            import foobarbaz  # noqa
+        import foobarbaz  # noqa
 
 
 def test_optional_module_for_3():
     from iminuit.warnings import OptionalDependencyWarning
 
-    with pytest.warns(
-        OptionalDependencyWarning, match="foo requires optional package 'foo'"
+    with (
+        pytest.warns(
+            OptionalDependencyWarning, match="foo requires optional package 'foo'"
+        ),
+        optional_module_for("foo", replace={"foobarbaz": "foo"}),
     ):
-        with optional_module_for("foo", replace={"foobarbaz": "foo"}):
-            import foobarbaz  # noqa
+        import foobarbaz  # noqa
 
 
 def test_positive_definite():

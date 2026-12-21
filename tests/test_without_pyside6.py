@@ -21,9 +21,11 @@ def test_pyside6_interactive_with_ipython(hide_modules):
 
     cost = LeastSquares([1.1, 2.2], [3.3, 4.4], 1, lambda x, a: a * x)
 
-    with hide_modules("PySide6", reload="iminuit.qtwidget"):
-        with pytest.raises(ImportError, match="Please install PySide6"):
-            iminuit.Minuit(cost, 1).interactive()
+    with (
+        hide_modules("PySide6", reload="iminuit.qtwidget"),
+        pytest.raises(ImportError, match="Please install PySide6"),
+    ):
+        iminuit.Minuit(cost, 1).interactive()
 
 
 def test_pyside6_interactive_without_ipython(hide_modules):
@@ -31,9 +33,11 @@ def test_pyside6_interactive_without_ipython(hide_modules):
 
     cost = LeastSquares([1.1, 2.2], [3.3, 4.4], 1, lambda x, a: a * x)
 
-    with hide_modules("PySide6", "IPython", reload="iminuit.qtwidget"):
-        with pytest.raises(ImportError, match="Please install PySide6"):
-            iminuit.Minuit(cost, 1).interactive()
+    with (
+        hide_modules("PySide6", "IPython", reload="iminuit.qtwidget"),
+        pytest.raises(ImportError, match="Please install PySide6"),
+    ):
+        iminuit.Minuit(cost, 1).interactive()
 
 
 def test_interactive_without_any_qt_binding(hide_modules):
@@ -43,6 +47,8 @@ def test_interactive_without_any_qt_binding(hide_modules):
 
     cost = LeastSquares([1.1, 2.2], [3.3, 4.4], 1, lambda x, a: a * x)
 
-    with hide_modules(*QT_BINDINGS, "IPython", reload=QT_MODULES):
-        with pytest.raises(ImportError, match="Please install PySide6"):
-            iminuit.Minuit(cost, 1).interactive()
+    with (
+        hide_modules(*QT_BINDINGS, "IPython", reload=QT_MODULES),
+        pytest.raises(ImportError, match="Please install PySide6"),
+    ):
+        iminuit.Minuit(cost, 1).interactive()

@@ -2294,12 +2294,14 @@ def test_model_wrong_shape_int_output():
         return [1, 2]
 
     c = LeastSquares([1.0, 2.0, 3.0], [1.0, 2.0, 3.0], 1.0, model)
-    with pytest.warns(PerformanceWarning):
-        with pytest.raises(
+    with (
+        pytest.warns(PerformanceWarning),
+        pytest.raises(
             ValueError,
             match=r"output of model has shape \(2,\), but \(3,\) is required",
-        ):
-            c(1)
+        ),
+    ):
+        c(1)
 
 
 def test_model_scalar_output():
@@ -2313,12 +2315,14 @@ def test_model_scalar_output():
         (BinnedNLL([1, 2, 3], [0, 1, 2, 3], model), 4),
         (ExtendedBinnedNLL([1, 2, 3], [0, 1, 2, 3], model), 4),
     ):
-        with pytest.warns(PerformanceWarning):
-            with pytest.raises(
+        with (
+            pytest.warns(PerformanceWarning),
+            pytest.raises(
                 ValueError,
                 match=rf"output of model has shape \(\), but \({n},\) is required",
-            ):
-                c(1)
+            ),
+        ):
+            c(1)
 
 
 def test_NormalConstraint_bad_input_1():
