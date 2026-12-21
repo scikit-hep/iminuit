@@ -809,7 +809,7 @@ class Minuit:
         self._fcn._ng2 = 0
         self._fcn._nhessian = 0
         self._merrors = mutil.MErrors()
-        self._covariance: mutil.Matrix = None
+        self._covariance = None
         return self  # return self for method chaining and to autodisplay current state
 
     def migrad(
