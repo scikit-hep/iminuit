@@ -102,7 +102,6 @@ from typing import (
 )
 from collections.abc import Sequence, Collection, Iterable, Callable
 import warnings
-from ._deprecated import deprecated_parameter
 
 __all__ = [
     "CHISQUARE",
@@ -1004,7 +1003,6 @@ class UnbinnedCost(MaskedCost):
             self._data[..., self._mask], order="F" if f_order else "C"
         )
 
-    @deprecated_parameter(bins="nbins")
     def visualize(
         self,
         args: Sequence[float],

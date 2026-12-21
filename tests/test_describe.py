@@ -1,4 +1,5 @@
-from iminuit.util import describe, make_func_code
+from argparse import Namespace
+from iminuit.util import describe
 from iminuit.typing import Annotated, Gt, Lt, Ge, Le, Interval
 from math import ldexp
 import platform
@@ -90,13 +91,12 @@ def test_generic_functor():
 def test_generic_functor_with_fake_func():
     class A:
         def __init__(self):
-            self.func_code = make_func_code(["x", "y"])
+            self.func_code = Namespace(co_varnames=("x", "y"), co_argcount=2)
 
         def __call__(self, *args):
             pass
 
-    with pytest.warns(FutureWarning):
-        assert describe(A()) == ["x", "y"]
+    assert describe(A()) == ["x", "y"]
 
 
 def test_decorated_function():
