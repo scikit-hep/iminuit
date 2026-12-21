@@ -590,6 +590,13 @@ def test_fixto():
         m.fixto([1], [1, 2])
 
 
+def test_fixto_iterator():
+    m = Minuit(func0, x=0, y=0)
+    m.fixto(["x", "y"], iter([1.0, 2.0]))
+    assert np.all(m.fixed)
+    assert_equal(m.values, [1, 2])
+
+
 @pytest.mark.parametrize("grad", (None, func0_grad))
 def test_minos(grad):
     m = Minuit(func0, grad=grad, x=0, y=0)
@@ -899,6 +906,21 @@ def test_mncontour_no_fmin():
     c2 = m2.mncontour("x", "y", size=10)
 
     # The two contours can sample different points between their extrema.
+    assert_allclose(c.min(axis=0), c2.min(axis=0), atol=1e-2)
+    assert_allclose(c.max(axis=0), c2.max(axis=0), atol=1e-2)
+
+
+def test_mncontour_experimental_after_simplex():
+    pytest.importorskip("scipy.optimize")
+
+    m = Minuit(func0, x=0, y=0)
+    m.simplex()
+    assert m.covariance is None
+    c = m.mncontour("x", "y", size=10, experimental=True)
+    assert m.covariance is not None
+
+    # same minimum, contour from Minuit2's MnContours
+    c2 = m.mncontour("x", "y", size=10)
     assert_allclose(c.min(axis=0), c2.min(axis=0), atol=1e-2)
     assert_allclose(c.max(axis=0), c2.max(axis=0), atol=1e-2)
 

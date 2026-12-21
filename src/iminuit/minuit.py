@@ -779,12 +779,13 @@ class Minuit:
         """
         index = mutil._key2index(self._var2pos, key)
         if isinstance(index, list):
+            if isinstance(value, Iterable) and not isinstance(value, Sized):
+                value = list(value)  # _ndim would use up the first item of an iterator
             if mutil._ndim(value) == 0:  # support basic broadcasting
                 for i in index:
                     self.fixto(i, value)
             else:
-                assert isinstance(value, Iterable)
-                assert isinstance(value, Sized)
+                assert isinstance(value, Sized)  # for mypy, ensured above
                 if len(value) != len(index):
                     raise ValueError("length of argument does not match slice")
                 for i, v in zip(index, value, strict=False):
@@ -2250,7 +2251,11 @@ class Minuit:
 
         factor = _cl_to_errordef(cl, 2, 0.68)
 
-        if self._fmin_does_not_exist_or_last_state_was_modified():
+        # the experimental algorithm starts from the covariance matrix, which
+        # simplex() and scan() do not compute
+        if self._fmin_does_not_exist_or_last_state_was_modified() or (
+            experimental and self.covariance is None
+        ):
             self.hesse()  # creates self._fmin
 
         if not self.valid:

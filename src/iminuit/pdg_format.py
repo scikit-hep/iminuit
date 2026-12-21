@@ -119,6 +119,8 @@ def pdg_format(value, error, *errors, labels=None, format=term, leader=None, exp
     str
         Formatted string.
     """
+    if _is_asym(value):
+        raise ValueError("value must be a number, only uncertainties can be pairs")
     fmt_ne, fmt_pe, fmt_se, fmt_lab, fmt_sc, strip, trans = format
 
     strings, nexp = _round([value, error, *errors], leader, exp)
