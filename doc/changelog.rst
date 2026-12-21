@@ -68,6 +68,7 @@ Parameter access and display
 Build and documentation
 ~~~~~~~~~~~~~~~~~~~~~~~
 - Fix cross-compilation for free-threaded Python and Pyodide (`#1236 <https://github.com/scikit-hep/iminuit/pull/1236>`_, `#1245 <https://github.com/scikit-hep/iminuit/pull/1245>`_)
+- Build the iOS extension as a dynamic library, which the App Store requires (`#1315 <https://github.com/scikit-hep/iminuit/pull/1315>`_)
 - Allow ``nox`` to start offline (`#1294 <https://github.com/scikit-hep/iminuit/pull/1294>`_)
 - Explain local minimization and retries in ``migrad()``, illustrate uncertainties near a parameter limit and correct the documented confidence level for ``cl=2`` (`#1279 <https://github.com/scikit-hep/iminuit/pull/1279>`_, `#1239 <https://github.com/scikit-hep/iminuit/pull/1239>`_, `#1248 <https://github.com/scikit-hep/iminuit/pull/1248>`_)
 - Show how to fit the parameters of a JAX pytree, how to set up an editable build so editors find the C++ headers, and group the projects using iminuit by field (`#1309 <https://github.com/scikit-hep/iminuit/pull/1309>`_, `#1298 <https://github.com/scikit-hep/iminuit/pull/1298>`_, `#1310 <https://github.com/scikit-hep/iminuit/pull/1310>`_)
