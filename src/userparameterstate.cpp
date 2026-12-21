@@ -130,6 +130,7 @@ void bind_userparameterstate(py::module_& m) {
             };
 
             static_assert(sizeof(Layout) == sizeof(MnUserParameterState), "");
+            static_assert(sizeof(MnUserParameters) == sizeof(MnUserTransformation), "");
 
             MnUserParameterState st;
 

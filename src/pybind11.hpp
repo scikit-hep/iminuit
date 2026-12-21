@@ -59,8 +59,10 @@ struct type_caster<std::vector<double>> {
     return arr.release();
   }
 
-  PYBIND11_TYPE_CASTER(vec_t, io_name("collections.abc.Iterable[float]",
-                                      "numpy.typing.NDArray[numpy.float64]"));
+  PYBIND11_TYPE_CASTER(
+      vec_t,
+      io_name("collections.abc.Iterable[typing.SupportsFloat | typing.SupportsIndex]",
+              "numpy.typing.NDArray[numpy.float64]"));
 };
 
 } // namespace detail
