@@ -290,7 +290,7 @@ def test_UnbinnedNLL(unbinned, verbose, model, use_grad):
 
 
 def test_UnbinnedNLL_name(unbinned):
-    mle, x = unbinned
+    _mle, x = unbinned
 
     cost = UnbinnedNLL(x, pdf_nosig, name=("mu", "sigma"))
     assert cost.ndata == np.inf
@@ -303,7 +303,7 @@ def test_UnbinnedNLL_name(unbinned):
 
 
 def test_UnbinnedNLL_rename(unbinned):
-    mle, x = unbinned
+    _mle, x = unbinned
 
     cost = UnbinnedNLL(x, annotated_pdf, name=("m", "s"))
     m = Minuit(cost, m=0, s=1)
@@ -593,7 +593,7 @@ def test_ExtendedUnbinnedNLL(unbinned, verbose, model, use_grad):
 
 
 def test_ExtendedUnbinnedNLL_name(unbinned):
-    mle, x = unbinned
+    _mle, x = unbinned
 
     cost = ExtendedUnbinnedNLL(
         x, lambda x, *par: (par[0], pdf(x, *par[1:])), name=("n", "mu", "sigma")
@@ -753,7 +753,7 @@ def test_BinnedNLL(binned, verbose, use_grad):
 
 
 def test_BinnedNLL_pulls(binned):
-    mle, nx, xe = binned
+    _mle, nx, xe = binned
     cost = BinnedNLL(nx, xe, cdf)
     m = Minuit(cost, mu=0, sigma=1)
     m.limits["sigma"] = (0, None)
@@ -882,7 +882,7 @@ def test_BinnedNLL_grad_with_zero_prediction():
 
 
 def test_BinnedNLL_name(binned):
-    mle, nx, xe = binned
+    _mle, nx, xe = binned
 
     cost = BinnedNLL(nx, xe, cdf_nosig, name=("mu", "sigma"))
     assert cost.ndata == len(nx)
@@ -1765,22 +1765,22 @@ def test_LeastSquares_visualize():
     c = LeastSquares([1, 2], [2, 3], 0.1, line)
 
     # auto-sampling
-    (x, y, ye), (xm, ym) = c.visualize((1, 2))
+    (x, y, ye), (xm, _ym) = c.visualize((1, 2))
     assert_equal(x, (1, 2))
     assert_equal(y, (2, 3))
     assert_equal(ye, 0.1)
     assert len(xm) == 39
     # linear spacing
-    (x, y, ye), (xm, ym) = c.visualize((1, 2), model_points=10)
+    (x, y, ye), (xm, _ym) = c.visualize((1, 2), model_points=10)
     assert len(xm) == 10
     assert_allclose(xm[1:] - xm[:-1], xm[1] - xm[0])
     # trigger use of log-spacing
     c = LeastSquares([1, 10, 100], [2, 3, 4], 0.1, line)
-    (x, y, ye), (xm, ym) = c.visualize((1, 2), model_points=10)
+    (x, y, ye), (xm, _ym) = c.visualize((1, 2), model_points=10)
     assert len(xm) == 10
     assert_allclose(xm[1:] / xm[:-1], xm[1] / xm[0])
     # manual spacing
-    (x, y, ye), (xm, ym) = c.visualize((1, 2), model_points=np.linspace(1, 100))
+    (x, y, ye), (xm, _ym) = c.visualize((1, 2), model_points=np.linspace(1, 100))
     assert_equal(xm, np.linspace(1, 100))
 
 

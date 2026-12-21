@@ -148,7 +148,6 @@ lint.ignore = [
     "FLY002", # joining the lines of a table is easier to read than one long f-string
     "I", # TODO
     "BLE001", # TODO
-    "RUF059", # TODO
     "S110", # the fallbacks for annotations and in the benchmark catch all errors
     "TRY004", # ValueError to TypeError would break code that catches ValueError
 ]

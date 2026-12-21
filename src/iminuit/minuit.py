@@ -1878,7 +1878,7 @@ class Minuit:
         --------
         mnprofile, draw_profile, draw_contour, draw_mnmatrix
         """
-        ipar, pname = self._normalize_key(vname)
+        ipar, _pname = self._normalize_key(vname)
         del vname
         if "subtract_min" not in kwargs:
             kwargs["subtract_min"] = True
@@ -1972,7 +1972,7 @@ class Minuit:
         --------
         profile, draw_mnprofile, draw_contour, draw_mncontourprofile
         """
-        ipar, pname = self._normalize_key(vname)
+        ipar, _pname = self._normalize_key(vname)
         del vname
 
         if "subtract_min" not in kwargs:

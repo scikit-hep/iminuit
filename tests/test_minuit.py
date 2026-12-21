@@ -1089,13 +1089,13 @@ def test_normalize_key_negative_and_numpy_int():
     m.migrad()
 
     # negative index
-    x, y, _ = m.mnprofile(-1, size=3)
-    x2, y2, _ = m.mnprofile(1, size=3)
+    x, _y, _ = m.mnprofile(-1, size=3)
+    x2, _y2, _ = m.mnprofile(1, size=3)
     assert_allclose(x, x2)
 
     # numpy integer index
-    x3, y3, _ = m.mnprofile(np.int64(0), size=3)
-    x4, y4, _ = m.mnprofile(0, size=3)
+    x3, _y3, _ = m.mnprofile(np.int64(0), size=3)
+    x4, _y4, _ = m.mnprofile(0, size=3)
     assert_allclose(x3, x4)
 
     # out-of-range index gives a clear error mentioning the correct max
