@@ -82,7 +82,7 @@ class BasicView(abc.ABC):
 
     def __len__(self) -> int:
         """Get number of paramters."""
-        return self._minuit.npar  # type: ignore
+        return self._minuit.npar
 
     @abc.abstractmethod
     def _get(self, idx: int) -> Any:
@@ -160,7 +160,7 @@ class ValueView(BasicView):
     """Array-like view of parameter values."""
 
     def _get(self, idx: int) -> float:
-        return self._minuit._last_state[idx].value  # type:ignore
+        return self._minuit._last_state[idx].value
 
     def _set(self, idx: int, value: float) -> None:
         self._minuit._last_state.set_value(idx, value)
@@ -170,7 +170,7 @@ class ErrorView(BasicView):
     """Array-like view of parameter errors."""
 
     def _get(self, idx: int) -> float:
-        return self._minuit._last_state[idx].error  # type:ignore
+        return self._minuit._last_state[idx].error
 
     def _set(self, idx: int, value: float) -> None:
         if value <= 0:
@@ -189,7 +189,7 @@ class FixedView(BasicView):
     """Array-like view of whether parameters are fixed."""
 
     def _get(self, idx: int) -> bool:
-        return self._minuit._last_state[idx].is_fixed  # type:ignore
+        return self._minuit._last_state[idx].is_fixed
 
     def _set(self, idx: int, value: bool) -> None:
         if value:
@@ -306,7 +306,7 @@ class Matrix(np.ndarray):
             if isinstance(key, str):
                 return var2pos[key]
             if isinstance(key, slice):
-                return slice(trafo(key.start), trafo(key.stop), key.step)  # type:ignore
+                return slice(trafo(key.start), trafo(key.stop), key.step)
             if isinstance(key, tuple):
                 return tuple(trafo(k) for k in key)
             return key
@@ -506,7 +506,7 @@ class FMin:
         taking the difference between the predicted (based on gradient and Hessian)
         function value at the minimum and the actual value.
         """
-        return self._src.edm  # type:ignore
+        return self._src.edm
 
     @property
     def edm_goal(self) -> float:
@@ -520,7 +520,7 @@ class FMin:
     @property
     def fval(self) -> float:
         """Get cost function value at the minimum."""
-        return self._src.fval  # type:ignore
+        return self._src.fval
 
     @property
     def reduced_chi2(self) -> float:
@@ -603,7 +603,7 @@ class FMin:
         approximation has been returned instead of an accurate matrix computed by
         the Hesse method.
         """
-        return self._src.has_accurate_covar  # type:ignore
+        return self._src.has_accurate_covar
 
     @property
     def has_posdef_covar(self) -> bool:
@@ -631,7 +631,7 @@ class FMin:
                       else:
                           return value2
         """
-        return self._src.has_posdef_covar  # type:ignore
+        return self._src.has_posdef_covar
 
     @property
     def has_made_posdef_covar(self) -> bool:
@@ -647,12 +647,12 @@ class FMin:
         Minuit forced the matrix to be positive definite, the parameter uncertainties
         are false, see :attr:`has_posdef_covar` for more details.
         """
-        return self._src.has_made_posdef_covar  # type:ignore
+        return self._src.has_made_posdef_covar
 
     @property
     def hesse_failed(self) -> bool:
         """Return whether the last call to Hesse failed."""
-        return self._src.hesse_failed  # type:ignore
+        return self._src.hesse_failed
 
     @property
     def has_covariance(self) -> bool:
@@ -662,7 +662,7 @@ class FMin:
         This is false if the Simplex minimization algorithm was used instead of
         Migrad, in which no approximation to the Hessian is computed.
         """
-        return self._src.has_covariance  # type:ignore
+        return self._src.has_covariance
 
     @property
     def is_above_max_edm(self) -> bool:
@@ -671,7 +671,7 @@ class FMin:
 
         Returns True, if the fit did not converge; otherwise returns False.
         """
-        return self._src.is_above_max_edm  # type:ignore
+        return self._src.is_above_max_edm
 
     @property
     def has_reached_call_limit(self) -> bool:
@@ -681,12 +681,12 @@ class FMin:
         Returns True true, the fit was stopped before convergence was reached;
         otherwise returns False.
         """
-        return self._src.has_reached_call_limit  # type:ignore
+        return self._src.has_reached_call_limit
 
     @property
     def errordef(self) -> float:
         """Equal to the value of :attr:`iminuit.Minuit.errordef` when Migrad ran."""
-        return self._src.errordef  # type:ignore
+        return self._src.errordef
 
     @property
     def time(self) -> float:
@@ -702,8 +702,8 @@ class FMin:
             a = getattr(a, k)
             b = getattr(b, k)
             if isinstance(a, float) and np.isnan(a):
-                return np.isnan(b)  # type:ignore
-            return a == b  # type:ignore
+                return np.isnan(b)
+            return a == b
 
         return all(relaxed_equal(k, self, other) for k in self.__slots__)
 
@@ -720,10 +720,10 @@ class FMin:
 
     def __str__(self) -> str:
         """Get user-friendly text representation."""
-        return _repr_text.fmin(self)  # type:ignore
+        return _repr_text.fmin(self)
 
     def _repr_html_(self) -> str:
-        return _repr_html.fmin(self)  # type:ignore
+        return _repr_html.fmin(self)
 
     def _repr_pretty_(self, p: Any, cycle: bool) -> None:
         if cycle:
@@ -770,7 +770,7 @@ class Param:
 
     def __str__(self) -> str:
         """Get user-friendly text representation."""
-        return _repr_text.params([self])  # type:ignore
+        return _repr_text.params([self])
 
     def _repr_pretty_(self, p: Any, cycle: bool) -> None:
         if cycle:
@@ -939,10 +939,10 @@ class MError:
 
     def __str__(self) -> str:
         """Get user-friendly text representation."""
-        return _repr_text.merrors({None: self})  # type:ignore
+        return _repr_text.merrors({None: self})
 
     def _repr_html_(self) -> str:
-        return _repr_html.merrors({None: self})  # type:ignore
+        return _repr_html.merrors({None: self})
 
     def _repr_pretty_(self, p: Any, cycle: bool) -> None:
         if cycle:
