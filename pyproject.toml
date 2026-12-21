@@ -24,6 +24,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Python :: Implementation :: PyPy",
     "Topic :: Software Development",
@@ -149,12 +150,9 @@ lint.ignore = [
     "PL", # TODO
     "SIM", # TODO
     "BLE001", # TODO
-    "RUF013", # TODO
     "RUF059", # TODO
-    "RUF023", # TODO
-    "RUF022", # TODO
-    "S110", # TODO
-    "TRY004", # TODO
+    "S110", # the fallbacks for annotations and in the benchmark catch all errors
+    "TRY004", # ValueError to TypeError would break code that catches ValueError
 ]
 lint.pydocstyle.convention = "numpy"
 
