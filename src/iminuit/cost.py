@@ -1430,8 +1430,8 @@ class BinnedCost(MaskedCostWithPulls):
         if n.ndim != (self._ndim + int(is_weighted)):
             raise ValueError("n must either have same dimension as xe or one extra")
 
-        xei: NDArray
-        for i, xei in enumerate([self._xe] if self._ndim == 1 else self._xe):
+        xes = (self._xe,) if isinstance(self._xe, np.ndarray) else self._xe
+        for i, xei in enumerate(xes):
             if len(xei) != n.shape[i] + 1:
                 raise ValueError(
                     f"n and xe have incompatible shapes along dimension {i}, "

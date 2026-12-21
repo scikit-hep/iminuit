@@ -787,7 +787,7 @@ class Params(tuple):
     def _repr_html_(self) -> str:
         return _repr_html.params(self)
 
-    def to_table(self) -> tuple[list[list[str]], list[str]]:
+    def to_table(self) -> tuple[list[list[int | str]], list[str]]:
         """
         Convert parameter data to a tabular format.
 
