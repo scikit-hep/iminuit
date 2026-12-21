@@ -1499,7 +1499,7 @@ class BinnedCost(MaskedCostWithPulls):
             cx = np.arange(len(n)).astype(float)
         else:
             xe = self.xe
-            cx = 0.5 * (xe[1:] + xe[:-1])  # type: ignore
+            cx = 0.5 * (xe[1:] + xe[:-1])
         plt.errorbar(cx, n, ne, fmt="ok")
         plt.stairs(mu, xe, fill=True, color="C0")
 
@@ -1990,7 +1990,7 @@ class Template(BinnedCost):
         from matplotlib import pyplot as plt
 
         n, ne = self._n_err()
-        mu, mue = self.prediction(args)  # type: ignore
+        mu, mue = self.prediction(args)
 
         # see implementation notes in BinnedCost.visualize
         if self._ndim > 1:
@@ -2002,7 +2002,7 @@ class Template(BinnedCost):
             cx = np.arange(len(n)).astype(float)
         else:
             xe = self.xe
-            cx = 0.5 * (xe[1:] + xe[:-1])  # type: ignore
+            cx = 0.5 * (xe[1:] + xe[:-1])
 
         plt.errorbar(cx, n, ne, fmt="ok")
 
@@ -2334,9 +2334,7 @@ class LeastSquares(MaskedCostWithPulls):
             else:
                 raise ValueError(f"unknown loss {loss!r}")
         elif isinstance(loss, LossFunction):
-            self._cost = lambda y, ye, ym: np.sum(
-                loss(_z_squared(y, ye, ym))  # type:ignore
-            )
+            self._cost = lambda y, ye, ym: np.sum(loss(_z_squared(y, ye, ym)))
             self._cost_grad = None
         else:
             raise ValueError("loss must be str or LossFunction")

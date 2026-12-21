@@ -74,17 +74,17 @@ class Minuit:
     @property
     def grad(self) -> Callable[[np.ndarray], np.ndarray]:
         """Get gradient function of the cost function."""
-        return self._fcn.gradient  # type:ignore
+        return self._fcn.gradient
 
     @property
     def g2(self) -> Callable[[np.ndarray], np.ndarray] | None:
         """Get user-provided second derivative function, or None if not set."""
-        return self._fcn._g2  # type:ignore
+        return self._fcn._g2
 
     @property
     def hessian(self) -> Callable[[np.ndarray], np.ndarray] | None:
         """Get user-provided Hessian function, or None if not set."""
-        return self._fcn._hessian  # type:ignore
+        return self._fcn._hessian
 
     @property
     def pos2var(self) -> tuple[str, ...]:
@@ -130,7 +130,7 @@ class Minuit:
             m_nll = Minuit(a_likelihood_function)
             m_nll.errordef = Minuit.LIKELIHOOD     # == 0.5
         """
-        return self._fcn._errordef  # type: ignore
+        return self._fcn._errordef
 
     @errordef.setter
     def errordef(self, value: float) -> None:
@@ -253,7 +253,7 @@ class Minuit:
         Setting print_level has the unwanted side-effect of setting the level
         globally for all Minuit instances in the current Python session.
         """
-        return MnPrint.global_level  # type: ignore
+        return MnPrint.global_level
 
     @print_level.setter
     def print_level(self, level: int) -> None:
@@ -267,7 +267,7 @@ class Minuit:
         If you set this to True, an error is raised whenever the function evaluates
         to NaN.
         """
-        return self._fcn._throw_nan  # type: ignore
+        return self._fcn._throw_nan
 
     @throw_nan.setter
     def throw_nan(self, value: bool) -> None:
@@ -423,7 +423,7 @@ class Minuit:
         points with a property called ``ndata``. Unbinned cost functions should return
         infinity.
         """
-        return self._fcn._ndata() - self.nfit  # type: ignore
+        return self._fcn._ndata() - self.nfit
 
     @property
     def fmin(self) -> mutil.FMin | None:
@@ -501,22 +501,22 @@ class Minuit:
     @property
     def nfcn(self) -> int:
         """Get total number of function calls."""
-        return self._fcn._nfcn  # type:ignore
+        return self._fcn._nfcn
 
     @property
     def ngrad(self) -> int:
         """Get total number of gradient calls."""
-        return self._fcn._ngrad  # type:ignore
+        return self._fcn._ngrad
 
     @property
     def ng2(self) -> int:
         """Get total number of G2 calls."""
-        return self._fcn._ng2  # type:ignore
+        return self._fcn._ng2
 
     @property
     def nhessian(self) -> int:
         """Get total number of Hessian calls."""
-        return self._fcn._nhessian  # type:ignore
+        return self._fcn._nhessian
 
     def __init__(
         self,
@@ -693,7 +693,7 @@ class Minuit:
         self._var2pos = {k: i for i, k in enumerate(name)}
 
         # set self.tol to default value
-        self.tol = None  # type:ignore
+        self.tol = None
         self._strategy = MnStrategy(1)
 
         if grad is None:
@@ -2650,7 +2650,7 @@ class Minuit:
         #   see VariableMetricBuilder.cxx:425
         edm_goal = max(
             self.tol * self.errordef,
-            self._mnprecision().eps2,  # type:ignore
+            self._mnprecision().eps2,
         )
         if migrad_factor:
             edm_goal *= 2e-3
