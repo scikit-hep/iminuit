@@ -43,9 +43,10 @@ def test(session: nox.Session) -> None:
 def mintest(session: nox.Session) -> None:
     """Run tests on the minimum python version."""
     session.install("--only-binary=:all:", "-e.", "--resolution=lowest-direct")
+    # only the test runner: the other test dependencies would also be pinned lowest
     session.install("pytest", "pytest-xdist")
     extra_args = session.posargs if session.posargs else ("-n=auto",)
-    session.run("pytest", *extra_args)
+    session.run("pytest", *extra_args, env=ENV)
 
 
 @nox.session(python=LATEST_PYTHON)
@@ -54,10 +55,7 @@ def maxtest(session: nox.Session) -> None:
     session.install(
         "--only-binary=:all:",
         "-e.",
-        "scipy",
-        "matplotlib",
-        "pytest",
-        "pytest-xdist",
+        *DEPS["test"],
         "--pre",
     )
     extra_args = session.posargs if session.posargs else ("-n=auto",)
@@ -67,9 +65,10 @@ def maxtest(session: nox.Session) -> None:
 @nox.session(python="pypy3.11")
 def pypy(session: nox.Session) -> None:
     """Run the unit and regular tests."""
-    session.install("-e.")
-    session.install("pytest", "pytest-xdist")
-    session.run("pytest", "-n=auto", *session.posargs)
+    # group markers skip the CPython-only packages; PyPy has few wheels
+    session.install("-e.", *DEPS["test"])
+    extra_args = session.posargs if session.posargs else ("-n=auto",)
+    session.run("pytest", *extra_args, env=ENV)
 
 
 # Python-3.12 provides coverage info faster
