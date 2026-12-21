@@ -217,7 +217,12 @@ def make_widget(
             hlayout.addLayout(vlayout_left)
             hlayout.addLayout(vlayout_right)
 
-            self.plot_with_frame(from_fit=False, report_success=False)
+            try:
+                self.plot_with_frame(from_fit=False, report_success=False)
+            except Exception:
+                # no widget is returned which could close the figure later
+                plt.close(self.canvas.figure)
+                raise
 
         def make_plot_group(self):
             plot_group = QtWidgets.QGroupBox("", parent=self)
@@ -232,6 +237,11 @@ def make_widget(
             self.canvas.manager = manager
             plot_layout.addWidget(self.canvas)
             return plot_group
+
+        def closeEvent(self, event):
+            # the figure was made with pyplot, which keeps it alive until closed
+            plt.close(self.canvas.figure)
+            super().closeEvent(event)
 
         def make_button_group(self):
             button_group = QtWidgets.QGroupBox("", parent=self)
@@ -389,10 +399,11 @@ def make_widget(
 
 @contextmanager
 def _block_signals(*widgets):
-    for w in widgets:
-        w.blockSignals(True)
+    # blockSignals returns the previous state, which is restored at the end,
+    # so that a nested use does not unblock too early
+    states = [w.blockSignals(True) for w in widgets]
     try:
         yield
     finally:
-        for w in widgets:
-            w.blockSignals(False)
+        for w, state in zip(widgets, states, strict=True):
+            w.blockSignals(state)

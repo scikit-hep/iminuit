@@ -127,8 +127,11 @@ def test_interactive_pyside6_raises(qtbot):
     # by default do not raise
     qtinteractive(qtbot, m, raiser)
 
+    fignums = plt.get_fignums()
     with pytest.raises(ValueError):
         qtinteractive(qtbot, m, raiser, raise_on_exception=True)
+    # the figure of the failed widget must not stay open, see item 47 in #1192
+    assert plt.get_fignums() == fignums
 
 
 def test_interactive_pyside6_with_array_func(qtbot):
@@ -146,6 +149,18 @@ def test_interactive_pyside6_with_array_func(qtbot):
 
     qtinteractive(qtbot, m, trace_args)
     assert trace_args.nargs > 0
+
+
+def test_interactive_pyside6_closes_figure(qtbot):
+    # see item 47 in #1192
+    m = Minuit(lambda a, b: a**2 + b**2, 1, 1)
+
+    fignums = plt.get_fignums()
+    for _ in range(5):
+        mw = qtinteractive(qtbot, m, lambda args: None)
+        assert len(plt.get_fignums()) == len(fignums) + 1
+        mw.close()
+    assert plt.get_fignums() == fignums
 
 
 def test_import_in_fresh_process():
@@ -247,6 +262,26 @@ def test_interactive_pyside6_reset_fixed(qtbot):
     assert p1.fit.isChecked() is False
     assert p1.slider.isEnabled() is True
     assert_allclose(m.values, (1, 1), atol=1e-5)
+
+
+def test_block_signals_restores_previous_state():
+    # see item 48 in #1192
+    from PySide6.QtCore import QObject
+    from iminuit.qtwidget import _block_signals
+
+    a = QObject()
+    b = QObject()
+    b.blockSignals(True)
+    with _block_signals(a, b):
+        assert a.signalsBlocked() is True
+        assert b.signalsBlocked() is True
+        with _block_signals(a):
+            assert a.signalsBlocked() is True
+        # the nested block must not unblock too early
+        assert a.signalsBlocked() is True
+    assert a.signalsBlocked() is False
+    # was blocked before, must stay blocked
+    assert b.signalsBlocked() is True
 
 
 @pytest.mark.parametrize("sign", (-1, 1))
