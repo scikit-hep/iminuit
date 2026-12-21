@@ -129,6 +129,21 @@ jobs:
         env:
           CIBW_PLATFORM: ios
 
+      - name: Check that extensions are dylibs
+        run: |
+          status=0
+          for whl in wheelhouse/*.whl; do
+            dir=$(mktemp -d)
+            unzip -q "$whl" -d "$dir"
+            for so in "$dir"/iminuit/*.so; do
+              if ! otool -hv "$so" | grep -q DYLIB; then
+                echo "::error::$(basename "$so") in $(basename "$whl") is not a dylib"
+                status=1
+              fi
+            done
+          done
+          exit $status
+
       - uses: actions/upload-artifact@v7
         with:
           name: wheel-ios-${{ matrix.os }}
