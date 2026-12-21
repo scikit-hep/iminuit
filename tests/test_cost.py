@@ -2808,39 +2808,6 @@ def test_Template_pulls():
     assert np.nanvar(pulls) == pytest.approx(1, abs=0.1)
 
 
-def test_deprecated():
-    from iminuit import cost
-
-    with pytest.warns(FutureWarning):
-        from iminuit.cost import BarlowBeestonLite
-    assert BarlowBeestonLite is cost.Template
-
-    with pytest.warns(FutureWarning):
-        from iminuit.cost import barlow_beeston_lite_chi2_jsc
-    assert barlow_beeston_lite_chi2_jsc is cost.template_chi2_jsc
-
-    with pytest.warns(FutureWarning):
-        from iminuit.cost import barlow_beeston_lite_chi2_hpd
-    assert barlow_beeston_lite_chi2_hpd is cost.template_chi2_da
-
-
-def test_missing_attribute():
-    # see item 40 in #1192
-    from iminuit import cost
-
-    msg = "module 'iminuit.cost' has no attribute 'does_not_exist'"
-    with pytest.raises(AttributeError, match=msg):
-        cost.does_not_exist  # noqa: B018, the access must raise
-
-
-def test_deprecated_Template_method():
-    from iminuit import cost
-
-    with pytest.warns(FutureWarning):
-        t = Template([1], [2, 3], [[1], [2]], method="hpd")
-    assert t._impl is cost.template_chi2_da
-
-
 @pytest.mark.parametrize("cost", (BinnedNLL, ExtendedBinnedNLL))
 def test_binned_cost_with_model_shape_error_message_1D(cost):
     n = [1, 2]

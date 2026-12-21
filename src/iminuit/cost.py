@@ -1870,7 +1870,6 @@ class Template(BinnedCost):
         known_methods = {
             "jsc": template_chi2_jsc,
             "asy": template_nll_asy,
-            "hpd": template_chi2_da,
             "da": template_chi2_da,
         }
         try:
@@ -1879,13 +1878,6 @@ class Template(BinnedCost):
             raise ValueError(
                 f"method {method} is not understood, allowed values: {known_methods}"
             ) from None
-
-        if method == "hpd":
-            warnings.warn(
-                "key 'hpd' is deprecated, please use 'da' instead",
-                category=FutureWarning,
-                stacklevel=2,
-            )
 
         super().__init__(annotated, n, xe, verbose)
 
@@ -2733,24 +2725,3 @@ def _model_parameters(
         else:
             params = {n: None for n in name}
     return params
-
-
-_deprecated_content = {
-    "BarlowBeestonLite": ("Template", Template),
-    "barlow_beeston_lite_chi2_jsc": ("template_chi2_jsc", template_chi2_jsc),
-    "barlow_beeston_lite_chi2_hpd": ("template_chi2_da", template_chi2_da),
-    "multinominal_chi2": ("multinomial_chi2", multinomial_chi2),
-}
-
-
-def __getattr__(name: str) -> Any:
-    if name in _deprecated_content:
-        new_name, obj = _deprecated_content[name]
-        warnings.warn(
-            f"{name} was renamed to {new_name}, please import {new_name} instead",
-            FutureWarning,
-            stacklevel=2,
-        )
-        return obj
-
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
