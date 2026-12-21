@@ -21,7 +21,6 @@ template <>
 struct type_caster<std::vector<double>> {
   using vec_t = std::vector<double>;
   using value_conv = make_caster<double>;
-  using size_conv = make_caster<std::size_t>;
 
   bool load(handle src, bool convert) {
     value.clear();
@@ -60,7 +59,8 @@ struct type_caster<std::vector<double>> {
     return arr.release();
   }
 
-  PYBIND11_TYPE_CASTER(vec_t, _("List[") + value_conv::name + _("]"));
+  PYBIND11_TYPE_CASTER(vec_t, io_name("collections.abc.Iterable[float]",
+                                      "numpy.typing.NDArray[numpy.float64]"));
 };
 
 } // namespace detail

@@ -22,6 +22,8 @@ FunctionMinimum init2(const MnUserTransformation& tr, py::sequence par,
 py::tuple fmin_getstate(const FunctionMinimum&);
 FunctionMinimum fmin_setstate(py::tuple);
 
+namespace {
+
 bool hesse_failed_workaround(const FunctionMinimum& self) {
   // Calling FunctionMinimum::HesseFailed is not reliable.
   // It calls MinimumError::HesseFailed, but this is false if
@@ -34,7 +36,9 @@ bool hesse_failed_workaround(const FunctionMinimum& self) {
   return self.HasCovariance() && !(self.HasPosDefCovar() || self.HasMadePosDefCovar());
 }
 
-void bind_functionminimum(py::module m) {
+} // namespace
+
+void bind_functionminimum(py::module_& m) {
   py::class_<FunctionMinimum>(m, "FunctionMinimum")
 
       .def(py::init(&init))
