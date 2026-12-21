@@ -1,4 +1,6 @@
+import os
 import pytest
+import subprocess
 import sys
 from iminuit import Minuit
 from numpy.testing import assert_allclose
@@ -9,6 +11,13 @@ plt = pytest.importorskip("matplotlib.pyplot")
 ipywidgets = pytest.importorskip("ipywidgets")
 
 mpl.use("Agg")
+
+
+def test_import_without_warnings():
+    # a fresh interpreter, because the module is cached after the first import
+    env = dict(os.environ, MPLBACKEND="Agg")
+    code = "import iminuit.ipywidget"
+    subprocess.run([sys.executable, "-W", "error", "-c", code], check=True, env=env)
 
 
 def test_interactive_ipywidgets(mock_ipython):

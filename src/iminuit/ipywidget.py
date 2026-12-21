@@ -7,20 +7,16 @@ from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from typing import Any
 from collections.abc import Callable
 
-with warnings.catch_warnings():
-    # ipywidgets produces deprecation warnings through use of internal APIs :(
-    warnings.simplefilter("ignore")
-    try:
-        import ipywidgets as widgets
-        from ipywidgets.widgets.interaction import show_inline_matplotlib_plots
-        from IPython.display import clear_output
-        from matplotlib import pyplot as plt
-    except ModuleNotFoundError as e:
-        e.msg += (
-            "\n\nPlease install ipywidgets, IPython, and matplotlib to "
-            "enable interactive"
-        )
-        raise
+try:
+    import ipywidgets as widgets
+    from ipywidgets.widgets.interaction import show_inline_matplotlib_plots
+    from IPython.display import clear_output
+    from matplotlib import pyplot as plt
+except ModuleNotFoundError as e:
+    e.msg += (
+        "\n\nPlease install ipywidgets, IPython, and matplotlib to enable interactive"
+    )
+    raise
 
 
 def make_widget(
