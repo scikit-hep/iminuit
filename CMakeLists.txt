@@ -26,7 +26,11 @@ find_package(pybind11 CONFIG REQUIRED)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
+# ROOT's Minuit2 sources never get warnings as errors; unset restores the cache
+# value
+set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
 add_subdirectory(extern/Minuit2 EXCLUDE_FROM_ALL)
+unset(CMAKE_COMPILE_WARNING_AS_ERROR)
 
 file(GLOB SOURCES CONFIGURE_DEPENDS "src/*.cpp")
 # Apple's app stores require a dylib on mobile platforms, MODULE makes a bundle
@@ -40,27 +44,29 @@ target_include_directories(_core PRIVATE src)
 target_link_libraries(_core PRIVATE Minuit2::Minuit2)
 target_compile_definitions(_core PRIVATE PYBIND11_DETAILED_ERROR_MESSAGES=1)
 
-# Add compiler-specific extra warnings
+# Warnings are not errors by default, so new compilers do not break user builds.
+# CI turns them on with -DCMAKE_COMPILE_WARNING_AS_ERROR=ON (CMake 3.24+).
 if(MSVC)
-  target_compile_options(_core PRIVATE /Y-)
+  target_compile_options(_core PRIVATE /Y- /W4)
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-  # lots of warnings from gcc, including odr violations
   target_compile_options(
     _core
     PRIVATE -Wall
             -Wextra
-            -Werror
-            -Werror=odr
-            -Werror=lto-type-mismatch
-            -Werror=strict-aliasing
+            -Wodr
+            -Wlto-type-mismatch
+            -Wstrict-aliasing
             -pedantic
             -fstrict-aliasing)
-  target_link_options(_core PRIVATE -Werror -Wodr -Wlto-type-mismatch)
+  # ODR and LTO type mismatches are found at link time
+  target_link_options(_core PRIVATE -Wodr -Wlto-type-mismatch)
 else()
-  # lots of warnings from clang
-  target_compile_options(_core PRIVATE -Wall -Wextra -pedantic -Werror
-                                       -Werror=odr -fstrict-aliasing)
-  target_link_options(_core PRIVATE -Werror -Wodr)
+  target_compile_options(_core PRIVATE -Wall -Wextra -Wodr -pedantic
+                                       -fstrict-aliasing)
+  target_link_options(_core PRIVATE -Wodr)
+endif()
+if(CMAKE_COMPILE_WARNING_AS_ERROR AND NOT MSVC)
+  target_link_options(_core PRIVATE -Werror)
 endif()
 
 install(
