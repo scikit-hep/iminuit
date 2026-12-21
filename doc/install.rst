@@ -5,7 +5,7 @@
 Installation
 ============
 
-Note: iminuit is tested to work with PyPy3.5 and PyPy3.6, but we do not provide binary packages for PyPy. PyPy users need to install the source package of iminuit. This happens automatically when you install it via ``conda`` or ``pip``, but requires a working C++ compiler.
+Note: iminuit is tested with PyPy, but we do not provide binary packages for it. ``pip`` then installs the source package, which requires a working C++ compiler.
 
 pip
 ---
@@ -36,7 +36,7 @@ We also provide binary packages for ``conda`` users via https://anaconda.org/con
 
     $ conda install -c conda-forge iminuit
 
-The ``conda`` packages are semi-automatically maintained and usually quickly support the least Python version on all platforms.
+The ``conda`` packages are semi-automatically maintained and usually quickly support the latest Python version on all platforms.
 
 Installing from source
 ----------------------
@@ -44,11 +44,13 @@ Installing from source
 For users
 +++++++++
 
-If you need the latest unreleased version, you can download and install directly from Github. The easiest way is to use pip.
+If you need the latest unreleased version, you can download and install directly from GitHub. The easiest way is to use pip.
 
-    pip install iminuit@git+https://github.com/scikit-hep/iminuit@develop
+.. code-block:: bash
 
-This requires a C++ compiler with C++14 support.
+    $ pip install iminuit@git+https://github.com/scikit-hep/iminuit@develop
+
+This requires a C++ compiler with C++17 support.
 
 For contributors/developers
 +++++++++++++++++++++++++++
