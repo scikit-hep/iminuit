@@ -10,8 +10,7 @@ import operator
 import importlib.util
 from collections import OrderedDict
 from functools import partial
-from argparse import Namespace
-from iminuit import _repr_html, _repr_text, _deprecated
+from iminuit import _repr_html, _repr_text
 from iminuit.typing import Key, UserBound, Cost, CostVector
 from iminuit.warnings import IMinuitWarning, HesseFailedWarning, PerformanceWarning
 import numpy as np
@@ -25,7 +24,7 @@ from typing import (
     get_args,
     get_origin,
 )
-from collections.abc import Iterable, Generator, Callable, Collection, Sequence
+from collections.abc import Iterable, Generator, Callable, Sequence
 import abc
 from time import perf_counter
 import warnings
@@ -35,28 +34,27 @@ from dataclasses import dataclass, asdict
 T = TypeVar("T")
 
 __all__ = (
-    "IMinuitWarning",
-    "HesseFailedWarning",
-    "PerformanceWarning",
-    "ValueView",
-    "FixedView",
-    "LimitView",
-    "Matrix",
     "FMin",
-    "Param",
-    "Params",
+    "FixedView",
+    "HesseFailedWarning",
+    "IMinuitWarning",
+    "LimitView",
     "MError",
     "MErrors",
-    "make_func_code",
-    "make_with_signature",
-    "merge_signatures",
+    "Matrix",
+    "Param",
+    "Params",
+    "PerformanceWarning",
+    "ValueView",
     "describe",
-    "gradient",
     "g2",
+    "gradient",
     "hessian",
-    "is_positive_definite",
     "is_jupyter",
     "is_module_available",
+    "is_positive_definite",
+    "make_with_signature",
+    "merge_signatures",
 )
 
 
@@ -84,7 +82,7 @@ class BasicView(abc.ABC):
 
     def __len__(self) -> int:
         """Get number of paramters."""
-        return self._minuit.npar  # type: ignore
+        return self._minuit.npar
 
     @abc.abstractmethod
     def _get(self, idx: int) -> Any:
@@ -127,7 +125,7 @@ class BasicView(abc.ABC):
 
     def __eq__(self, other: object) -> bool:
         """Return true if all values are equal."""
-        a, b = np.broadcast_arrays(self, other)  # type:ignore
+        a, b = np.broadcast_arrays(self, other)  # type: ignore[arg-type]
         return bool(np.all(a == b))
 
     def __repr__(self) -> str:
@@ -162,7 +160,7 @@ class ValueView(BasicView):
     """Array-like view of parameter values."""
 
     def _get(self, idx: int) -> float:
-        return self._minuit._last_state[idx].value  # type:ignore
+        return self._minuit._last_state[idx].value
 
     def _set(self, idx: int, value: float) -> None:
         self._minuit._last_state.set_value(idx, value)
@@ -172,7 +170,7 @@ class ErrorView(BasicView):
     """Array-like view of parameter errors."""
 
     def _get(self, idx: int) -> float:
-        return self._minuit._last_state[idx].error  # type:ignore
+        return self._minuit._last_state[idx].error
 
     def _set(self, idx: int, value: float) -> None:
         if value <= 0:
@@ -191,7 +189,7 @@ class FixedView(BasicView):
     """Array-like view of whether parameters are fixed."""
 
     def _get(self, idx: int) -> bool:
-        return self._minuit._last_state[idx].is_fixed  # type:ignore
+        return self._minuit._last_state[idx].is_fixed
 
     def _set(self, idx: int, value: bool) -> None:
         if value:
@@ -308,7 +306,7 @@ class Matrix(np.ndarray):
             if isinstance(key, str):
                 return var2pos[key]
             if isinstance(key, slice):
-                return slice(trafo(key.start), trafo(key.stop), key.step)  # type:ignore
+                return slice(trafo(key.start), trafo(key.stop), key.step)
             if isinstance(key, tuple):
                 return tuple(trafo(k) for k in key)
             return key
@@ -447,15 +445,15 @@ class FMin:
     """
 
     __slots__ = (
-        "_src",
         "_algorithm",
-        "_has_parameters_at_limit",
-        "_nfcn",
-        "_ngrad",
-        "_ng2",
-        "_nhessian",
-        "_ndof",
         "_edm_goal",
+        "_has_parameters_at_limit",
+        "_ndof",
+        "_nfcn",
+        "_ng2",
+        "_ngrad",
+        "_nhessian",
+        "_src",
         "_time",
     )
 
@@ -508,7 +506,7 @@ class FMin:
         taking the difference between the predicted (based on gradient and Hessian)
         function value at the minimum and the actual value.
         """
-        return self._src.edm  # type:ignore
+        return self._src.edm
 
     @property
     def edm_goal(self) -> float:
@@ -522,7 +520,7 @@ class FMin:
     @property
     def fval(self) -> float:
         """Get cost function value at the minimum."""
-        return self._src.fval  # type:ignore
+        return self._src.fval
 
     @property
     def reduced_chi2(self) -> float:
@@ -605,7 +603,7 @@ class FMin:
         approximation has been returned instead of an accurate matrix computed by
         the Hesse method.
         """
-        return self._src.has_accurate_covar  # type:ignore
+        return self._src.has_accurate_covar
 
     @property
     def has_posdef_covar(self) -> bool:
@@ -633,7 +631,7 @@ class FMin:
                       else:
                           return value2
         """
-        return self._src.has_posdef_covar  # type:ignore
+        return self._src.has_posdef_covar
 
     @property
     def has_made_posdef_covar(self) -> bool:
@@ -649,12 +647,12 @@ class FMin:
         Minuit forced the matrix to be positive definite, the parameter uncertainties
         are false, see :attr:`has_posdef_covar` for more details.
         """
-        return self._src.has_made_posdef_covar  # type:ignore
+        return self._src.has_made_posdef_covar
 
     @property
     def hesse_failed(self) -> bool:
         """Return whether the last call to Hesse failed."""
-        return self._src.hesse_failed  # type:ignore
+        return self._src.hesse_failed
 
     @property
     def has_covariance(self) -> bool:
@@ -664,7 +662,7 @@ class FMin:
         This is false if the Simplex minimization algorithm was used instead of
         Migrad, in which no approximation to the Hessian is computed.
         """
-        return self._src.has_covariance  # type:ignore
+        return self._src.has_covariance
 
     @property
     def is_above_max_edm(self) -> bool:
@@ -673,7 +671,7 @@ class FMin:
 
         Returns True, if the fit did not converge; otherwise returns False.
         """
-        return self._src.is_above_max_edm  # type:ignore
+        return self._src.is_above_max_edm
 
     @property
     def has_reached_call_limit(self) -> bool:
@@ -683,12 +681,12 @@ class FMin:
         Returns True true, the fit was stopped before convergence was reached;
         otherwise returns False.
         """
-        return self._src.has_reached_call_limit  # type:ignore
+        return self._src.has_reached_call_limit
 
     @property
     def errordef(self) -> float:
         """Equal to the value of :attr:`iminuit.Minuit.errordef` when Migrad ran."""
-        return self._src.errordef  # type:ignore
+        return self._src.errordef
 
     @property
     def time(self) -> float:
@@ -704,8 +702,8 @@ class FMin:
             a = getattr(a, k)
             b = getattr(b, k)
             if isinstance(a, float) and np.isnan(a):
-                return np.isnan(b)  # type:ignore
-            return a == b  # type:ignore
+                return isinstance(b, float) and np.isnan(b)
+            return a == b
 
         return all(relaxed_equal(k, self, other) for k in self.__slots__)
 
@@ -722,10 +720,10 @@ class FMin:
 
     def __str__(self) -> str:
         """Get user-friendly text representation."""
-        return _repr_text.fmin(self)  # type:ignore
+        return _repr_text.fmin(self)
 
     def _repr_html_(self) -> str:
-        return _repr_html.fmin(self)  # type:ignore
+        return _repr_html.fmin(self)
 
     def _repr_pretty_(self, p: Any, cycle: bool) -> None:
         if cycle:
@@ -772,7 +770,7 @@ class Param:
 
     def __str__(self) -> str:
         """Get user-friendly text representation."""
-        return _repr_text.params([self])  # type:ignore
+        return _repr_text.params([self])
 
     def _repr_pretty_(self, p: Any, cycle: bool) -> None:
         if cycle:
@@ -789,7 +787,7 @@ class Params(tuple):
     def _repr_html_(self) -> str:
         return _repr_html.params(self)
 
-    def to_table(self) -> tuple[list[list[str]], list[str]]:
+    def to_table(self) -> tuple[list[list[int | str]], list[str]]:
         """
         Convert parameter data to a tabular format.
 
@@ -941,10 +939,10 @@ class MError:
 
     def __str__(self) -> str:
         """Get user-friendly text representation."""
-        return _repr_text.merrors({None: self})  # type:ignore
+        return _repr_text.merrors({None: self})
 
     def _repr_html_(self) -> str:
-        return _repr_html.merrors({None: self})  # type:ignore
+        return _repr_html.merrors({None: self})
 
     def _repr_pretty_(self, p: Any, cycle: bool) -> None:
         if cycle:
@@ -998,52 +996,6 @@ class MErrors(OrderedDict):
         return OrderedDict.__getitem__(self, key)
 
 
-@_deprecated.deprecated("use jacobi.propagate instead from jacobi library")
-def propagate(
-    fn: Callable,
-    x: Collection[float],
-    cov: Collection[Collection[float]],
-) -> tuple[NDArray, NDArray]:
-    """
-    Numerically propagates the covariance into a new space.
-
-    This function is deprecated and will be removed. Please use jacobi.propagate from
-    the jacobi library, which is more accurate. The signatures of the two functions are
-    compatible, so it is a drop-in replacement.
-
-    Parameters
-    ----------
-    fn: callable
-        Vectorized function that computes y = fn(x).
-    x: array-like with shape (N,)
-        Input vector.
-    cov: array-like with shape (N, N)
-        Covariance matrix of input vector.
-
-    Returns
-    -------
-    y, ycov
-        y is the result of fn(x)
-        ycov is the propagated covariance matrix.
-    """
-    from scipy.optimize import approx_fprime
-
-    vx = np.atleast_1d(x)  # type:ignore
-    if np.ndim(cov) != 2:  # type:ignore
-        raise ValueError("cov must be 2D array-like")
-    vcov = np.atleast_2d(cov)  # type:ignore
-    if vcov.shape[0] != vcov.shape[1]:
-        raise ValueError("cov must have shape (N, N)")
-    tol = 1e-10
-    dx = (np.diag(vcov) * tol) ** 0.5
-    if not np.all(dx >= 0):
-        raise ValueError("diagonal elements of covariance matrix must be non-negative")
-    y = fn(vx)
-    jac = np.atleast_2d(approx_fprime(vx, fn, dx))  # type:ignore
-    ycov = np.einsum("ij,kl,jl", jac, jac, vcov)
-    return y, np.squeeze(ycov) if np.ndim(y) == 0 else ycov
-
-
 class _Timer:
     def __init__(self, fmin):
         self.value = fmin.time if fmin else 0.0
@@ -1053,23 +1005,6 @@ class _Timer:
 
     def __exit__(self, *args):
         self.value += perf_counter()
-
-
-@_deprecated.deprecated(
-    "Use of ``func_code`` attribute to declare parameters is deprecated. "
-    "Use ``_parameters`` instead, which is a dict of parameter names to limits."
-)
-def make_func_code(params: Collection[str]) -> Namespace:
-    """
-    Make a func_code object to fake a function signature.
-
-    Example::
-
-        def f(a, b): ...
-
-        f.func_code = make_func_code(["x", "y"])
-    """
-    return Namespace(co_varnames=tuple(params), co_argcount=len(params))
 
 
 def make_with_signature(
@@ -1226,17 +1161,8 @@ def describe(callable, *, annotations=False):
         ``_parameters``. It is still supported for legacy code, but should not be used
         anymore in new code, since it does not support declaring parameter limits.
 
-        If an objects has a ``func_code`` attribute, it is used to detect the
-        parameters. Example::
-
-            from iminuit.util import make_func_code
-
-            def f(*args): # no signature
-                x, y = args
-                return (x - 2) ** 2 + (y - 3) ** 2
-
-            # deprecated, make_func_code will raise a warning
-            f.func_code = make_func_code(("x", "y"))
+        If an object has a ``func_code`` attribute with the fields ``co_varnames``
+        and ``co_argcount``, it is used to detect the parameters.
 
     2.  Using :func:`inspect.signature`. The :mod:`inspect` module provides a general
         function to extract the signature of a Python callable. It works on most
@@ -1459,7 +1385,7 @@ def _get_limit(
         # have a lot of problems, see https://peps.python.org/pep-0649.
         try:
             annotation = eval(annotation, None, typing.__dict__)
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             # We ignore annotations that cannot be evaluated to fix issue #846.
             # I cannot replicate here what inspect.signature(..., eval_str=True) does.
             # I need a dict with the global objects at the call site of describe, but
@@ -1596,12 +1522,14 @@ class ProgressBar:
 
     value: int = 0
     max_value: int
+    _update: Callable[[float], object]
+    _finish: Callable[[], object]
 
-    def _update(self, fraction):
+    def _write_update(self, fraction: float) -> None:
         self._out.write(f"\r{100 * fraction:.0f} %")
         self._out.flush()
 
-    def _finish(self):
+    def _write_finish(self) -> None:
         self._out.write("\r     ")
         self._out.flush()
 
@@ -1616,6 +1544,8 @@ class ProgressBar:
         """
         self.max_value = max_value
         self._out = sys.stdout
+        self._update = self._write_update
+        self._finish = self._write_finish
 
         try:
             with warnings.catch_warnings():

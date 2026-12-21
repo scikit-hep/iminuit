@@ -16,7 +16,7 @@ import numpy as np
 import dataclasses
 
 # Key for ValueView, ErrorView, etc.
-Key = int | str | slice | list[int | str]
+Key = int | str | slice | list[int] | list[str] | list[int | str]
 
 
 # In the protocols below, *args: Any, **kwargs: Any accept any further parameters, so

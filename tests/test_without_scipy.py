@@ -1,4 +1,3 @@
-from iminuit._hide_modules import hide_modules
 import pytest
 from iminuit.warnings import OptionalDependencyWarning
 
@@ -7,7 +6,7 @@ def cost(x, y):
     return x**2 + y**2
 
 
-def test_mncontour_cl():
+def test_mncontour_cl(hide_modules):
     with hide_modules("scipy", reload="iminuit"):
         import iminuit
 
@@ -21,7 +20,7 @@ def test_mncontour_cl():
             m.mncontour("x", "y", cl=0.1)
 
 
-def test_mncontour_interpolated():
+def test_mncontour_interpolated(hide_modules):
     with hide_modules("scipy", reload="iminuit"):
         import iminuit
 
@@ -35,7 +34,7 @@ def test_mncontour_interpolated():
         assert len(pts) == 21
 
 
-def test_minos_cl():
+def test_minos_cl(hide_modules):
     with hide_modules("scipy"):
         import iminuit
 
@@ -49,7 +48,7 @@ def test_minos_cl():
             m.minos(cl=0.1)
 
 
-def test_missing_scipy():
+def test_missing_scipy(hide_modules):
     with hide_modules("scipy"):
         import iminuit
 

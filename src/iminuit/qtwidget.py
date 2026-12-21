@@ -217,7 +217,12 @@ def make_widget(
             hlayout.addLayout(vlayout_left)
             hlayout.addLayout(vlayout_right)
 
-            self.plot_with_frame(from_fit=False, report_success=False)
+            try:
+                self.plot_with_frame(from_fit=False, report_success=False)
+            except Exception:
+                # no widget is returned which could close the figure later
+                plt.close(self.canvas.figure)
+                raise
 
         def make_plot_group(self):
             plot_group = QtWidgets.QGroupBox("", parent=self)
@@ -232,6 +237,11 @@ def make_widget(
             self.canvas.manager = manager
             plot_layout.addWidget(self.canvas)
             return plot_group
+
+        def closeEvent(self, event):
+            # the figure was made with pyplot, which keeps it alive until closed
+            plt.close(self.canvas.figure)
+            super().closeEvent(event)
 
         def make_button_group(self):
             button_group = QtWidgets.QGroupBox("", parent=self)
@@ -257,7 +267,9 @@ def make_widget(
             button_layout.addWidget(self.reset_button)
             self.algo_choice = QtWidgets.QComboBox(parent=button_group)
             self.algo_choice.setEditable(True)
-            self.algo_choice.lineEdit().setReadOnly(True)
+            line_edit = self.algo_choice.lineEdit()
+            if line_edit is not None:  # always true for an editable combo box
+                line_edit.setReadOnly(True)
             self.algo_choice.addItems(["Migrad", "Scipy", "Simplex"])
             button_layout.addWidget(self.algo_choice)
             return button_group
@@ -265,7 +277,7 @@ def make_widget(
         def make_parameter_scroll_area(self):
             par_scroll_area = QtWidgets.QScrollArea(parent=self)
             par_scroll_area.setContentsMargins(0, 0, 0, 0)
-            par_scroll_area.setFrameShape(QtWidgets.QFrame.NoFrame)
+            par_scroll_area.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
             par_scroll_area.setWidgetResizable(True)
             par_scroll_area.setSizePolicy(
                 QtWidgets.QSizePolicy.Policy.Minimum,
@@ -289,7 +301,7 @@ def make_widget(
                 with warnings.catch_warnings():
                     fig_size = plt.gcf().get_size_inches()
                     minuit.visualize(plot, **kwargs)
-                    plt.gcf().set_size_inches(fig_size)
+                    plt.gcf().set_size_inches(*fig_size)
             except Exception:
                 if raise_on_exception:
                     raise
@@ -389,10 +401,11 @@ def make_widget(
 
 @contextmanager
 def _block_signals(*widgets):
-    for w in widgets:
-        w.blockSignals(True)
+    # blockSignals returns the previous state, which is restored at the end,
+    # so that a nested use does not unblock too early
+    states = [w.blockSignals(True) for w in widgets]
     try:
         yield
     finally:
-        for w in widgets:
-            w.blockSignals(False)
+        for w, state in zip(widgets, states, strict=True):
+            w.blockSignals(state)

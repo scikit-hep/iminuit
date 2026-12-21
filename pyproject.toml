@@ -24,6 +24,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Python :: Implementation :: PyPy",
     "Topic :: Software Development",
@@ -132,6 +133,7 @@ source = ["src/iminuit"]
 relative_files = true
 
 [tool.coverage.report]
+fail_under = 100
 exclude_lines = ["pragma: no cover"]
 
 [tool.ruff]
@@ -142,37 +144,63 @@ lint.extend-select = [
     "D", # pydocstyle
 ]
 lint.ignore = [
-    "D212", # multi-line-summary-first-line
-    "FLY002", # joining the lines of a table is easier to read than one long f-string
     "I", # TODO
-    "PL", # TODO
-    "SIM", # TODO
-    "BLE001", # TODO
-    "RUF013", # TODO
-    "RUF059", # TODO
-    "RUF023", # TODO
-    "RUF022", # TODO
-    "S110", # TODO
-    "TRY004", # TODO
+    "TRY004", # ValueError to TypeError would break code that catches ValueError
 ]
 lint.pydocstyle.convention = "numpy"
 
 [tool.ruff.lint.per-file-ignores]
-"test_*.py" = ["B", "D"]
-"conftest.py" = ["B", "D"]
+# no docstrings needed in tests, benchmarks and examples
+"tests/*" = ["D"]
+"bench/*" = ["D"]
+"doc/*.py" = ["D"]
 "*.ipynb" = ["B", "D"]
+# names defined by cell magics
 "automatic_differentiation.ipynb" = ["F821"]
 "cython.ipynb" = ["F821"]
-".ci/*.py" = ["D"]
-"bench/*.py" = ["D"]
-"doc/*.py" = ["B", "D"]
 
 [tool.mypy]
 ignore_missing_imports = true
 allow_redefinition = true
+warn_unused_ignores = true
 pretty = true
 mypy_path = "src"
 files = ["src", "tests/test_typing.py"]
+
+[tool.pyrefly]
+project-includes = ["src/iminuit", "tests/test_typing.py"]
+search-path = ["src"]
+# optional dependencies, and the C++ module until it has type information
+ignore-missing-imports = [
+    "iminuit._core",
+    "IPython.*",
+    "ipykernel.*",
+    "ipywidgets.*",
+    "matplotlib.*",
+    "numba.*",
+    "numba_stats.*",
+    "PySide6.*",
+    "scipy.*",
+    "unicodeitplus.*",
+]
+
+[tool.ty.src]
+include = ["src/iminuit", "tests/test_typing.py"]
+
+[tool.ty.analysis]
+# optional dependencies, and the C++ module until it has type information
+allowed-unresolved-imports = [
+    "iminuit._core",
+    "IPython.**",
+    "ipykernel.**",
+    "ipywidgets.**",
+    "matplotlib.**",
+    "numba.**",
+    "numba_stats.**",
+    "PySide6.**",
+    "scipy.**",
+    "unicodeitplus.**",
+]
 
 [tool.cibuildwheel]
 build-frontend = "build[uv]"
