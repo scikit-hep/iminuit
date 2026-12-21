@@ -124,9 +124,7 @@ bool operator==(const LASymMatrix& a, const LASymMatrix& b) {
 
 bool operator==(const MinimumError& a, const MinimumError& b) {
   return a.InvHessian() == b.InvHessian() && a.Dcovar() == b.Dcovar() &&
-         a.IsValid() == b.IsValid() && a.IsPosDef() == b.IsPosDef() &&
-         a.IsMadePosDef() == b.IsMadePosDef() && a.HesseFailed() == b.HesseFailed() &&
-         a.InvertFailed() == b.InvertFailed() && a.IsAvailable() == b.IsAvailable();
+         a.GetStatus() == b.GetStatus();
 }
 
 bool operator==(const FunctionGradient& a, const FunctionGradient& b) {
