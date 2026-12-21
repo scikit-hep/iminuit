@@ -13,10 +13,8 @@
 /build
 /dist
 /_build
-/_skbuild
 
 __pycache__
-*.pyxbldc
 *.root
 *.so
 *.pyc
@@ -26,7 +24,6 @@ __pycache__
 CMakeCache.txt
 CMakeFiles/
 
-pip-wheel-metadata
 
 bench/*.svg
 
@@ -40,7 +37,6 @@ bench/*.svg
 .settings
 .coverage*
 .ipynb_checkpoints
-.eggs
 .pytest_cache
 .mypy_cache
 .ruff_cache
@@ -50,10 +46,8 @@ Untitled*.ipynb
 Untitled*.py
 
 Pipfile
-iminuit.egg-info
 archive
 env
-MANIFEST
 
 htmlcov
 cover

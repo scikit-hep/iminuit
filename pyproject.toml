@@ -116,12 +116,14 @@ template = '''
 version = "${version}"
 '''
 
-[tool.pytest.ini_options]
-minversion = "6.0"
-addopts = ["-q", "-ra", "--ff", "--strict-config", "--strict-markers"]
+[tool.pytest]
+minversion = "9.0"
+addopts = ["-q", "-ra", "--ff"]
+strict_config = true
+strict_markers = true
+strict_xfail = true
 log_level = "INFO"
 testpaths = ["tests"]
-xfail_strict = true
 filterwarnings = [
     "error::PendingDeprecationWarning",
     "error::DeprecationWarning",
