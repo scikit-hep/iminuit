@@ -110,7 +110,7 @@ def fmin(fm):
     l5 = format_line(w, "├┼┤")
     v3 = format_row(w, *ff[9:])
     l6 = format_line(w, "└┴┘")
-    return "\n".join((l1, i1, l2, i2, i3, l3, v1, l4, v2, l5, v3, l6))
+    return "\n".join((l1, i1, l2, i2, i3, l3, v1, l4, v2, l5, v3, l6))  # noqa: FLY002
 
 
 def params(mps):
@@ -198,7 +198,7 @@ def merrors(mes):
         x.append(str(m.lower_new_min))
         x.append(str(m.upper_new_min))
     new_min = format_row(ws, "New Min", *x)
-    return "\n".join((l1, header, l2, error, valid, at_limit, max_fcn, new_min, l3))
+    return "\n".join((l1, header, l2, error, valid, at_limit, max_fcn, new_min, l3))  # noqa: FLY002
 
 
 def matrix(arr):

@@ -1968,7 +1968,7 @@ def test_confidence_level(cl, experimental):
 
     # check that minos interval  indeed contains fraction of random points equal to CL
     m.minos(cl=cl)
-    for ipar, (v, me) in enumerate(zip(m.values, m.merrors.values())):
+    for ipar, (v, me) in enumerate(zip(m.values, m.merrors.values(), strict=True)):
         a = v + me.lower
         b = v + me.upper
         cl2 = np.sum((a < r[:, ipar]) & (r[:, ipar] < b)) / n

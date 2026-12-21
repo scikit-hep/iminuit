@@ -53,14 +53,14 @@ class Runner:
                 print(algo, npar)
                 fcn.ncall = 0
                 opt = nlopt.opt(getattr(nlopt, "LN_" + algo), npar)
-                opt.set_min_objective(lambda par, grad: fcn(par))
+                opt.set_min_objective(lambda par, grad, fcn=fcn: fcn(par))
                 opt.set_xtol_abs(1e-2)
                 try:
                     xopt = opt.optimize(np.zeros(npar))
                     max_dev = np.max(np.abs(xopt - fcn.y))
                     key = f"nlopt/{algo}"
                     data.append((key, npar, fcn.ncall, max_dev))
-                except Exception:
+                except Exception:  # noqa: BLE001, S110, some algorithms fail for some npar
                     pass
 
             for algo in ("BFGS", "CG", "Powell", "Nelder-Mead"):
@@ -128,7 +128,7 @@ markers = (
 )
 
 
-for method, (m, ms) in zip(sorted(methods), markers):
+for method, (m, ms) in zip(sorted(methods), markers, strict=False):
     ls = "-"
     lw = 1
     zorder = None
@@ -194,7 +194,7 @@ plt.savefig("bench.svg")
 
 plt.figure(constrained_layout=True)
 plt.loglog()
-for method, (m, ms) in zip(sorted(methods), markers):
+for method, (m, _ms) in zip(sorted(methods), markers, strict=False):
     zorder = None
     color = None
     mfc = None

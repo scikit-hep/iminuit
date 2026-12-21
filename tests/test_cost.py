@@ -1979,7 +1979,7 @@ def test_CostSum_2():
     assert len(cs) == 2
     assert cs[0] is ref[0]
     assert cs[1] is ref[1]
-    for c, r in zip(cs, ref):
+    for c, r in zip(cs, ref, strict=True):
         assert c is r
     assert cs.index(ref[0]) == 0
     assert cs.index(ref[1]) == 1
@@ -2518,7 +2518,7 @@ def test_Template_weighted(method, with_mask, weighted_data):
     truth = 750, 250
     z = []
     rng = np.random.default_rng(1)
-    for itoy in range(100):
+    for _ in range(100):
         ni, xe, ti = generate(rng, 400, truth, 15, 1.5, 1.5 if weighted_data else 1)
         c = Template(ni, xe, ti, method=method)
         if with_mask:
@@ -2527,7 +2527,7 @@ def test_Template_weighted(method, with_mask, weighted_data):
         m = Minuit(c, *truth)
         m.limits = (0, None)
         m.strategy = 0
-        for iter in range(10):
+        for _ in range(10):
             m.migrad(iterate=1)
             m.hesse()
             if m.valid and m.accurate:
@@ -2817,7 +2817,7 @@ def test_missing_attribute():
 
     msg = "module 'iminuit.cost' has no attribute 'does_not_exist'"
     with pytest.raises(AttributeError, match=msg):
-        cost.does_not_exist
+        cost.does_not_exist  # noqa: B018, the access must raise
 
 
 def test_deprecated_Template_method():

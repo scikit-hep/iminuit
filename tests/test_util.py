@@ -706,7 +706,7 @@ def test_is_module_available():
 
 def test_progressbar(capsys):
     with util.ProgressBar(max_value=4) as bar:
-        for i in range(4):
+        for _ in range(4):
             bar += 1
     stdout, _stderr = capsys.readouterr()
     assert stdout == "\r0 %\r25 %\r50 %\r75 %\r100 %\r     "
@@ -715,7 +715,7 @@ def test_progressbar(capsys):
 def test_progressbar_no_ipykernel(capsys, hide_modules):
     with hide_modules("ipykernel"):
         with util.ProgressBar(max_value=4) as bar:
-            for i in range(4):
+            for _ in range(4):
                 bar += 1
         stdout, _stderr = capsys.readouterr()
         assert stdout == "\r0 %\r25 %\r50 %\r75 %\r100 %\r     "
@@ -745,7 +745,7 @@ def test_progressbar_html(capsys, monkeypatch):
         mp.setattr(m_display, "display", display)
 
         with util.ProgressBar(max_value=4) as bar:
-            for i in range(4):
+            for _ in range(4):
                 bar += 1
 
     stdout, _stderr = capsys.readouterr()
