@@ -64,7 +64,7 @@ versions are already on your system.
 
 .. code-block:: bash
 
-    python -m pip install build 'scikit-build-core>=0.11' 'pybind11>=3.0' cmake ninja
+    python -m pip install build scikit-build-core pybind11 cmake ninja
 
 To build a distribution without installing it, run
 
