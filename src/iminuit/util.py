@@ -1329,6 +1329,34 @@ def _describe_impl_inspect(callable):
     return r
 
 
+def _keyword_call_signature(callable):
+    # Returns the annotated keyword-only parameters and whether the callable
+    # accepts **kwargs, if the callable can only be called with keywords
+    # (no positional parameters, like ``def f(*, a, b)`` or ``def f(**kw)``).
+    # Otherwise returns None. See #981.
+    try:
+        signature = inspect.signature(callable)
+    except (ValueError, TypeError):
+        return None
+    kinds = [par.kind for par in signature.parameters.values()]
+    positional = (
+        inspect.Parameter.POSITIONAL_ONLY,
+        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        inspect.Parameter.VAR_POSITIONAL,
+    )
+    if any(kind in positional for kind in kinds):
+        return None
+    var_keyword = inspect.Parameter.VAR_KEYWORD in kinds
+    keyword_only = {
+        name: _get_limit(par.annotation)
+        for name, par in signature.parameters.items()
+        if par.kind is inspect.Parameter.KEYWORD_ONLY
+    }
+    if not keyword_only and not var_keyword:
+        return None
+    return keyword_only, var_keyword
+
+
 def _check_partial_keywords(callable, signature):
     # Binding an argument by keyword with functools.partial turns all following
     # parameters into keyword-only parameters. iminuit calls the function with
