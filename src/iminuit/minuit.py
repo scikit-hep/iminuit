@@ -24,9 +24,10 @@ from iminuit.warnings import ErrordefAlreadySetWarning
 import numpy as np
 from typing import (
     Any,
+    cast,
     SupportsIndex,
 )
-from collections.abc import Callable, Iterable, Collection, Sized
+from collections.abc import Callable, Iterable, Collection
 from iminuit.typing import Cost, CostVector
 from iminuit._optional_dependencies import optional_module_for
 from numpy.typing import ArrayLike
@@ -779,17 +780,15 @@ class Minuit:
         """
         index = mutil._key2index(self._var2pos, key)
         if isinstance(index, list):
-            if isinstance(value, Iterable) and not isinstance(value, Sized):
-                value = list(value)  # _ndim would use up the first item of an iterator
-            if mutil._ndim(value) == 0:  # support basic broadcasting
+            if isinstance(value, Iterable):
+                values = list(value)  # also accepts an iterator
+                if len(values) != len(index):
+                    raise ValueError("length of argument does not match slice")
+                for i, v in zip(index, values, strict=True):
+                    self.fixto(i, v)
+            else:  # support basic broadcasting
                 for i in index:
                     self.fixto(i, value)
-            else:
-                assert isinstance(value, Sized)  # for mypy, ensured above
-                if len(value) != len(index):
-                    raise ValueError("length of argument does not match slice")
-                for i, v in zip(index, value, strict=False):
-                    self.fixto(i, v)
         else:
             self._copy_state_if_needed()
             self._last_state.fix(index)
@@ -1180,7 +1179,7 @@ class Minuit:
 
         else:
 
-            class Wrapped:  # type:ignore
+            class Wrapped:  # type: ignore[no-redef]
                 __slots__ = ("fcn", "free", "par")
 
                 def __init__(self, fcn):
@@ -1200,12 +1199,12 @@ class Minuit:
                         self.par[self.free] = par
                         return self.fcn(*self.par)
 
-            class WrappedGrad(Wrapped):  # type:ignore
+            class WrappedGrad(Wrapped):  # type: ignore[no-redef]
                 def __call__(self, par):
                     g = super().__call__(par)
                     return np.atleast_1d(g)[self.free]
 
-            class WrappedHess(Wrapped):  # type:ignore
+            class WrappedHess(Wrapped):  # type: ignore[no-redef]
                 def __init__(self, fcn):
                     super().__init__(fcn)
                     self.freem = np.outer(self.free, self.free)
@@ -1216,7 +1215,7 @@ class Minuit:
                     h = super().__call__(par)
                     return np.atleast_2d(h)[self.freem].reshape(self.shape)
 
-            class WrappedHessp:  # type:ignore
+            class WrappedHessp:  # type: ignore[no-redef]
                 __slots__ = ("fcn", "free", "par", "vec")
 
                 def __init__(self, fcn):
@@ -1254,10 +1253,13 @@ class Minuit:
             if isinstance(constraints, dict):
                 raise ValueError("setting constraints with dicts is not supported")
 
-            if not isinstance(constraints, Iterable):
-                constraints = [constraints]
-            else:
-                constraints = list(constraints)
+            # a single constraint or several, copied so that we can replace items
+            constraints = cast(
+                list[Any],
+                list(constraints)
+                if isinstance(constraints, Iterable)
+                else [constraints],
+            )
 
             for i, c in enumerate(constraints):
                 if isinstance(c, NonlinearConstraint):
@@ -1405,7 +1407,7 @@ class Minuit:
             needs_invert = True
 
         if needs_invert:
-            matrix = np.linalg.inv(matrix)  # type:ignore
+            matrix = np.linalg.inv(matrix)  # type: ignore
 
         # Last resort: use parameter step sizes as "errors"
         if matrix is None:
@@ -2720,7 +2722,7 @@ class Minuit:
         else:
             p.text(str(self))
 
-    def _visualize(self, plot):
+    def _visualize(self, plot: Callable[..., None] | None) -> Callable[..., None]:
         pyfcn = self._fcn._fcn
         if plot is None:
             if hasattr(pyfcn, "visualize"):

@@ -267,7 +267,9 @@ def make_widget(
             button_layout.addWidget(self.reset_button)
             self.algo_choice = QtWidgets.QComboBox(parent=button_group)
             self.algo_choice.setEditable(True)
-            self.algo_choice.lineEdit().setReadOnly(True)
+            line_edit = self.algo_choice.lineEdit()
+            if line_edit is not None:  # always true for an editable combo box
+                line_edit.setReadOnly(True)
             self.algo_choice.addItems(["Migrad", "Scipy", "Simplex"])
             button_layout.addWidget(self.algo_choice)
             return button_group

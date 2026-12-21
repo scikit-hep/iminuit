@@ -574,7 +574,7 @@ class Cost(abc.ABC):
         return CHISQUARE
 
     @property
-    def ndata(self):
+    def ndata(self) -> float:
         """
         Return number of points in least-squares fits or bins in a binned fit.
 
@@ -589,7 +589,7 @@ class Cost(abc.ABC):
         return len(self._parameters)
 
     @abc.abstractmethod
-    def _ndata(self): ...  # pragma: no cover
+    def _ndata(self) -> float: ...  # pragma: no cover
 
     @property
     def verbose(self):
@@ -976,13 +976,13 @@ class UnbinnedCost(MaskedCost):
 
     @property
     @abc.abstractmethod
-    def pdf(self):
+    def pdf(self) -> Callable[..., NDArray]:
         """Get probability density model."""
         ...  # pragma: no cover
 
     @property
     @abc.abstractmethod
-    def scaled_pdf(self):
+    def scaled_pdf(self) -> Callable[..., NDArray]:
         """Get number density model."""
         ...  # pragma: no cover
 
@@ -1499,7 +1499,7 @@ class BinnedCost(MaskedCostWithPulls):
             xe = np.arange(len(n) + 1) - 0.5
             cx = np.arange(len(n)).astype(float)
         else:
-            xe = self.xe
+            xe = cast(NDArray, self.xe)  # one-dimensional here
             cx = 0.5 * (xe[1:] + xe[:-1])
         plt.errorbar(cx, n, ne, fmt="ok")
         plt.stairs(mu, xe, fill=True, color="C0")
@@ -2002,7 +2002,7 @@ class Template(BinnedCost):
             xe = np.arange(len(n) + 1) - 0.5
             cx = np.arange(len(n)).astype(float)
         else:
-            xe = self.xe
+            xe = cast(NDArray, self.xe)  # one-dimensional here
             cx = 0.5 * (xe[1:] + xe[:-1])
 
         plt.errorbar(cx, n, ne, fmt="ok")
@@ -2717,12 +2717,14 @@ def _shape_from_xe(xe):
     return (len(xe) - 1,)
 
 
-def _model_parameters(model, name):
+def _model_parameters(
+    model: Callable, name: Sequence[str] | None
+) -> dict[str, tuple[float, float] | None]:
     # strip first argument from model
     ann = describe(model, annotations=True)
     args = iter(ann)
     next(args)
-    params = {k: ann[k] for k in args}
+    params: dict[str, tuple[float, float] | None] = {k: ann[k] for k in args}
     if name:
         if len(params) == len(name):
             params = {n: att for (n, att) in zip(name, params.values(), strict=False)}
