@@ -29,7 +29,12 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 # ROOT's Minuit2 sources never get warnings as errors; unset restores the cache
 # value
 set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
-add_subdirectory(extern/Minuit2 EXCLUDE_FROM_ALL)
+# SYSTEM hides warnings from Minuit2 headers
+if(CMAKE_VERSION VERSION_LESS 3.25)
+  add_subdirectory(extern/Minuit2 EXCLUDE_FROM_ALL)
+else()
+  add_subdirectory(extern/Minuit2 EXCLUDE_FROM_ALL SYSTEM)
+endif()
 unset(CMAKE_COMPILE_WARNING_AS_ERROR)
 
 file(GLOB SOURCES CONFIGURE_DEPENDS "src/*.cpp")
