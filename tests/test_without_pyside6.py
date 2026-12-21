@@ -1,4 +1,3 @@
-from iminuit._hide_modules import hide_modules
 from iminuit.cost import LeastSquares
 import pytest
 
@@ -16,7 +15,7 @@ QT_MODULES = (
 )
 
 
-def test_pyside6_interactive_with_ipython():
+def test_pyside6_interactive_with_ipython(hide_modules):
     pytest.importorskip("IPython")
     import iminuit
 
@@ -27,7 +26,7 @@ def test_pyside6_interactive_with_ipython():
             iminuit.Minuit(cost, 1).interactive()
 
 
-def test_pyside6_interactive_without_ipython():
+def test_pyside6_interactive_without_ipython(hide_modules):
     import iminuit
 
     cost = LeastSquares([1.1, 2.2], [3.3, 4.4], 1, lambda x, a: a * x)
@@ -37,7 +36,7 @@ def test_pyside6_interactive_without_ipython():
             iminuit.Minuit(cost, 1).interactive()
 
 
-def test_interactive_without_any_qt_binding():
+def test_interactive_without_any_qt_binding(hide_modules):
     # matplotlib raises a plain ImportError here, not ModuleNotFoundError,
     # so the hint must still be added.
     import iminuit

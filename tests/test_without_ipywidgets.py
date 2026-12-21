@@ -1,11 +1,10 @@
-from iminuit._hide_modules import hide_modules
 from iminuit.cost import LeastSquares
 import pytest
 
 pytest.importorskip("ipywidgets")
 
 
-def test_interactive(mock_ipython):
+def test_interactive(mock_ipython, hide_modules):
     pytest.importorskip("matplotlib")
     import iminuit
 
