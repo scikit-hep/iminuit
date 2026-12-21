@@ -96,6 +96,7 @@ import numpy as np
 from numpy.typing import NDArray, ArrayLike
 from collections.abc import Sequence as ABCSequence
 import abc
+import math
 from typing import (
     Any,
     cast,
@@ -1661,7 +1662,7 @@ class BinnedCostWithModel(BinnedCost):
                     "multidimensional histograms"
                 )
 
-        self._model_len = np.prod(self._xe_shape)
+        self._model_len = math.prod(self._xe_shape)
 
     def _pred(self, args: Sequence[float]) -> NDArray:
         return self._pred_impl(args)
@@ -1895,7 +1896,7 @@ class Template(BinnedCost):
             self._model_xe = np.vstack(
                 [x.flatten() for x in np.meshgrid(*self.xe, indexing="ij")]
             )
-        self._model_len = np.prod(self._xe_shape)
+        self._model_len = math.prod(self._xe_shape)
 
     def _pred(self, args: Sequence[float]) -> tuple[NDArray, NDArray]:
         mu = np.zeros(self._data.shape[: self._ndim])
