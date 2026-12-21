@@ -26,6 +26,7 @@ except OSError:
     # offline or python.org does not answer: use the Python that runs nox
     LATEST_PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"
 DEPS = {g: nox.project.dependency_groups(PYPROJECT, g) for g in ("test", "dev")}
+DOC_DEPS = nox.project.dependency_groups(PYPROJECT, "doc", "notebook")
 
 nox.options.sessions = ["test", "mintest", "maxtest"]
 
@@ -86,13 +87,13 @@ def cov(session: nox.Session) -> None:
 @nox.session(python="3.11", reuse_venv=True)
 def doc(session: nox.Session) -> None:
     """Build html documentation."""
-    session.install("--only-binary=:all:", "-e.", *DEPS["dev"])
+    session.install("--only-binary=:all:", "-e.", *DOC_DEPS)
 
-    # link check
     session.run(
         "sphinx-build",
         "-T",  # full tracebacks
         "-v",
+        "-W",
         "-b=html",
         "doc",
         "build/html",
@@ -102,12 +103,11 @@ def doc(session: nox.Session) -> None:
 @nox.session(python="3.11", reuse_venv=True)
 def links(session: nox.Session) -> None:
     """Check all links in the documentation."""
-    session.install("--only-binary=:all:", "-e.", *DEPS["dev"])
+    session.install("--only-binary=:all:", "-e.", *DOC_DEPS)
 
-    # link check
     session.run(
         "sphinx-build",
         "-b=linkcheck",
         "doc",
-        "build/html",
+        "build/linkcheck",
     )

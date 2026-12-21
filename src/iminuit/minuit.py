@@ -2548,8 +2548,8 @@ class Minuit:
 
         Examples
         --------
-        .. plot:: plots/interactive.py
-            :include-source:
+        .. literalinclude:: /plots/interactive.py
+            :language: python
 
         See Also
         --------
