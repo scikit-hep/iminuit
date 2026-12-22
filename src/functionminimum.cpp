@@ -22,6 +22,8 @@ FunctionMinimum init2(const MnUserTransformation& tr, py::sequence par,
 py::tuple fmin_getstate(const FunctionMinimum&);
 FunctionMinimum fmin_setstate(py::tuple);
 
+namespace {
+
 // FunctionMinimum::HesseFailed is false if Hesse reached the call limit, or if the
 // matrix could not be inverted or is not positive definite
 bool hesse_failed(const FunctionMinimum& self) {
@@ -30,7 +32,9 @@ bool hesse_failed(const FunctionMinimum& self) {
          err.IsNotPosDef();
 }
 
-void bind_functionminimum(py::module m) {
+} // namespace
+
+void bind_functionminimum(py::module_& m) {
   py::class_<FunctionMinimum>(m, "FunctionMinimum")
 
       .def(py::init(&init))

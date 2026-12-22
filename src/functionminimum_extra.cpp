@@ -17,6 +17,8 @@
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
 
+namespace {
+
 MinimumSeed make_seed(const FCN& fcn, const MnUserFcn& mfcn,
                       const MnUserParameterState& st, const MnStrategy& str) {
   MnSeedGenerator gen;
@@ -27,6 +29,8 @@ MinimumSeed make_seed(const FCN& fcn, const MnUserFcn& mfcn,
   AnalyticalGradientCalculator gc(fcn, st.Trafo());
   return gen(mfcn, gc, st, str);
 }
+
+} // namespace
 
 FunctionMinimum init(const FCN& fcn, const MnUserParameterState& st,
                      const MnStrategy& str, double edm_goal) {

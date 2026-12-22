@@ -7,6 +7,8 @@
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
 
+namespace {
+
 py::tuple par2py(const MinimumParameters& pars) {
   return py::make_tuple(lavector2py(pars.Vec()), lavector2py(pars.Dirin()), pars.Fval(),
                         pars.IsValid(), pars.HasStepSize());
@@ -69,7 +71,9 @@ FunctionGradient py2grad(py::tuple tp) {
   return FunctionGradient{gr.size()};
 }
 
-void bind_minimumstate(py::module m) {
+} // namespace
+
+void bind_minimumstate(py::module_& m) {
   py::class_<MinimumState>(m, "MinimumState")
 
       .def(py::init<unsigned>())

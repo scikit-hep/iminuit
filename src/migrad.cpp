@@ -6,7 +6,7 @@
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
 
-void bind_migrad(py::module m) {
+void bind_migrad(py::module_& m) {
   py::class_<MnMigrad, MnApplication>(m, "MnMigrad")
 
       .def(py::init<const FCN&, const MnUserParameterState&, const MnStrategy&>(),

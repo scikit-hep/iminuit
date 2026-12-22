@@ -8,6 +8,8 @@
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
 
+namespace {
+
 void update_fmin(MnHesse& self, const FCNBase& fcn, FunctionMinimum& min,
                  unsigned maxcalls, double maxedm) {
   // We reset call counter here in contrast to MnHesse.cxx:83
@@ -28,7 +30,9 @@ void update_fmin(MnHesse& self, const FCNBase& fcn, FunctionMinimum& min,
     min.Add(st);
 }
 
-void bind_hesse(py::module m) {
+} // namespace
+
+void bind_hesse(py::module_& m) {
 
   py::class_<MnHesse>(m, "MnHesse")
 
