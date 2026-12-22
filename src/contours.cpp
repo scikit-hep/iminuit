@@ -7,7 +7,7 @@
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
 
-void bind_contours(py::module m) {
+void bind_contours(py::module_& m) {
   py::class_<MnContours>(m, "MnContours")
 
       .def(py::init<const FCNBase&, const FunctionMinimum&, const MnStrategy&>(),

@@ -8,7 +8,7 @@
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
 
-void bind_minos(py::module m) {
+void bind_minos(py::module_& m) {
   py::class_<MinosError>(m, "MinosError")
 
       .def_property_readonly("number", &MinosError::Parameter)

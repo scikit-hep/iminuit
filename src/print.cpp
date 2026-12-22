@@ -19,7 +19,7 @@ struct PyMnPrint {
   PyMnPrint(std::string p, int l) : prefix(std::move(p)), level(l) {}
 };
 
-void bind_print(py::module m) {
+void bind_print(py::module_& m) {
   py::class_<PyMnPrint>(m, "MnPrint")
 
       .def(py::init<std::string, int>(), "prefix"_a, "level"_a)

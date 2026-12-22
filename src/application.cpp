@@ -5,7 +5,7 @@
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
 
-void bind_application(py::module m) {
+void bind_application(py::module_& m) {
   py::class_<MnApplication>(m, "MnApplication")
 
       .def("__call__", &MnApplication::operator())

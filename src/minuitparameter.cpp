@@ -21,7 +21,7 @@ bool operator==(const MinuitParameter& a, const MinuitParameter& b) {
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
 
-void bind_minuitparameter(py::module m) {
+void bind_minuitparameter(py::module_& m) {
   py::class_<MinuitParameter>(m, "MinuitParameter")
 
       .def_property_readonly("number", &MinuitParameter::Number)

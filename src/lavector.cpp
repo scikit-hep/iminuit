@@ -10,7 +10,7 @@ py::list lavector2py(const LAVector& self) {
 }
 
 LAVector py2lavector(py::list ls) {
-  LAVector v(ls.size());
+  LAVector v(static_cast<unsigned>(ls.size()));
   for (unsigned i = 0; i < v.size(); ++i) v.Data()[i] = ls[i].cast<double>();
   return v;
 }

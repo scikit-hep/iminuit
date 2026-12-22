@@ -4,6 +4,8 @@
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
 
+namespace {
+
 int size(const MnUserTransformation& self) {
   return static_cast<int>(self.Parameters().size());
 }
@@ -59,7 +61,9 @@ void add(MnUserTransformation& self, const MinuitParameter& p, double initial) {
   if (p.IsFixed()) self.Fix(i);
 }
 
-void bind_usertransformation(py::module m) {
+} // namespace
+
+void bind_usertransformation(py::module_& m) {
   py::class_<MnUserTransformation>(m, "MnUserTransformation")
 
       .def(py::init<>())

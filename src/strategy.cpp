@@ -32,6 +32,8 @@ bool operator==(const PyStrategy& a, const PyStrategy& b) {
          static_cast<const MnStrategy&>(a) == static_cast<const MnStrategy&>(b);
 }
 
+namespace {
+
 void set_strategy(PyStrategy& self, unsigned s) {
   if (s > 2) throw std::invalid_argument("invalid strategy");
   const auto storage_level = self.StorageLevel();
@@ -39,7 +41,9 @@ void set_strategy(PyStrategy& self, unsigned s) {
   self.SetStorageLevel(storage_level);
 }
 
-void bind_strategy(py::module m) {
+} // namespace
+
+void bind_strategy(py::module_& m) {
   // Minuit2 classes take const MnStrategy&, so implicit int conversion must
   // also be registered for the base.
   py::class_<MnStrategy>(m, "_MnStrategyBase").def(py::init<unsigned>());
