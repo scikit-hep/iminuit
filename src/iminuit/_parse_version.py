@@ -1,3 +1,5 @@
+__lazy_modules__ = {"re"}
+
 import re
 
 

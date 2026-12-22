@@ -1,5 +1,7 @@
 """Deprecated module, use the function :func:`iminuit.minimize` instead."""
 
+__lazy_modules__ = {"iminuit._minimize", "typing"}
+
 import sys
 import types
 import warnings

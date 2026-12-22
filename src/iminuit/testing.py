@@ -4,6 +4,8 @@ Common test functions for optimizers.
 Also see: https://en.wikipedia.org/wiki/Test_functions_for_optimization
 """
 
+__lazy_modules__ = {"typing"}
+
 from typing import Any
 
 

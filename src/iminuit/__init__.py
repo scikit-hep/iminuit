@@ -21,6 +21,13 @@ Further information:
 * Docs: https://scikit-hep.org/iminuit
 """
 
+__lazy_modules__ = {
+    "iminuit._minimize",
+    "iminuit._version",
+    "iminuit.minuit",
+    "iminuit.util",
+}
+
 from iminuit.minuit import Minuit
 from iminuit._minimize import minimize
 from iminuit.util import describe

@@ -1,3 +1,5 @@
+__lazy_modules__ = {"html", f"{__spec__.parent}._repr_text"}
+
 from html import escape
 from ._repr_text import pdg_format, matrix_format, fmin_fields, _parse_latex
 

@@ -7,6 +7,8 @@ warning.
 Use at your own risk.
 """
 
+__lazy_modules__ = {"typing", f"{__spec__.parent}.util"}
+
 from .util import merge_signatures
 from typing import Any
 
