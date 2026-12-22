@@ -1155,6 +1155,15 @@ def test_reverse_limit():
         m.limits["x"] = (3.0, 2.0)
 
 
+@pytest.mark.parametrize("bad", [(3, 1), (1, 2, 3), 1])
+def test_rejected_limit_keeps_old_limit(bad):
+    m = Minuit(lambda x: x**2, x=1)
+    m.limits["x"] = (-3, 3)
+    with pytest.raises((ValueError, TypeError)):
+        m.limits["x"] = bad
+    assert m.limits["x"] == (-3, 3)
+
+
 @pytest.fixture
 def minuit():
     m = Minuit(func0, x=0, y=0)

@@ -217,12 +217,13 @@ class LimitView(BasicView):
         )
 
     def _set(self, idx: int, value: UserBound) -> None:
+        # validate first, so that a rejected value leaves the old limits in place
+        low, high = _normalize_limit(value)
         state = self._minuit._last_state
         val = state[idx].value
         err = state[idx].error
         # changing limits is a cheap operation, start from clean state
         state.remove_limits(idx)
-        low, high = _normalize_limit(value)
         if low != -np.inf and high != np.inf:  # both must be set
             if low == high:
                 state.fix(idx)
