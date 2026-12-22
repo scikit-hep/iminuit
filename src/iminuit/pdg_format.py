@@ -169,10 +169,9 @@ def _strip(items: list[str]) -> list[str]:
     # ignore inf and nan
     mask = tuple(i for (i, s) in enumerate(items) if "." in s)
     if mask:
-        # strip common trailing "0"s
-        first = items[mask[0]]
+        # strip common trailing "0"s, always stops at the "."
         i = 0
-        while i < len(first) and all(items[k][-1 - i] == "0" for k in mask):
+        while all(items[k][-1 - i] == "0" for k in mask):
             i += 1
         # maybe strip common trailing "." after stripping "0"s
         if i > 0 and all(items[k][-1 - i] == "." for k in mask):
