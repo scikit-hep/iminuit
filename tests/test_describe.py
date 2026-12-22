@@ -385,6 +385,7 @@ def _kwonly(x, a, b, *, k=2):
         (lambda: partial(_logpdf, offset=0.0), "'sigma'"),
         (lambda: partial(partial(_logpdf, offset=0.0)), "'sigma'"),
     ],
+    ids=["kw", "kw-sigma", "nested"],
 )
 def test_partial_keyword_hides_parameters(fn, hidden):
     with pytest.raises(ValueError, match=hidden):

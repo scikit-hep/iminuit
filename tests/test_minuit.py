@@ -447,7 +447,9 @@ def test_wrong_use_of_array_init():
 
 
 @pytest.mark.parametrize(
-    "wrap", [lambda v: np.array(v), lambda v: np.array([v]), lambda v: np.float64(v)]
+    "wrap",
+    [lambda v: np.array(v), lambda v: np.array([v]), lambda v: np.float64(v)],
+    ids=["0d", "1d", "float64"],
 )
 def test_cost_returns_size_one_array(wrap):
     # cost functions that return a numpy scalar or a size-1 array (0-d or
