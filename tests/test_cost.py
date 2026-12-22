@@ -2592,6 +2592,25 @@ def test_Template_grad_asy_zero_variance():
     assert_allclose(c.grad(8), numerical_cost_gradient(c)(8), rtol=1e-6)
 
 
+@pytest.mark.parametrize("method", ("jsc", "da", "asy"))
+@pytest.mark.parametrize("weighted", (False, True))
+def test_Template_grad_zero_yield(method, weighted):
+    if method == "asy":
+        pytest.importorskip("scipy.special")
+    # the second bin is empty and has zero expectation when the second yield is zero
+    n = np.array([4, 0, 6])
+    t = np.array([[2, 0, 1], [0, 3, 1]])
+    if weighted:
+        n = np.stack((n, [7, 0, 5]), axis=-1)
+        t = np.stack((t, [[3, 0, 2], [0, 7, 4]]), axis=-1)
+    c = Template(n, np.arange(4), t, method=method)
+    x = np.array([5.0, 0.0])
+    h = 1e-7
+    # central differences would use negative yields
+    ref = [(c(*(x + h * e)) - c(*x)) / h for e in np.eye(2)]
+    assert_allclose(c.grad(*x), ref, rtol=1e-4)
+
+
 def test_Template_grad_negative_data():
     c = Template([[-2, 2], [10, 20]], [0, 1, 2], [[1, 1], [0.1, 1]])
     assert not c.has_grad
