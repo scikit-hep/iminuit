@@ -9,6 +9,7 @@ on:
       - pyproject.toml
       - CMakeLists.txt
       - .github/workflows/test.yml
+      - .ci/stubtest-allowlist.txt
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
@@ -62,3 +63,8 @@ jobs:
       # cov workflow runs all tests
       - run: uv pip install . pytest pytest-xdist ${{ matrix.installs }}
       - run: pytest -n 3
+      # the type stub of the C++ module must match the compiled module
+      - if: matrix.python-version == '3.14'
+        run: |
+          uv pip install mypy
+          python -m mypy.stubtest iminuit._core --mypy-config-file pyproject.toml --allowlist .ci/stubtest-allowlist.txt

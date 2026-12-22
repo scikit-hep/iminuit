@@ -923,6 +923,24 @@ def test_mncontour_experimental_after_simplex():
     assert_allclose(c.max(axis=0), c2.max(axis=0), atol=1e-2)
 
 
+@pytest.mark.parametrize("algorithm", ("simplex", "scan"))
+def test_mncontour_after_minimizer_without_covariance(algorithm):
+    m = Minuit(func0, x=1.5, y=5.2)
+    m.throw_nan = True
+    getattr(m, algorithm)()
+    assert m.valid
+    assert m.covariance is None
+    c = m.mncontour("x", "y", size=10)
+    assert m.covariance is not None
+
+    # simplex and scan stop near the minimum, the contour is the same
+    m2 = Minuit(func0, x=1.5, y=5.2)
+    m2.migrad()
+    c2 = m2.mncontour("x", "y", size=10)
+    assert_allclose(c.min(axis=0), c2.min(axis=0), atol=0.1)
+    assert_allclose(c.max(axis=0), c2.max(axis=0), atol=0.1)
+
+
 def test_mncontour_with_fixed_var():
     m = Minuit(func0, x=0, y=0)
     m.fixed["x"] = True
@@ -1153,6 +1171,15 @@ def test_reverse_limit():
     with pytest.raises(ValueError):
         m = Minuit(f, x=0, y=0, z=0)
         m.limits["x"] = (3.0, 2.0)
+
+
+@pytest.mark.parametrize("bad", [(3, 1), (1, 2, 3), 1])
+def test_rejected_limit_keeps_old_limit(bad):
+    m = Minuit(lambda x: x**2, x=1)
+    m.limits["x"] = (-3, 3)
+    with pytest.raises((ValueError, TypeError)):
+        m.limits["x"] = bad
+    assert m.limits["x"] == (-3, 3)
 
 
 @pytest.fixture
@@ -1420,6 +1447,20 @@ def test_errordef_updates_covariance():
     assert_allclose(m.errors["x"] ** 2, 0.5)
     assert_allclose(m.covariance[0, 0], 0.5)
     assert m.fmin.errordef == 0.5
+
+
+def test_errordef_clears_merrors():
+    m = Minuit(func0, x=0, y=0)
+    m.migrad()
+    m.minos()
+    assert len(m.merrors) == 2
+    m.errordef = 1  # unchanged
+    assert len(m.merrors) == 2
+    m.errordef = 4
+    assert len(m.merrors) == 0
+    assert m.params[0].merror is None
+    m.minos()
+    assert m.merrors["x"].upper == approx(4, abs=1e-2)
 
 
 def test_print_level():
@@ -2110,6 +2151,26 @@ def test_minos_cleared_by_new_minimization(algorithm):
     assert m.params[0].merror is None
 
 
+@pytest.mark.parametrize("algorithm", ("simplex", "scan"))
+def test_minos_after_minimizer_without_covariance(algorithm):
+    m = Minuit(func0, x=1.5, y=5.2)
+    m.throw_nan = True
+    getattr(m, algorithm)()
+    assert m.valid
+    assert m.covariance is None
+    m.minos()
+    assert m.covariance is not None
+
+    # simplex and scan stop near the minimum, the interval is the same
+    half_width_y = np.log(2) ** 0.5
+    expected = {"x": (0, 4), "y": (5 - half_width_y, 5 + half_width_y)}
+    for name, (lower, upper) in expected.items():
+        me = m.merrors[name]
+        assert me.is_valid
+        assert m.values[name] + me.lower == approx(lower, abs=0.1)
+        assert m.values[name] + me.upper == approx(upper, abs=0.1)
+
+
 def test_minos_without_migrad():
     m = Minuit(lambda x, y: (x - 1) ** 2 + (y / 2) ** 2, 1.001, 0.001)
     m.minos()
@@ -2232,6 +2293,26 @@ def test_annotated_cost_function():
     assert m2.limits["y"] == (0.1, 1.0)
     m2.migrad()
     assert_allclose(m2.values, (0, 0.1), atol=1e-2)
+
+
+@pytest.mark.parametrize("name", (("x",), ("x", "y", "z")))
+def test_annotated_cost_function_wrong_number_of_names(name):
+    def cost(a, b: Annotated[float, 0.1:1]):
+        return a**2 + b**2
+
+    with pytest.raises(ValueError, match=f"2 parameter.*fit has {len(name)}"):
+        Minuit(cost, *np.ones(len(name)), name=name)
+
+
+def test_annotated_cost_function_with_array_argument():
+    def cost(x: Annotated[np.ndarray, 0.1:1]):
+        return np.sum(x**2)
+
+    # the limits cannot be assigned if the array has more than one element
+    with pytest.raises(ValueError, match="1 parameter.*fit has 2"):
+        Minuit(cost, (0.5, 0.5))
+
+    assert Minuit(cost, (0.5,)).limits[0] == (0.1, 1)
 
 
 @pytest.mark.parametrize("option", ["grad", "g2", "hessian"])

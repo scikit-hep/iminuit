@@ -213,7 +213,7 @@ def chi2(y: ArrayLike, ye: ArrayLike, ym: ArrayLike) -> float:
     """
     y, ye, ym = np.atleast_1d(y, ye, ym)
     if y.ndim != 1:
-        raise ValueError(f"y must be one-dimensional, but has shape {y.shape}")
+        raise ValueError(f"y must be one-dimensional, but has {y.ndim} dimensions")
     return np.sum(_z_squared(y, ye, ym))
 
 
@@ -568,7 +568,7 @@ class Cost(abc.ABC):
     _verbose: int
 
     @property
-    def errordef(self):
+    def errordef(self) -> float:
         """
         For internal use.
 
@@ -590,7 +590,7 @@ class Cost(abc.ABC):
         return self._ndata()
 
     @property
-    def npar(self):
+    def npar(self) -> int:
         """Return total number of model parameters."""
         return len(self._parameters)
 
@@ -598,7 +598,7 @@ class Cost(abc.ABC):
     def _ndata(self) -> float: ...  # pragma: no cover
 
     @property
-    def verbose(self):
+    def verbose(self) -> int:
         """
         Access verbosity level.
 
@@ -713,7 +713,7 @@ class Constant(Cost):
         return np.zeros(0)
 
     @staticmethod
-    def _has_grad():
+    def _has_grad() -> bool:
         return True
 
 
@@ -802,7 +802,7 @@ class CostSum(Cost, ABCSequence):
         self,
         args: Sequence[float],
         component_kwargs: dict[int, dict[str, Any]] | None = None,
-    ):
+    ) -> None:
         """
         Visualize data and model agreement (requires matplotlib).
 
@@ -1123,14 +1123,14 @@ class UnbinnedNLL(UnbinnedCost):
     __slots__ = ()
 
     @property
-    def pdf(self):
+    def pdf(self) -> Model:
         """Get probability density model."""
         if self._log:
             return lambda *args: np.exp(self._model(*args))
         return self._model
 
     @property
-    def scaled_pdf(self):
+    def scaled_pdf(self) -> Model:
         """Get number density model."""
         # number of data points: for multivariate data of shape (D, N) this
         # is N, the last axis; for 1D data of shape (N,) it is also N
@@ -1228,7 +1228,7 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
     __slots__ = ()
 
     @property
-    def pdf(self):
+    def pdf(self) -> Model:
         """Get probability density model."""
         if self._log:
 
@@ -1245,7 +1245,7 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
         return fn
 
     @property
-    def scaled_pdf(self):
+    def scaled_pdf(self) -> Model:
         """Get density model."""
         if self._log:
             return lambda *args: np.exp(self._model(*args)[1])
@@ -2062,7 +2062,7 @@ class BinnedNLL(BinnedCostWithModel):
     __slots__ = ("_chi2",)
 
     @property
-    def cdf(self):
+    def cdf(self) -> Model:
         """Get cumulative density function."""
         return self._model
 
@@ -2195,7 +2195,7 @@ class ExtendedBinnedNLL(BinnedCostWithModel):
     __slots__ = ()
 
     @property
-    def scaled_cdf(self):
+    def scaled_cdf(self) -> Model:
         """Get integrated density model."""
         return self._model
 
@@ -2294,12 +2294,12 @@ class LeastSquares(MaskedCostWithPulls):
     _ndim: int
 
     @property
-    def x(self):
+    def x(self) -> NDArray:
         """Get explanatory variables."""
         return self._x_columns(self.data)
 
     @x.setter
-    def x(self, value):
+    def x(self, value: ArrayLike):
         if self._ndim == 1:
             self.data[:, 0] = _norm(value)
         else:
@@ -2307,27 +2307,27 @@ class LeastSquares(MaskedCostWithPulls):
         self._update_cache()
 
     @property
-    def y(self):
+    def y(self) -> NDArray:
         """Get samples."""
         return self.data[:, self._ndim]
 
     @y.setter
-    def y(self, value):
+    def y(self, value: ArrayLike):
         self.data[:, self._ndim] = _norm(value)
         self._update_cache()
 
     @property
-    def yerror(self):
+    def yerror(self) -> NDArray:
         """Get sample uncertainties."""
         return self.data[:, self._ndim + 1]
 
     @yerror.setter
-    def yerror(self, value):
+    def yerror(self, value: ArrayLike):
         self.data[:, self._ndim + 1] = _norm(value)
         self._update_cache()
 
     @property
-    def model(self):
+    def model(self) -> Model:
         """Get model of the form y = f(x, par0, [par1, ...])."""
         if len(self._parameters) == 1:
             return lambda x, *args: (
@@ -2337,7 +2337,7 @@ class LeastSquares(MaskedCostWithPulls):
             return self._model
 
     @property
-    def loss(self):
+    def loss(self) -> str | LossFunction:
         """Get loss function."""
         return self._loss
 
@@ -2602,7 +2602,7 @@ class NormalConstraint(Cost):
         super().__init__({k: None for k in tp_args}, False)
 
     @property
-    def covariance(self):
+    def covariance(self) -> NDArray:
         """
         Get expected covariance of parameters.
 
@@ -2611,7 +2611,7 @@ class NormalConstraint(Cost):
         return self._cov
 
     @covariance.setter
-    def covariance(self, value):
+    def covariance(self, value: ArrayLike):
         value = _norm(value)
         if value.ndim == 1:
             value = np.broadcast_to(value, self._expected.shape)
@@ -2632,12 +2632,12 @@ class NormalConstraint(Cost):
         self._covinv = covinv
 
     @property
-    def value(self):
+    def value(self) -> NDArray:
         """Get expected parameter values."""
         return self._expected
 
     @value.setter
-    def value(self, value):
+    def value(self, value: ArrayLike):
         self._expected[:] = value
 
     def _value(self, args: Sequence[float]) -> float:
@@ -2658,7 +2658,7 @@ class NormalConstraint(Cost):
     def _ndata(self):
         return len(self._expected)
 
-    def visualize(self, args: ArrayLike):
+    def visualize(self, args: ArrayLike) -> None:
         """
         Visualize data and model agreement (requires matplotlib).
 
@@ -2741,6 +2741,14 @@ def _model_parameters(
 ) -> dict[str, tuple[float, float] | None]:
     # strip first argument from model
     ann = describe(model, annotations=True)
+    if not ann:
+        # for example, a model with the signature f(*args)
+        if not name:
+            raise ValueError(
+                "cannot detect the parameters of the model from its signature, "
+                "which should have the form f(x, par0, [par1, ...])"
+            )
+        return dict.fromkeys(name)
     args = iter(ann)
     next(args)
     params: dict[str, tuple[float, float] | None] = {k: ann[k] for k in args}

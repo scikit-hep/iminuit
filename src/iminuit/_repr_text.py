@@ -173,32 +173,27 @@ def merrors(mes):
     ws = [10] + [11] * (2 * n)
     l2 = format_line(ws, "├" + "┼┬" * n + "┤")
     l3 = format_line(ws, "└" + "┴" * n * 2 + "┘")
-    x = []
-    for m in mes:
-        mel, meu = pdg_format(None, m.lower, m.upper)
-        x.append(mel)
-        x.append(meu)
-    error = format_row(ws, "Error", *x)
-    x = []
-    for m in mes:
-        x.append(str(m.lower_valid))
-        x.append(str(m.upper_valid))
-    valid = format_row(ws, "Valid", *x)
-    x = []
-    for m in mes:
-        x.append(str(m.at_lower_limit))
-        x.append(str(m.at_upper_limit))
-    at_limit = format_row(ws, "At Limit", *x)
-    x = []
-    for m in mes:
-        x.append(str(m.at_lower_max_fcn))
-        x.append(str(m.at_upper_max_fcn))
-    max_fcn = format_row(ws, "Max FCN", *x)
-    x = []
-    for m in mes:
-        x.append(str(m.lower_new_min))
-        x.append(str(m.upper_new_min))
-    new_min = format_row(ws, "New Min", *x)
+    error = format_row(
+        ws, "Error", *(x for m in mes for x in pdg_format(None, m.lower, m.upper))
+    )
+    valid = format_row(
+        ws, "Valid", *(str(x) for m in mes for x in (m.lower_valid, m.upper_valid))
+    )
+    at_limit = format_row(
+        ws,
+        "At Limit",
+        *(str(x) for m in mes for x in (m.at_lower_limit, m.at_upper_limit)),
+    )
+    max_fcn = format_row(
+        ws,
+        "Max FCN",
+        *(str(x) for m in mes for x in (m.at_lower_max_fcn, m.at_upper_max_fcn)),
+    )
+    new_min = format_row(
+        ws,
+        "New Min",
+        *(str(x) for m in mes for x in (m.lower_new_min, m.upper_new_min)),
+    )
     lines = [l1, header, l2, error, valid, at_limit, max_fcn, new_min, l3]
     return "\n".join(lines)
 

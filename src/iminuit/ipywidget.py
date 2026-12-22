@@ -24,7 +24,7 @@ def make_widget(
     plot: Callable[..., None],
     kwargs: dict[str, Any],
     raise_on_exception: bool,
-):
+) -> Any:
     """Make interactive fitting widget."""
     # Implementations makes heavy use of closures,
     # we frequently use variables which are defined

@@ -11,11 +11,12 @@
 #include <Minuit2/MnUserParameterState.h>
 #include <Minuit2/Numerical2PGradientCalculator.h>
 #include <Minuit2/VariableMetricEDMEstimator.h>
-#include <type_traits>
+#include <stdexcept>
 #include <vector>
 
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
+using darray = py::array_t<double, py::array::c_style | py::array::forcecast>;
 
 namespace {
 
@@ -52,29 +53,35 @@ FunctionMinimum init(const FCN& fcn, const MnUserParameterState& st,
   return FunctionMinimum(seed, minstv, fcn.Up(), FunctionMinimum::MnAboveMaxEdm);
 }
 
-FunctionMinimum init2(const MnUserTransformation& trafo, py::sequence py_par,
-                      py::sequence py_hess_inv, py::sequence py_grad, double fval,
-                      double up, double edm_goal, int nfcn, int max_nfcn,
-                      bool exact_hess_inv) {
+FunctionMinimum init2(const MnUserTransformation& trafo, darray py_par,
+                      darray py_hess_inv, darray py_grad, double fval, double up,
+                      double edm_goal, int nfcn, int max_nfcn, bool exact_hess_inv) {
 
-  // if parameters are fixed, py_par, py_cov, and py_grad only contain free parameters
-
+  // if parameters are fixed, py_par, py_hess_inv, and py_grad only contain free
+  // parameters
   const auto n = trafo.VariableParameters();
+  const auto par = py_par.unchecked<1>();
+  const auto hess_inv_in = py_hess_inv.unchecked<2>();
+  const auto grad_in = py_grad.unchecked<1>();
+  const auto sn = static_cast<py::ssize_t>(n);
+  if (par.shape(0) != sn || grad_in.shape(0) != sn || hess_inv_in.shape(0) != sn ||
+      hess_inv_in.shape(1) != sn)
+    throw std::invalid_argument("parameters, inverse Hessian, and gradient must "
+                                "match the number of free parameters");
 
   MnAlgebraicVector val{n}, step{n}, g{n}, g2{n};
   MnAlgebraicSymMatrix hess_inv{n};
   for (unsigned i = 0; i < n; ++i) {
     const auto iext = trafo.ExtOfInt(i);
-    val(i) = trafo.Ext2int(iext, py_par[i].cast<double>());
+    val(i) = trafo.Ext2int(iext, par(i));
     const auto di = trafo.DInt2Ext(i, val(i));
     for (unsigned k = 0; k <= i; ++k) {
-      const auto py_hess_invi = py_hess_inv[i].cast<py::sequence>();
       const auto dk = trafo.DInt2Ext(k, val(k));
-      hess_inv(i, k) = py_hess_invi[k].cast<double>() / di / dk;
+      hess_inv(i, k) = hess_inv_in(i, k) / di / dk;
     }
     step(i) = std::sqrt(hess_inv(i, i));
     // Chain rule: df/dint = df/dext * dext/dint.
-    g(i) = py_grad[i].cast<double>() * di;
+    g(i) = grad_in(i) * di;
     // TODO: use diagonal elements of inverted IntCovariance for G2
     g2(i) = 1.0 / step(i);
   }
@@ -103,22 +110,9 @@ py::tuple seed2py(const MinimumSeed& seed) {
   return py::make_tuple(seed.State(), seed.Trafo(), seed.IsValid());
 }
 
+// Minuit2 only creates valid seeds, so the flag in tp[2] is always true
 MinimumSeed py2seed(py::tuple tp) {
-  static_assert(std::is_standard_layout<MinimumSeed>(), "");
-
-  MinimumSeed seed(tp[0].cast<MinimumState>(), tp[1].cast<MnUserTransformation>());
-
-  struct Layout {
-    MinimumState fState;
-    MnUserTransformation fTrafo;
-    bool fValid;
-  };
-
-  auto& ptr = reinterpret_cast<std::shared_ptr<Layout>&>(seed);
-  auto d = ptr.get();
-  d->fValid = tp[2].cast<bool>();
-
-  return seed;
+  return MinimumSeed(tp[0].cast<MinimumState>(), tp[1].cast<MnUserTransformation>());
 }
 
 namespace ROOT {
@@ -138,9 +132,7 @@ bool operator==(const LASymMatrix& a, const LASymMatrix& b) {
 
 bool operator==(const MinimumError& a, const MinimumError& b) {
   return a.InvHessian() == b.InvHessian() && a.Dcovar() == b.Dcovar() &&
-         a.IsValid() == b.IsValid() && a.IsPosDef() == b.IsPosDef() &&
-         a.IsMadePosDef() == b.IsMadePosDef() && a.HesseFailed() == b.HesseFailed() &&
-         a.InvertFailed() == b.InvertFailed() && a.IsAvailable() == b.IsAvailable();
+         a.GetStatus() == b.GetStatus();
 }
 
 bool operator==(const FunctionGradient& a, const FunctionGradient& b) {

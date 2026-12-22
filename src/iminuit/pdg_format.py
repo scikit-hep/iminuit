@@ -61,7 +61,9 @@ latex = (
 )
 
 
-def pdg_format(value, error, *errors, labels=None, format=term, leader=None, exp=None):
+def pdg_format(
+    value, error, *errors, labels=None, format=term, leader=None, exp=None
+) -> str:
     r"""
     Return formatted value with uncertainties according to PDG rules.
 
@@ -167,13 +169,10 @@ def _strip(items: list[str]) -> list[str]:
     # ignore inf and nan
     mask = tuple(i for (i, s) in enumerate(items) if "." in s)
     if mask:
-        # strip common trailing "0"s
-        first = items[mask[0]]
-        for i in range(len(first)):
-            if all(items[k][-1 - i] == "0" for k in mask):
-                i += 1
-            else:
-                break
+        # strip common trailing "0"s, always stops at the "."
+        i = 0
+        while all(items[k][-1 - i] == "0" for k in mask):
+            i += 1
         # maybe strip common trailing "." after stripping "0"s
         if i > 0 and all(items[k][-1 - i] == "." for k in mask):
             i += 1

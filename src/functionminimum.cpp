@@ -15,9 +15,11 @@ using namespace ROOT::Minuit2;
 FunctionMinimum init(const FCN& fcn, const MnUserParameterState& st,
                      const MnStrategy& str, double edm_goal);
 
-FunctionMinimum init2(const MnUserTransformation& tr, py::sequence par,
-                      py::sequence cov, py::sequence grad, double fval, double up,
-                      double edm_goal, int nfcn, int max_nfcn, bool exact_hess_inv);
+using darray = py::array_t<double, py::array::c_style | py::array::forcecast>;
+
+FunctionMinimum init2(const MnUserTransformation& tr, darray par, darray hess_inv,
+                      darray grad, double fval, double up, double edm_goal, int nfcn,
+                      int max_nfcn, bool exact_hess_inv);
 
 py::tuple fmin_getstate(const FunctionMinimum&);
 FunctionMinimum fmin_setstate(py::tuple);

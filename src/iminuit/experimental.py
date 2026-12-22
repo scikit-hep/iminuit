@@ -8,9 +8,10 @@ Use at your own risk.
 """
 
 from .util import merge_signatures
+from typing import Any
 
 
-def expanded(*callables):
+def expanded(*callables) -> Any:
     """
     Return expanded callables with unified signatures.
 
