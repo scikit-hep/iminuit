@@ -1,13 +1,6 @@
 """Interactive fitting widget using PySide6."""
 
-__lazy_modules__ = {
-    "collections",
-    "collections.abc",
-    "numpy",
-    "typing",
-    "warnings",
-    f"{__spec__.parent}.util",
-}
+__lazy_modules__ = {"collections.abc", "iminuit.util", "numpy", "typing", "warnings"}
 
 from .util import _widget_guess_initial_step, _make_finite
 import warnings

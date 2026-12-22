@@ -1,8 +1,8 @@
 __lazy_modules__ = {
     "iminuit._optional_dependencies",
+    "iminuit.pdg_format",
     "numpy",
     "re",
-    f"{__spec__.parent}.pdg_format",
 }
 
 from .pdg_format import _round, _strip
