@@ -4,12 +4,6 @@ import subprocess
 import sys
 from iminuit import Minuit
 from numpy.testing import assert_allclose
-from widget_helpers import (
-    Plot,
-    RaisingCost,
-    TraceArgs,
-    make_visualized_cost,
-)
 
 mpl = pytest.importorskip("matplotlib")
 plt = pytest.importorskip("matplotlib.pyplot")
@@ -25,13 +19,11 @@ def test_import_without_warnings():
     subprocess.run([sys.executable, "-W", "error", "-c", code], check=True, env=env)
 
 
-def test_interactive_ipywidgets(mock_ipython):
+def test_interactive_ipywidgets(mock_ipython, plot, visualized_cost):
     pytest.importorskip("scipy")
 
     def cost(a, b):
         return a**2 + b**2
-
-    plot = Plot()
 
     m = Minuit(cost, 1, 1)
 
@@ -76,8 +68,7 @@ def test_interactive_ipywidgets(mock_ipython):
     with plot.assert_call():
         parameters.children[0].fit.value = True
 
-    c = make_visualized_cost(plot)
-    m = Minuit(c, 0, 0)
+    m = Minuit(visualized_cost, 0, 0)
     with plot.assert_call():
         out = m.interactive(raise_on_exception=True)
 
@@ -137,11 +128,10 @@ def test_interactive_ipywidgets_raises(mock_ipython):
         m.interactive(raiser, raise_on_exception=True)
 
 
-def test_interactive_ipywidgets_with_array_func(mock_ipython):
+def test_interactive_ipywidgets_with_array_func(mock_ipython, trace_args):
     def cost(par):
         return par[0] ** 2 + (par[1] / 2) ** 2
 
-    trace_args = TraceArgs()
     m = Minuit(cost, (1, 2))
 
     m.interactive(trace_args)
@@ -180,13 +170,12 @@ def _ipywidgets_controls(out):
     return fit_button, reset_button, parameters.children
 
 
-def test_interactive_ipywidgets_fixed_restored_on_error(mock_ipython):
-    c = RaisingCost()
-    m = Minuit(c, 1, 1)
+def test_interactive_ipywidgets_fixed_restored_on_error(mock_ipython, raising_cost):
+    m = Minuit(raising_cost, 1, 1)
     out = m.interactive(raise_on_exception=True)
     _, _, parameters = _ipywidgets_controls(out)
 
-    c.raises = True
+    raising_cost.raises = True
     with pytest.raises(ValueError):
         parameters[1].fit.value = True
     assert list(m.fixed) == [False, False]
