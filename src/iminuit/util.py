@@ -6,9 +6,9 @@ You can look up the interface of data classes that iminuit uses here.
 
 from __future__ import annotations
 import inspect
+import itertools
 import operator
 import importlib.util
-from collections import OrderedDict
 from functools import partial
 from iminuit import _repr_html, _repr_text
 from iminuit.typing import Key, UserBound, Cost, CostVector
@@ -951,7 +951,7 @@ class MError:
             p.text(str(self))
 
 
-class MErrors(OrderedDict):
+class MErrors(dict[str, MError]):
     """Dict-like map from parameter name to Minos result object."""
 
     __slots__ = ()
@@ -989,11 +989,12 @@ class MErrors(OrderedDict):
                 index += len(self)
             if index < 0 or index >= len(self):
                 raise IndexError("index out of range")
-            for i, k in enumerate(self):
-                if i == index:
-                    key = k
-                    break
-        return OrderedDict.__getitem__(self, key)
+            key = next(itertools.islice(self, index, None))
+        return super().__getitem__(key)
+
+    def copy(self) -> MErrors:
+        """Return a shallow copy."""
+        return MErrors(self)
 
 
 class _Timer:
