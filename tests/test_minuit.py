@@ -1,5 +1,4 @@
 # type:ignore
-import platform
 import warnings
 import pytest
 import numpy as np
@@ -10,9 +9,6 @@ from iminuit.warnings import IMinuitWarning, ErrordefAlreadySetWarning
 from iminuit.typing import Annotated
 from pytest import approx
 from argparse import Namespace
-
-
-is_pypy = platform.python_implementation() == "PyPy"
 
 
 def test_version():
@@ -1143,7 +1139,7 @@ def test_mnprofile_bad_func():
         m.mnprofile("x")
 
 
-def test_fmin_uninitialized(capsys):
+def test_fmin_uninitialized():
     m = Minuit(func0, x=0, y=0)
     assert m.fmin is None
     assert m.fval is None
