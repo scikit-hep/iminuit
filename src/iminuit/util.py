@@ -358,12 +358,12 @@ class Matrix(np.ndarray):
         matrix.
         """
         names = self._names()
-        d = {}
-        for i, pi in enumerate(names):
-            for j in range(i, len(names)):
-                pj = names[j]
-                d[pi, pj] = float(self[i, j])
-        return d
+        rows = np.asarray(self, dtype=float).tolist()
+        return {
+            (pi, pj): rows[i][j]
+            for i, pi in enumerate(names)
+            for j, pj in enumerate(names[i:], i)
+        }
 
     def to_table(self) -> tuple[list[list[str]], tuple[str, ...]]:
         """

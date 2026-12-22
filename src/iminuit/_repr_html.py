@@ -300,6 +300,8 @@ def matrix(arr):
     n = len(names)
 
     nums = matrix_format(arr)
+    vals = arr.tolist()
+    corrs = arr.correlation().tolist()
 
     grad = ColorGradient(
         (-1.0, 120.0, 120.0, 250.0),
@@ -310,14 +312,10 @@ def matrix(arr):
     rows = []
     for i, v in enumerate(names):
         cols = [th(v)]
-        di = arr[i, i] ** 0.5
-        for j in range(len(names)):
-            val = arr[i, j]
-            dj = arr[j, j] ** 0.5
+        for j, (val, corr) in enumerate(zip(vals[i], corrs[i], strict=True)):
             if i == j:
                 t = td(nums[n * i + j])
             else:
-                corr = val / (di * dj + 1e-100)
                 color = grad.rgb(corr)
                 t = td(
                     nums[n * i + j]

@@ -107,6 +107,20 @@ def test_MnUserParameterState():
             st[bad]
 
 
+def test_MnUserCovariance_to_numpy():
+    c = MnUserCovariance((1, 2, 3, 4, 5, 6), 3)
+    a = c.to_numpy()
+    assert a.dtype == np.float64
+    assert_equal(a, [[1, 2, 4], [2, 3, 5], [4, 5, 6]])
+    assert_equal(a, [[c[i, j] for j in range(3)] for i in range(3)])
+
+    # the array is a copy
+    a[0, 0] = 10
+    assert c[0, 0] == 1
+
+    assert MnUserCovariance((), 0).to_numpy().shape == (0, 0)
+
+
 def test_MnUserCovariance_bad_length():
     # data length must match n * (n + 1) / 2, else reads run past the end
     with pytest.raises(ValueError):

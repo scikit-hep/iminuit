@@ -49,6 +49,18 @@ void bind_usercovariance(py::module_& m) {
 
       .def_property_readonly("nrow", &MnUserCovariance::Nrow)
 
+      .def("to_numpy",
+           [](const MnUserCovariance& self) {
+             const auto n = static_cast<py::ssize_t>(self.Nrow());
+             py::array_t<double> arr({n, n});
+             auto a = arr.mutable_unchecked<2>();
+             // Data() is the packed lower triangle in row-major order
+             auto it = self.Data().begin();
+             for (py::ssize_t i = 0; i < n; ++i)
+               for (py::ssize_t j = 0; j <= i; ++j) a(i, j) = a(j, i) = *it++;
+             return arr;
+           })
+
       .def(py::self == py::self)
 
       .def(py::pickle(
