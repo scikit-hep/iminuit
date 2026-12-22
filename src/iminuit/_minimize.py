@@ -1,8 +1,8 @@
 """Scipy interface for Minuit."""
 
-__lazy_modules__ = {"numpy", "warnings", f"{__spec__.parent}.minuit"}
+__lazy_modules__ = {"iminuit.minuit", "numpy", "warnings"}
 
-from .minuit import Minuit
+from iminuit.minuit import Minuit
 import warnings
 import numpy as np
 

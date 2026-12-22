@@ -4,13 +4,13 @@ __lazy_modules__ = {
     "collections",
     "collections.abc",
     "decimal",
+    "iminuit.util",
     "numpy",
     "typing",
     "warnings",
-    f"{__spec__.parent}.util",
 }
 
-from .util import _widget_guess_initial_step, _make_finite
+from iminuit.util import _widget_guess_initial_step, _make_finite
 import warnings
 import numpy as np
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR

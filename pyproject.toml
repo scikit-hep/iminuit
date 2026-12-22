@@ -192,6 +192,8 @@ ignore-missing-imports = [
     "scipy.*",
     "unicodeitplus.*",
 ]
+# editors report this if scipy is installed, because scipy has no type hints
+errors = { untyped-import = false }
 
 [tool.ty.src]
 include = ["src/iminuit", "tests/test_typing.py"]

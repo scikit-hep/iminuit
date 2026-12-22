@@ -7,9 +7,9 @@ warning.
 Use at your own risk.
 """
 
-__lazy_modules__ = {"typing", f"{__spec__.parent}.util"}
+__lazy_modules__ = {"iminuit.util", "typing"}
 
-from .util import merge_signatures
+from iminuit.util import merge_signatures
 from typing import Any
 
 
