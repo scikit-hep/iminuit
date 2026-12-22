@@ -6,6 +6,7 @@ __lazy_modules__ = {
     "collections.abc",
     "copy",
     "iminuit",
+    "iminuit._core",
     "iminuit._optional_dependencies",
     "iminuit.typing",
     "iminuit.util",
@@ -49,8 +50,6 @@ from iminuit.typing import Cost, CostVector
 from iminuit._optional_dependencies import optional_module_for
 from numpy.typing import ArrayLike
 
-MnPrint.global_level = 0
-
 __all__ = ["Minuit"]
 
 
@@ -69,6 +68,7 @@ class Minuit:
         "_merrors",
         "_pos2var",
         "_precision",
+        "_print_level",
         "_strategy",
         "_tolerance",
         "_values",
@@ -269,16 +269,13 @@ class Minuit:
         - 2: print more debug messages to terminal
         - 3: print even more debug messages to terminal
 
-        Warnings
-        --------
-        Setting print_level has the unwanted side-effect of setting the level
-        globally for all Minuit instances in the current Python session.
+        The level applies only to this instance.
         """
-        return MnPrint.global_level
+        return self._print_level
 
     @print_level.setter
     def print_level(self, level: int) -> None:
-        MnPrint.global_level = level
+        self._print_level = operator.index(level)
 
     @property
     def throw_nan(self) -> bool:
@@ -720,6 +717,7 @@ class Minuit:
         # set self.tol to default value
         self.tol = None
         self._strategy = MnStrategy(1)
+        self._print_level = 0
 
         if grad is None:
             grad = mutil.gradient(fcn)
@@ -879,7 +877,7 @@ class Minuit:
             raise ValueError("iterate must be at least 1")
 
         t = mutil._Timer(self._fmin)
-        with t:
+        with t, _TemporaryPrintLevel(self._print_level):
             fm = _robust_low_level_fit(
                 self._fcn,
                 self._last_state,
@@ -890,8 +888,7 @@ class Minuit:
                 iterate,
                 use_simplex,
             )
-
-        self._last_state = fm.state
+            self._last_state = fm.state
 
         self._fmin = mutil.FMin(
             fm,
@@ -943,15 +940,14 @@ class Minuit:
         minimization. Early stopping can be avoided by setting Minuit.tol to an
         accordingly smaller value, however.
         """
-        simplex = MnSimplex(self._fcn, self._last_state, self.strategy)
-        if self._precision is not None:
-            simplex.precision = self._precision
-
         t = mutil._Timer(self._fmin)
-        with t:
+        with t, _TemporaryPrintLevel(self._print_level):
+            simplex = MnSimplex(self._fcn, self._last_state, self.strategy)
+            if self._precision is not None:
+                simplex.precision = self._precision
             # ncall = 0 tells C++ Minuit to use its internal heuristic
             fm = simplex(replace_none(ncall, 0), self._tolerance)
-        self._last_state = fm.state
+            self._last_state = fm.state
 
         self._fmin = mutil.FMin(
             fm,
@@ -1044,8 +1040,9 @@ class Minuit:
         # this computes the gradient and second derivatives at the best point, which are
         # needed to update the step sizes and to estimate the EDM
         edm_goal = self._edm_goal()
-        fm = FunctionMinimum(self._fcn, self._last_state, self.strategy, edm_goal)
-        self._last_state = fm.state
+        with _TemporaryPrintLevel(self._print_level):
+            fm = FunctionMinimum(self._fcn, self._last_state, self.strategy, edm_goal)
+            self._last_state = fm.state
         self._fmin = mutil.FMin(
             fm,
             "Scan",
@@ -1446,20 +1443,20 @@ class Minuit:
                 par[j] = x
 
         edm_goal = self._edm_goal(migrad_factor=True)
-        fm = FunctionMinimum(
-            self._last_state.trafo,
-            r.x,
-            matrix,
-            jac,
-            r.fun,
-            self.errordef,
-            edm_goal,
-            r["nfev"],
-            ncall,
-            accurate_covar,
-        )
-
-        self._last_state = fm.state
+        with _TemporaryPrintLevel(self._print_level):
+            fm = FunctionMinimum(
+                self._last_state.trafo,
+                r.x,
+                matrix,
+                jac,
+                r.fun,
+                self.errordef,
+                edm_goal,
+                r["nfev"],
+                ncall,
+                accurate_covar,
+            )
+            self._last_state = fm.state
         self._fmin = mutil.FMin(
             fm,
             f"SciPy[{method}]",
@@ -1475,7 +1472,8 @@ class Minuit:
         self._merrors = mutil.MErrors()
 
         if not accurate_covar and self.strategy.strategy > 0:
-            self._hesse(None)
+            with _TemporaryPrintLevel(self._print_level):
+                self._hesse(None)
         else:
             self._make_covariance()
 
@@ -1552,7 +1550,8 @@ class Minuit:
         was_valid = (
             self.valid and not self._fmin_does_not_exist_or_last_state_was_modified()
         )
-        self._hesse(ncall)
+        with _TemporaryPrintLevel(self._print_level):
+            self._hesse(ncall)
         if was_valid and not self.valid:
             warnings.warn(
                 "Hesse invalidated the previous minimum. Check Minuit.fmin for details.",
@@ -1720,7 +1719,11 @@ class Minuit:
                     ipars.append(ip)
 
         t = mutil._Timer(self._fmin)
-        with t, _TemporaryErrordef(self._fcn, factor):
+        with (
+            t,
+            _TemporaryErrordef(self._fcn, factor),
+            _TemporaryPrintLevel(self._print_level),
+        ):
             minos = MnMinos(self._fcn, fm, self.strategy)
             for ipar in ipars:
                 par = self._pos2var[ipar]
@@ -1834,16 +1837,17 @@ class Minuit:
         strategy = MnStrategy(0)
         for i, v in enumerate(x):
             state.set_value(ipar, v)
-            fm = _robust_low_level_fit(
-                self._fcn,
-                state,
-                ncall,
-                strategy,
-                self._tolerance,
-                self._precision,
-                iterate,
-                use_simplex,
-            )
+            with _TemporaryPrintLevel(self._print_level):
+                fm = _robust_low_level_fit(
+                    self._fcn,
+                    state,
+                    ncall,
+                    strategy,
+                    self._tolerance,
+                    self._precision,
+                    iterate,
+                    use_simplex,
+                )
             if not fm.is_valid:
                 warnings.warn(
                     f"MIGRAD fails to converge for {pname}={v}",
@@ -2279,11 +2283,15 @@ class Minuit:
             )
 
         if experimental:
-            ce = self._experimental_mncontour(
-                factor, ix, iy, size, ncall, iterate, use_simplex
-            )
+            with _TemporaryPrintLevel(self._print_level):
+                ce = self._experimental_mncontour(
+                    factor, ix, iy, size, ncall, iterate, use_simplex
+                )
         else:
-            with _TemporaryErrordef(self._fcn, factor):
+            with (
+                _TemporaryErrordef(self._fcn, factor),
+                _TemporaryPrintLevel(self._print_level),
+            ):
                 assert self._fmin is not None
                 mnc = MnContours(self._fcn, self._fmin._src, self.strategy)
                 ce = mnc(ix, iy, size)[2]
@@ -2669,6 +2677,7 @@ class Minuit:
 
     def __setstate__(self, state: tuple[Any, dict[str, Any]]) -> None:
         """Restore a pickled or copied instance."""
+        self._print_level = 0  # missing in pickles from iminuit <= 2.33
         for k, v in state[1].items():
             setattr(self, k, v)
         # Copying breaks the identity of _last_state and the state inside the
@@ -2908,6 +2917,20 @@ class _TemporaryErrordef:
 
     def __exit__(self, *args: object) -> None:
         self.fcn._errordef = self.saved
+
+
+class _TemporaryPrintLevel:
+    # The C++ print level is thread-local, so set it in the thread that runs the
+    # algorithm. C++ objects read it when they are constructed.
+    def __init__(self, level: int):
+        self.level = level
+
+    def __enter__(self) -> None:
+        self.saved = MnPrint.global_level
+        MnPrint.global_level = self.level
+
+    def __exit__(self, *args: object) -> None:
+        MnPrint.global_level = self.saved
 
 
 class _TemporaryFigure:

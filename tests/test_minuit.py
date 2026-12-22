@@ -1464,15 +1464,101 @@ def test_errordef_clears_merrors():
 
 
 def test_print_level():
+    m1 = Minuit(lambda x: x**2, x=1)
+    m2 = Minuit(lambda x: x**2, x=1)
+    assert m1.print_level == 0
+    m1.print_level = 1
+    assert m1.print_level == 1
+    assert m2.print_level == 0
+
+    with pytest.raises(TypeError):
+        m1.print_level = "1"
+
+
+PRINT_LEVEL_METHODS = {
+    "migrad": lambda m: m.migrad(),
+    "simplex": lambda m: m.simplex(),
+    "scan": lambda m: m.scan(ncall=10),
+    "hesse": lambda m: m.hesse(),
+    "minos": lambda m: m.minos(),
+    "mnprofile": lambda m: m.mnprofile("x", size=2),
+    "mncontour": lambda m: m.mncontour("x", "y", size=4),
+}
+
+
+@pytest.mark.parametrize("method", PRINT_LEVEL_METHODS)
+@pytest.mark.parametrize("in_thread", (False, True))
+def test_print_level_output(method, in_thread, capfd):
+    from concurrent.futures import ThreadPoolExecutor
     from iminuit._core import MnPrint
 
-    m = Minuit(lambda x: 0, x=0)
-    m.print_level = 0
-    assert m.print_level == 0
-    assert MnPrint.global_level == 0
+    def run(level):
+        m = Minuit(lambda x, y: (x - 1) ** 2 + (y - 2) ** 2, x=0, y=0)
+        m.errors = 1
+        if method in ("minos", "mnprofile", "mncontour"):
+            m.migrad()
+        capfd.readouterr()
+        m.print_level = level
+        call = PRINT_LEVEL_METHODS[method]
+        if in_thread:
+            with ThreadPoolExecutor(1) as executor:
+                executor.submit(call, m).result()
+        else:
+            call(m)
+        captured = capfd.readouterr()
+        return captured.out + captured.err
+
+    prev = MnPrint.global_level
+    assert run(4) != ""
+    assert MnPrint.global_level == prev
+    assert run(0) == ""
+
+
+def test_print_level_nested_and_exception():
+    from iminuit._core import MnPrint
+
+    levels = []
+
+    def inner(y):
+        levels.append(("inner", MnPrint.global_level))
+        return y**2
+
+    def outer(x):
+        m = Minuit(inner, y=1)
+        m.print_level = 0
+        m.migrad()
+        levels.append(("outer", MnPrint.global_level))
+        return x**2
+
+    m = Minuit(outer, x=1)
     m.print_level = 1
-    assert MnPrint.global_level == 1
-    MnPrint.global_level = 0
+    m.migrad()
+    assert set(levels) == {("inner", 0), ("outer", 1)}
+
+    def failing(x):
+        raise ZeroDivisionError
+
+    prev = MnPrint.global_level
+    m = Minuit(failing, x=1)
+    m.print_level = prev + 1
+    with pytest.raises(ZeroDivisionError):
+        m.migrad()
+    assert MnPrint.global_level == prev
+
+
+def test_print_level_pickle():
+    import pickle
+
+    m = Minuit(func0, x=1, y=2)
+    m.print_level = 1
+    assert pickle.loads(pickle.dumps(m)).print_level == 1
+
+    # pickles from older versions have no print level
+    _, state = m.__reduce_ex__(2)[2]
+    del state["_print_level"]
+    m2 = Minuit.__new__(Minuit)
+    m2.__setstate__((None, state))
+    assert m2.print_level == 0
 
 
 def test_params():

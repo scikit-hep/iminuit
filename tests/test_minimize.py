@@ -73,7 +73,7 @@ def test_disp(capsys):
 @pytest.mark.parametrize("level", (0, 1))
 @pytest.mark.parametrize("disp", (False, True))
 def test_disp_restores_print_level(level, disp):
-    # the print level is global, so minimize must not change it for later fits
+    # minimize must not change the C++ print level of the current thread
     def failing(x):
         raise ZeroDivisionError
 
