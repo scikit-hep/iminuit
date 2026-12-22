@@ -60,9 +60,12 @@ Minuit and minimization
 - Preserve correlations for very small covariance matrices (`#1259 <https://github.com/scikit-hep/iminuit/pull/1259>`_)
 - Keep the second derivatives when pickling a ``FunctionMinimum`` (`#1291 <https://github.com/scikit-hep/iminuit/pull/1291>`_)
 - Allow ``m.limits = None`` to remove all limits. Use the parameter value to replace a nonpositive error estimate (`#1284 <https://github.com/scikit-hep/iminuit/pull/1284>`_, `#1285 <https://github.com/scikit-hep/iminuit/pull/1285>`_)
+- Keep the old limits of a parameter if a new limit is rejected, for example ``(3, 1)`` (`#1349 <https://github.com/scikit-hep/iminuit/pull/1349>`_)
 - Apply the annotated limits of a function that takes one array, if the array has one element. Raise a clear ``ValueError`` if annotated limits do not match the number of parameters (`#1345 <https://github.com/scikit-hep/iminuit/pull/1345>`_)
 - Keep the points of ``mncontour(..., interpolated=n)`` inside the parameter limits. If the spline leaves them, warn and connect the vertices with straight lines (`#1312 <https://github.com/scikit-hep/iminuit/pull/1312>`_)
-- Allow an iterator as the values in ``fixto``, and run ``hesse()`` first if ``mncontour(..., experimental=True)`` has no covariance yet (`#1322 <https://github.com/scikit-hep/iminuit/pull/1322>`_)
+- Run ``hesse()`` first in ``minos()`` and ``mncontour()`` if there is no covariance yet, for example right after ``simplex()`` or ``scan()``. Before, the cost function was evaluated at NaN and the errors from MINOS were invalid (`#1322 <https://github.com/scikit-hep/iminuit/pull/1322>`_, `#1350 <https://github.com/scikit-hep/iminuit/pull/1350>`_)
+- Clear the errors from MINOS when ``errordef`` changes. They were kept, although the errors from HESSE were rescaled (`#1348 <https://github.com/scikit-hep/iminuit/pull/1348>`_)
+- Allow an iterator as the values in ``fixto`` (`#1322 <https://github.com/scikit-hep/iminuit/pull/1322>`_)
 
 Cost functions
 ~~~~~~~~~~~~~~
