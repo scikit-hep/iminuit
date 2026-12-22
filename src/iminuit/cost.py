@@ -91,7 +91,13 @@ from .util import (
     _detect_log_spacing,
     is_positive_definite,
 )
-from .typing import Model, ModelGradient, LossFunction
+from .typing import (
+    ExtendedModel,
+    ExtendedModelGradient,
+    LossFunction,
+    Model,
+    ModelGradient,
+)
 import numpy as np
 from numpy.typing import NDArray, ArrayLike
 from collections.abc import Sequence as ABCSequence
@@ -957,13 +963,17 @@ class UnbinnedCost(MaskedCost):
 
     __slots__ = "_log", "_model", "_model_grad"
 
+    # The subclasses give the exact callback types in their signatures.
+    _model: Callable[..., Any]
+    _model_grad: Callable[..., Any] | None
+
     def __init__(
         self,
         data,
-        model: Model,
+        model: Model | ExtendedModel,
         verbose: int,
         log: bool,
-        grad: ModelGradient | None,
+        grad: ModelGradient | ExtendedModelGradient | None,
         name: Sequence[str] | None,
     ):
         """For internal use."""
@@ -1244,11 +1254,11 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
     def __init__(
         self,
         data: ArrayLike,
-        scaled_pdf: Model,
+        scaled_pdf: ExtendedModel,
         *,
         verbose: int = 0,
         log: bool = False,
-        grad: ModelGradient | None = None,
+        grad: ExtendedModelGradient | None = None,
         name: Sequence[str] | None = None,
     ):
         """

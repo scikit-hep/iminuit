@@ -39,6 +39,26 @@ class ModelGradient(Protocol):
         ...  # pragma: no cover
 
 
+class ExtendedModel(Protocol):
+    """Type for user-defined model of an extended unbinned likelihood."""
+
+    def __call__(
+        self, x: np.ndarray, /, *args: Any, **kwargs: Any
+    ) -> tuple[float, np.ndarray]:
+        """Return the integral of the density and the density at locations x."""
+        ...  # pragma: no cover
+
+
+class ExtendedModelGradient(Protocol):
+    """Type for user-defined model gradient of an extended unbinned likelihood."""
+
+    def __call__(
+        self, x: np.ndarray, /, *args: Any, **kwargs: Any
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return the gradient of the integral and of the density at locations x."""
+        ...  # pragma: no cover
+
+
 @runtime_checkable
 class Cost(Protocol):
     """Type for user-defined cost function."""
