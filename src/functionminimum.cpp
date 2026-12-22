@@ -2,12 +2,8 @@
 #include "fcn.hpp"
 #include "pybind11.hpp"
 #include <Minuit2/FunctionMinimum.h>
-#include <Minuit2/MinimumSeed.h>
-#include <Minuit2/MinimumState.h>
 #include <Minuit2/MnStrategy.h>
-#include <Minuit2/MnUserFcn.h>
 #include <Minuit2/MnUserParameterState.h>
-#include <type_traits>
 
 namespace py = pybind11;
 using namespace ROOT::Minuit2;

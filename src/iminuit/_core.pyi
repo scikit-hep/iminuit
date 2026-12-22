@@ -471,9 +471,6 @@ class MnMigrad(MnApplication):
     def __init__(
         self, arg0: FCN, arg1: MnUserParameterState, arg2: _MnStrategyBase
     ) -> None: ...
-    def set_print_level(
-        self, arg0: typing.SupportsInt | typing.SupportsIndex
-    ) -> None: ...
 
 class MnScan(MnApplication):
     def __init__(
@@ -483,9 +480,6 @@ class MnScan(MnApplication):
 class MnSimplex(MnApplication):
     def __init__(
         self, arg0: FCNBase, arg1: MnUserParameterState, arg2: _MnStrategyBase
-    ) -> None: ...
-    def set_print_level(
-        self, arg0: typing.SupportsInt | typing.SupportsIndex
     ) -> None: ...
 
 class MinosError:

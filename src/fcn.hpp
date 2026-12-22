@@ -1,5 +1,8 @@
+#ifndef IMINUIT_FCN_HPP
+#define IMINUIT_FCN_HPP
+
 #include "pybind11.hpp"
-#include <Minuit2/FCNGradientBase.h>
+#include <Minuit2/FCNBase.h>
 #include <cstdint>
 #include <vector>
 
@@ -43,3 +46,5 @@ struct FCN : ROOT::Minuit2::FCNBase {
   bool throw_nan_ = false;
   mutable unsigned nfcn_ = 0, ngrad_ = 0, ng2_ = 0, nhessian_ = 0;
 };
+
+#endif
