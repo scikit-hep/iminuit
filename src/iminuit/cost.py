@@ -1412,10 +1412,22 @@ class BinnedCost(MaskedCostWithPulls):
     :meta private:
     """
 
-    __slots__ = "_bohm_zech_n", "_bohm_zech_s", "_ndim", "_xe"
+    __slots__ = (
+        "_bohm_zech_n",
+        "_bohm_zech_s",
+        "_model_len",
+        "_model_xe",
+        "_ndim",
+        "_xe",
+        "_xe_shape",
+    )
 
     _xe: NDArray | tuple[NDArray, ...]
     _ndim: int
+    # bin edges in the form expected by a model cdf, (N,) or (D, N)
+    _model_xe: NDArray
+    _model_len: int
+    _xe_shape: tuple[int, ...]
     _bohm_zech_n: NDArray
     _bohm_zech_s: NDArray | None
 
@@ -1458,6 +1470,15 @@ class BinnedCost(MaskedCostWithPulls):
                     f"n and xe have incompatible shapes along dimension {i}, "
                     "xe must be longer by one element along each dimension"
                 )
+
+        self._xe_shape = tuple(len(xei) for xei in xes)
+        self._model_len = math.prod(self._xe_shape)
+        if self._ndim == 1:
+            self._model_xe = xes[0]
+        else:
+            self._model_xe = np.vstack(
+                [x.flatten() for x in np.meshgrid(*xes, indexing="ij")]
+            )
 
         # _bohm_zech_s will be set properly when init of base class
         # is called, which in turn calls our _update_cache() override
@@ -1527,6 +1548,18 @@ class BinnedCost(MaskedCostWithPulls):
     def _pred(
         self, args: Sequence[float]
     ) -> NDArray | tuple[NDArray, NDArray]: ...  # pragma: no cover
+
+    def _integrate_cdf(self, cdf: Model, args: Sequence[float]) -> NDArray:
+        d = cdf(self._model_xe, *args)
+        d = _normalize_output(d, "model", self._model_len)
+        if self._ndim > 1:
+            d = d.reshape(self._xe_shape)
+        for i in range(self._ndim):
+            d = np.diff(d, axis=i)
+        # differences can come out negative due to round-off error in subtraction,
+        # we set negative values to zero
+        d[d < 0] = 0
+        return d
 
     def _n_err(self) -> tuple[NDArray, NDArray]:
         d = self.data
@@ -1620,15 +1653,9 @@ class BinnedCostWithModel(BinnedCost):
         "_model",
         "_model_dx",
         "_model_grad",
-        "_model_len",
-        "_model_xe",
         "_model_xm",
         "_pred_impl",
-        "_xe_shape",
     )
-
-    _model_xe: np.ndarray
-    _xe_shape: tuple[int] | tuple[int, ...]
 
     def __init__(self, n, xe, model, verbose, grad, use_pdf, name):
         """For internal use."""
@@ -1654,17 +1681,11 @@ class BinnedCostWithModel(BinnedCost):
         super().__init__(_model_parameters(model, name), n, xe, verbose)
 
         if self._ndim == 1:
-            self._xe_shape = (len(self.xe),)
-            self._model_xe = _norm(self.xe)
             if use_pdf:
                 dx = np.diff(self._model_xe)
                 self._model_dx = dx
                 self._model_xm = self._model_xe[:-1] + 0.5 * dx
         else:
-            self._xe_shape = tuple(len(xei) for xei in self.xe)
-            self._model_xe = np.vstack(
-                [x.flatten() for x in np.meshgrid(*self.xe, indexing="ij")]
-            )
             if use_pdf == "approximate":
                 dx = [np.diff(xe) for xe in self.xe]
                 xm = [
@@ -1682,22 +1703,11 @@ class BinnedCostWithModel(BinnedCost):
                     "multidimensional histograms"
                 )
 
-        self._model_len = math.prod(self._xe_shape)
-
     def _pred(self, args: Sequence[float]) -> NDArray:
         return self._pred_impl(args)
 
     def _pred_cdf(self, args: Sequence[float]) -> NDArray:
-        d = self._model(self._model_xe, *args)
-        d = _normalize_output(d, "model", self._model_len)
-        if self._ndim > 1:
-            d = d.reshape(self._xe_shape)
-        for i in range(self._ndim):
-            d = np.diff(d, axis=i)
-        # differences can come out negative due to round-off error in subtraction,
-        # we set negative values to zero
-        d[d < 0] = 0
-        return d
+        return self._integrate_cdf(self._model, args)
 
     def _pred_approximate(self, args: Sequence[float]) -> NDArray:
         y = self._model(self._model_xm, *args)
@@ -1785,11 +1795,9 @@ class Template(BinnedCost):
     .. [6] Langenbruch, Eur.Phys.J.C 82 (2022) 5, 393
     """
 
-    __slots__ = "_impl", "_model_data", "_model_len", "_model_xe", "_xe_shape"
+    __slots__ = "_impl", "_model_data"
 
     _model_data: list[tuple[NDArray, NDArray] | tuple[Model, float]]
-    _model_xe: np.ndarray
-    _xe_shape: tuple[int] | tuple[int, ...]
 
     def __init__(
         self,
@@ -1900,16 +1908,6 @@ class Template(BinnedCost):
 
         super().__init__(annotated, n, xe, verbose)
 
-        if self._ndim == 1:
-            self._xe_shape = (len(self.xe),)
-            self._model_xe = _norm(self.xe)
-        else:
-            self._xe_shape = tuple(len(xei) for xei in self.xe)
-            self._model_xe = np.vstack(
-                [x.flatten() for x in np.meshgrid(*self.xe, indexing="ij")]
-            )
-        self._model_len = math.prod(self._xe_shape)
-
     def _pred(self, args: Sequence[float]) -> tuple[NDArray, NDArray]:
         mu = np.zeros(self._data.shape[: self._ndim])
         mu_var = np.zeros_like(mu)
@@ -1921,16 +1919,7 @@ class Template(BinnedCost):
                 mu_var += a**2 * t2
                 i += 1
             elif isinstance(t1, Model) and isinstance(t2, int):
-                d = t1(self._model_xe, *args[i : i + t2])
-                d = _normalize_output(d, "model", self._model_len)
-                if self._ndim > 1:
-                    d = d.reshape(self._xe_shape)
-                for j in range(self._ndim):
-                    d = np.diff(d, axis=j)
-                # differences can come out negative due to round-off error in
-                # subtraction, we set negative values to zero
-                d[d < 0] = 0
-                mu += d
+                mu += self._integrate_cdf(t1, args[i : i + t2])
                 if self._impl is not template_nll_asy:
                     # The profiled methods require positive template variances.
                     mu_var += 1e-300
