@@ -145,6 +145,9 @@ class Minuit:
             warnings.warn(msg, ErrordefAlreadySetWarning, stacklevel=2)
         if value <= 0:
             raise ValueError(f"errordef={value} must be a positive number")
+        if value != self._fcn._errordef:
+            # unlike the errors from HESSE, those from MINOS cannot be rescaled
+            self._merrors = mutil.MErrors()
         self._fcn._errordef = value
         if self._fmin:
             self._fmin._src.errordef = value
