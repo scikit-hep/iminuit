@@ -103,14 +103,13 @@ Interactive fitting
 .. image:: doc/_static/interactive_demo.gif
    :alt: Animated demo of an interactive fit in a Jupyter notebook
 
-High performance when combined with numba
------------------------------------------
+Fit performance
+---------------
 
-When ``iminuit`` is used with cost functions that are JIT-compiled with `numba`_ (JIT-compiled pdfs are provided by `numba_stats`_ ), the speed is comparable to `RooFit`_ with the fastest backend. `numba`_ with auto-parallelization is considerably faster than the parallel computation in `RooFit`_.
-
-.. image:: doc/_static/roofit_vs_iminuit+numba.svg
-
-More information about this benchmark is given `in the Benchmark section of the documentation <https://scikit-hep.org/iminuit/benchmark.html>`_.
+For large samples, try a binned fit or compile your model with `numba`_.
+In our `unbinned fit benchmark <https://scikit-hep.org/iminuit/benchmark.html>`_,
+RooFit was faster on one thread. With six threads, a custom Numba cost
+with iminuit was faster than single-threaded RooFit for the two largest samples.
 
 Citation
 --------
@@ -156,4 +155,3 @@ Partner projects
 .. _numba_stats: https://github.com/scikit-hep/numba-stats
 .. _boost-histogram: https://github.com/scikit-hep/boost-histogram
 .. _numba: https://numba.pydata.org
-.. _RooFit: https://root.cern/manual/roofit/
