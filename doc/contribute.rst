@@ -37,6 +37,13 @@ You need Git, `uv <https://docs.astral.sh/uv/>`_ and a C++ compiler: the Xcode c
 
         git submodule update --init
 
+By default, ``git pull`` and ``git checkout`` do not update the submodule. To let Git do this for your clone, run once
+
+.. code-block:: bash
+
+    git config submodule.recurse true
+    git config submodule.active extern/Minuit2
+
 It is a good idea to develop your feature in a separate branch, so that your develop branch remains clean and can follow our develop branch.
 
 .. code-block:: bash
