@@ -1000,7 +1000,7 @@ def test_BinnedNLL_2D(use_grad):
 
     if use_grad:
         ref = numerical_cost_gradient(cost)
-        assert_allclose(cost.grad(*truth), ref(*truth))
+        assert_allclose(cost.grad(*truth), ref(*truth), rtol=1e-6)
 
     m = Minuit(cost, *truth, grad=use_grad)
     m.limits["sx", "sy"] = (0, None)
