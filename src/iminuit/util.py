@@ -298,7 +298,7 @@ class Matrix(np.ndarray):
     def __getitem__(  # type:ignore
         self,
         key: Key | tuple[Key, Key] | Iterable[Key] | NDArray,
-    ) -> NDArray:
+    ) -> Any:  # a number, vector, or matrix, depending on key
         """Get matrix element at key."""
         var2pos = self._var2pos
 
@@ -375,7 +375,7 @@ class Matrix(np.ndarray):
             tab.append([name] + [nums[n * i + j] for j in range(n)])
         return tab, names
 
-    def correlation(self):
+    def correlation(self) -> Matrix:
         """
         Compute and return correlation matrix.
 
@@ -754,17 +754,17 @@ class Param:
         return "Param(" + ", ".join(pairs) + ")"
 
     @property
-    def has_limits(self):
+    def has_limits(self) -> bool:
         """Query whether the parameter has an lower or upper limit."""
         return self.has_lower_limit or self.has_upper_limit
 
     @property
-    def has_lower_limit(self):
+    def has_lower_limit(self) -> bool:
         """Query whether parameter has a lower limit."""
         return self.lower_limit is not None
 
     @property
-    def has_upper_limit(self):
+    def has_upper_limit(self) -> bool:
         """Query whether parameter has an upper limit."""
         return self.upper_limit is not None
 

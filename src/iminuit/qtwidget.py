@@ -32,7 +32,7 @@ def make_widget(
     kwargs: dict[str, Any],
     raise_on_exception: bool,
     run_event_loop: bool = True,
-):
+) -> Any:
     """Make interactive fitting widget."""
     original_values = minuit.values[:]
     original_limits = minuit.limits[:]
