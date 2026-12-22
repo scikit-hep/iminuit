@@ -84,6 +84,7 @@ class documentation for details.
 from __future__ import annotations
 
 __lazy_modules__ = {
+    "math",
     "numpy.typing",
     "typing",
     "warnings",

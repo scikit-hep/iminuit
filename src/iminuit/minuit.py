@@ -10,6 +10,7 @@ __lazy_modules__ = {
     "iminuit.typing",
     "iminuit.util",
     "iminuit.warnings",
+    "itertools",
     "numpy",
     "numpy.typing",
     "operator",

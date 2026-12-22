@@ -6,6 +6,7 @@ __lazy_modules__ = {
     "decimal",
     "numpy",
     "typing",
+    "warnings",
     f"{__spec__.parent}.util",
 }
 

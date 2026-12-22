@@ -7,6 +7,7 @@ You can look up the interface of data classes that iminuit uses here.
 from __future__ import annotations
 
 __lazy_modules__ = {
+    "collections",
     "collections.abc",
     "functools",
     "iminuit.typing",
@@ -14,6 +15,7 @@ __lazy_modules__ = {
     "importlib",
     "importlib.util",
     "inspect",
+    "itertools",
     "numpy.typing",
     "operator",
     "warnings",
