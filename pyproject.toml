@@ -119,9 +119,7 @@ version = "${version}"
 [tool.pytest]
 minversion = "9.0"
 addopts = ["-q", "-ra", "--ff"]
-strict_config = true
-strict_markers = true
-strict_xfail = true
+strict = true
 log_level = "INFO"
 testpaths = ["tests"]
 filterwarnings = [
