@@ -122,6 +122,15 @@ template = '''
 version = "${version}"
 '''
 
+[tool.uv]
+# Rebuild when the C++ code changes
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "CMakeLists.txt" },
+    { file = "src/**/*.{cpp,hpp,h}" },
+    { file = "extern/Minuit2/**/*.{cxx,h,txt,cmake}" },
+]
+
 [tool.pytest]
 minversion = "9.0"
 addopts = ["-q", "-ra", "--ff"]
