@@ -180,9 +180,8 @@ files = ["src", "tests/test_typing.py"]
 [tool.pyrefly]
 project-includes = ["src/iminuit", "tests/test_typing.py"]
 search-path = ["src"]
-# optional dependencies, and the C++ module until it has type information
+# optional dependencies
 ignore-missing-imports = [
-    "iminuit._core",
     "IPython.*",
     "ipykernel.*",
     "ipywidgets.*",
@@ -198,9 +197,8 @@ ignore-missing-imports = [
 include = ["src/iminuit", "tests/test_typing.py"]
 
 [tool.ty.analysis]
-# optional dependencies, and the C++ module until it has type information
+# optional dependencies
 allowed-unresolved-imports = [
-    "iminuit._core",
     "IPython.**",
     "ipykernel.**",
     "ipywidgets.**",
@@ -211,6 +209,19 @@ allowed-unresolved-imports = [
     "scipy.**",
     "unicodeitplus.**",
 ]
+
+# pybind11 declares __eq__ for the own class only, which the checkers report
+[[tool.mypy.overrides]]
+module = "iminuit._core"
+ignore_errors = true
+
+[[tool.pyrefly.sub-config]]
+matches = "src/iminuit/_core.pyi"
+errors = { bad-override = false }
+
+[[tool.ty.overrides]]
+include = ["src/iminuit/_core.pyi"]
+rules = { incompatible-method-override = "ignore" }
 
 [tool.cibuildwheel]
 build-frontend = "build[uv]"
