@@ -475,6 +475,12 @@ def test_MErrors():
     with pytest.raises(TypeError):
         mes[1.5]
 
+    # a copy keeps the type, so that access by index and printing still work
+    mes2 = mes.copy()
+    assert type(mes2) is util.MErrors
+    assert mes2 == mes
+    assert mes2[0] is mes[0]
+
 
 @pytest.mark.parametrize("errordef", (0.5, 1.0))
 def test_FMin(errordef):
