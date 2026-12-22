@@ -1937,12 +1937,27 @@ class Template(BinnedCost):
         else:
             dmu, dvar = _template_chi2_grad(n[ma], mu[ma], mu_var[ma], self._impl)
 
+        # Empty bins with zero expectation contribute the right derivative. There,
+        # mu**2 / mu_var has the finite limit t**2 / t2 for the yield that varies.
+        # Bins with n > 0 are skipped, since the cost is not continuous there.
+        zero = (mu == 0) & (n == 0)
+        has_zero = np.any(zero)
+
         # Each yield contributes a * t to mu and a**2 * t2 to its variance.
         templates = cast("list[tuple[NDArray, NDArray]]", self._model_data)
         grad = np.empty(len(args))
         for i, (t, t2) in enumerate(templates):
             _, t, t2 = self._transformed2(t, t2)
             grad[i] = np.sum(dmu * t[ma] + 2 * args[i] * dvar * t2[ma])
+            if has_zero:
+                tz = t[zero]
+                if self._impl is template_nll_asy:
+                    t2z = t2[zero]
+                    grad[i] += np.sum(
+                        tz + np.divide(t2z, tz, out=np.zeros_like(t2z), where=tz > 0)
+                    )
+                else:
+                    grad[i] += 2 * np.sum(tz)
         return grad
 
     def _has_grad(self) -> bool:
