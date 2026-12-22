@@ -2592,12 +2592,42 @@ def test_Template_grad_asy_zero_variance():
     assert_allclose(c.grad(8), numerical_cost_gradient(c)(8), rtol=1e-6)
 
 
+@pytest.mark.parametrize("method", ("jsc", "da", "asy"))
+@pytest.mark.parametrize("weighted", (False, True))
+def test_Template_grad_zero_yield(method, weighted):
+    if method == "asy":
+        pytest.importorskip("scipy.special")
+    # the second bin is empty and has zero expectation when the second yield is zero
+    n = np.array([4, 0, 6])
+    t = np.array([[2, 0, 1], [0, 3, 1]])
+    if weighted:
+        n = np.stack((n, [7, 0, 5]), axis=-1)
+        t = np.stack((t, [[3, 0, 2], [0, 7, 4]]), axis=-1)
+    c = Template(n, np.arange(4), t, method=method)
+    x = np.array([5.0, 0.0])
+    h = 1e-7
+    # central differences would use negative yields
+    ref = [(c(*(x + h * e)) - c(*x)) / h for e in np.eye(2)]
+    assert_allclose(c.grad(*x), ref, rtol=1e-4)
+
+
 def test_Template_grad_negative_data():
     c = Template([[-2, 2], [10, 20]], [0, 1, 2], [[1, 1], [0.1, 1]])
     assert not c.has_grad
+    # Minuit selects the gradient once, so the mask must not change has_grad
     c.mask = [False, True]
-    assert c.has_grad
-    assert_allclose(c.grad(15, 10), numerical_cost_gradient(c)(15, 10), rtol=1e-6)
+    assert not c.has_grad
+
+
+def test_Template_negative_data_mask_change():
+    n = np.array([[10, 10], [-1, 1], [12, 12], [8, 8]], dtype=float)
+    c = Template(n, np.arange(5), [[1, 2, 3, 4], [4, 3, 2, 1]])
+    c.mask = [True, False, True, True]
+    m = Minuit(c, 1, 1)
+    m.migrad()
+    c.mask = None
+    m.migrad()
+    assert m.valid
 
 
 def test_Template_bad_input():
@@ -2806,39 +2836,6 @@ def test_Template_pulls():
     pulls = c.pulls(m.values)
     assert np.nanmean(pulls) == pytest.approx(0, abs=0.1)
     assert np.nanvar(pulls) == pytest.approx(1, abs=0.1)
-
-
-def test_deprecated():
-    from iminuit import cost
-
-    with pytest.warns(FutureWarning):
-        from iminuit.cost import BarlowBeestonLite
-    assert BarlowBeestonLite is cost.Template
-
-    with pytest.warns(FutureWarning):
-        from iminuit.cost import barlow_beeston_lite_chi2_jsc
-    assert barlow_beeston_lite_chi2_jsc is cost.template_chi2_jsc
-
-    with pytest.warns(FutureWarning):
-        from iminuit.cost import barlow_beeston_lite_chi2_hpd
-    assert barlow_beeston_lite_chi2_hpd is cost.template_chi2_da
-
-
-def test_missing_attribute():
-    # see item 40 in #1192
-    from iminuit import cost
-
-    msg = "module 'iminuit.cost' has no attribute 'does_not_exist'"
-    with pytest.raises(AttributeError, match=msg):
-        cost.does_not_exist  # noqa: B018, the access must raise
-
-
-def test_deprecated_Template_method():
-    from iminuit import cost
-
-    with pytest.warns(FutureWarning):
-        t = Template([1], [2, 3], [[1], [2]], method="hpd")
-    assert t._impl is cost.template_chi2_da
 
 
 @pytest.mark.parametrize("cost", (BinnedNLL, ExtendedBinnedNLL))

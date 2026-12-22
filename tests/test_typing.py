@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from iminuit import Minuit
-from iminuit.cost import LeastSquares
+from iminuit.cost import ExtendedUnbinnedNLL, LeastSquares
 
 
 def line(x: np.ndarray, a: float, b: float) -> np.ndarray:
@@ -19,6 +19,14 @@ def line_grad(x: np.ndarray, a: float, b: float) -> np.ndarray:
 
 def loss(r: np.ndarray) -> np.ndarray:
     return r
+
+
+def density(x: np.ndarray, n: float) -> tuple[float, np.ndarray]:
+    return n, np.full_like(x, n)
+
+
+def density_grad(x: np.ndarray, n: float) -> tuple[np.ndarray, np.ndarray]:
+    return np.ones(1), np.ones((1, len(x)))
 
 
 def paraboloid(x: float, y: float) -> float:
@@ -48,6 +56,14 @@ def test_least_squares() -> None:
     x = np.linspace(0, 1, 10)
     c = LeastSquares(x, line(x, 1, 2), 0.1, line, loss=loss, grad=line_grad)
     assert Minuit(c, a=0, b=0).migrad().valid
+
+
+def test_extended_unbinned_nll() -> None:
+    x = np.linspace(0, 1, 10)
+    c = ExtendedUnbinnedNLL(x, density, grad=density_grad)
+    m = Minuit(c, n=1)
+    m.limits["n"] = (0, None)
+    assert m.migrad().valid
 
 
 def test_visualize() -> None:

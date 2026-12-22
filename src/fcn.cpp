@@ -84,7 +84,7 @@ double FCN::operator()(const std::vector<double>& x) const {
   ++nfcn_;
   if (array_call_) {
     if (cfcn_) {
-      return check_value(cfcn_(x.size(), x.data()), x);
+      return check_value(cfcn_(static_cast<uint32_t>(x.size()), x.data()), x);
     } else {
       py::array_t<double> a(static_cast<py::ssize_t>(x.size()), x.data());
       return check_value(as_double(fcn_(a)), x);
@@ -95,7 +95,7 @@ double FCN::operator()(const std::vector<double>& x) const {
 
 std::vector<double> FCN::Gradient(const std::vector<double>& x) const {
   ++ngrad_;
-  const unsigned npar = x.size();
+  const auto npar = static_cast<unsigned>(x.size());
   if (array_call_) {
     py::array_t<double> a(static_cast<py::ssize_t>(npar), x.data());
     return check_vector(py::cast<std::vector<double>>(grad_(a)), x, "Gradient", npar);
@@ -106,7 +106,7 @@ std::vector<double> FCN::Gradient(const std::vector<double>& x) const {
 
 std::vector<double> FCN::G2(const std::vector<double>& x) const {
   ++ng2_;
-  const unsigned npar = x.size();
+  const auto npar = static_cast<unsigned>(x.size());
   if (array_call_) {
     py::array_t<double> a(static_cast<py::ssize_t>(npar), x.data());
     return check_vector(py::cast<std::vector<double>>(g2_(a)), x, "G2", npar);
@@ -117,7 +117,7 @@ std::vector<double> FCN::G2(const std::vector<double>& x) const {
 
 std::vector<double> FCN::Hessian(const std::vector<double>& x) const {
   ++nhessian_;
-  const unsigned npar = x.size();
+  const auto npar = static_cast<unsigned>(x.size());
   if (array_call_) {
     py::array_t<double> a(static_cast<py::ssize_t>(npar), x.data());
     return check_vector(flatten_hessian(hessian_(a)), x, "Hessian", npar * npar);

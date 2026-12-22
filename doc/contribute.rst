@@ -14,7 +14,7 @@ Please open issues and feature requests on `Github`_. We respond quickly.
 * Tests. If you have an example that shows a bug or problem, please file an issue!
 * Performance. If you are a C/cython/python hacker and see a way to make the code faster, let us know!
 
-Direct contributions related to these items are welcome, too! If you want to contribute, please `fork the project on Github <https://help.github.com/articles/fork-a-repo>`_, develop your change and then make a `pull request <https://help.github.com/articles/creating-a-pull-request-from-a-fork>`_. This allows us to review and discuss the change with you, which makes the integration very smooth.
+Direct contributions related to these items are welcome, too! If you want to contribute, please `fork the project on Github <https://docs.github.com/en/pull-requests/how-tos/work-with-forks/fork-a-repo>`_, develop your change and then make a `pull request <https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request-from-a-fork>`_. This allows us to review and discuss the change with you, which makes the integration very smooth.
 
 Development setup
 -----------------
@@ -56,7 +56,7 @@ Generate a coverage report:
 .. code-block:: bash
 
     nox -s cov
-    <your-web-browser> build/htmlcov/index.htm
+    <your-web-browser> build/htmlcov/index.html
 
 For C++ development, install the build requirements in your active environment
 so your editor can find the headers. You can omit CMake and Ninja if suitable
@@ -112,7 +112,7 @@ On Windows, you can use the wsl shell.
 Build the documentation
 -----------------------
 
-The documentation is automatically build by the CI/CD pipeline, but if there are issues, you need to build the documentation locally to debug them. You can do that with ``nox``.
+The documentation is automatically built by the CI/CD pipeline, but if there are issues, you need to build the documentation locally to debug them. You can do that with ``nox``.
 
 .. code-block:: bash
 
@@ -122,7 +122,7 @@ The documentation is automatically build by the CI/CD pipeline, but if there are
 Making a release
 ----------------
 
-Maintainers that prepare a release, should follow the instructions in `doc/README.md`
+Maintainers who prepare a release should follow the instructions in `doc/release.md <https://github.com/scikit-hep/iminuit/blob/develop/doc/release.md>`_.
 
 Misc
 ----
@@ -138,8 +138,4 @@ Check your ``iminuit`` version number and install location:
     >>> iminuit.__version__
     # version number is printed
 
-.. _conda: https://conda.io/
-.. _miniconda: https://conda.io/en/latest/miniconda.html
-.. _Python virtual environments: http://docs.python-guide.org/en/latest/dev/virtualenvs/
 .. _Github: https://github.com/scikit-hep/iminuit
-.. _Makefile: https://github.com/scikit-hep/iminuit/blob/main/Makefile
