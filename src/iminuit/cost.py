@@ -84,12 +84,12 @@ class documentation for details.
 from __future__ import annotations
 
 __lazy_modules__ = {
+    "iminuit.typing",
+    "iminuit.util",
     "math",
     "numpy.typing",
     "typing",
     "warnings",
-    f"{__spec__.parent}.typing",
-    f"{__spec__.parent}.util",
 }
 
 from .util import (
