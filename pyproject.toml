@@ -148,6 +148,9 @@ extend-exclude = ["extern/*"]
 lint.extend-select = [
     "B", # flake8-bugbear
     "D", # pydocstyle
+    "ANN201", # return types of public functions
+    "ANN205", # return types of static methods
+    "ANN206", # return types of class methods
 ]
 lint.ignore = [
     "I", # TODO
@@ -156,11 +159,12 @@ lint.ignore = [
 lint.pydocstyle.convention = "numpy"
 
 [tool.ruff.lint.per-file-ignores]
-# no docstrings needed in tests, benchmarks and examples
-"tests/*" = ["D"]
-"bench/*" = ["D"]
-"doc/*.py" = ["D"]
-"*.ipynb" = ["B", "D"]
+# no docstrings and type hints needed in tests, benchmarks and examples
+"tests/*" = ["ANN", "D"]
+"bench/*" = ["ANN", "D"]
+"doc/*.py" = ["ANN", "D"]
+"*.ipynb" = ["ANN", "B", "D"]
+"python_releases.py" = ["ANN"]
 # names defined by cell magics
 "automatic_differentiation.ipynb" = ["F821"]
 "cython.ipynb" = ["F821"]

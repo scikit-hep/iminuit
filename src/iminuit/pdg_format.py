@@ -61,7 +61,9 @@ latex = (
 )
 
 
-def pdg_format(value, error, *errors, labels=None, format=term, leader=None, exp=None):
+def pdg_format(
+    value, error, *errors, labels=None, format=term, leader=None, exp=None
+) -> str:
     r"""
     Return formatted value with uncertainties according to PDG rules.
 

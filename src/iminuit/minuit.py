@@ -1458,7 +1458,7 @@ class Minuit:
 
         return self
 
-    def visualize(self, plot: Callable | None = None, **kwargs):
+    def visualize(self, plot: Callable | None = None, **kwargs) -> Any:
         """
         Visualize agreement of current model with data (requires matplotlib).
 
@@ -2492,7 +2492,7 @@ class Minuit:
         plot: Callable | None = None,
         raise_on_exception=False,
         **kwargs,
-    ):
+    ) -> Any:
         """
         Interactive GUI for fitting.
 
