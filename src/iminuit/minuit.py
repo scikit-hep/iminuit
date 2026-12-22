@@ -1667,7 +1667,12 @@ class Minuit:
             )
             return self
 
-        if self._fmin_does_not_exist_or_last_state_was_modified():
+        # MnMinos starts from the covariance matrix, which simplex() and scan() do not
+        # compute
+        if (
+            self._fmin_does_not_exist_or_last_state_was_modified()
+            or self.covariance is None
+        ):
             self.hesse()  # creates self._fmin
 
         assert self._fmin is not None
@@ -2233,10 +2238,11 @@ class Minuit:
 
         factor = _cl_to_errordef(cl, 2, 0.68)
 
-        # the experimental algorithm starts from the covariance matrix, which
-        # simplex() and scan() do not compute
-        if self._fmin_does_not_exist_or_last_state_was_modified() or (
-            experimental and self.covariance is None
+        # both algorithms start from the covariance matrix, which simplex() and
+        # scan() do not compute
+        if (
+            self._fmin_does_not_exist_or_last_state_was_modified()
+            or self.covariance is None
         ):
             self.hesse()  # creates self._fmin
 

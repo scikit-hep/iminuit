@@ -923,6 +923,24 @@ def test_mncontour_experimental_after_simplex():
     assert_allclose(c.max(axis=0), c2.max(axis=0), atol=1e-2)
 
 
+@pytest.mark.parametrize("algorithm", ("simplex", "scan"))
+def test_mncontour_after_minimizer_without_covariance(algorithm):
+    m = Minuit(func0, x=1.5, y=5.2)
+    m.throw_nan = True
+    getattr(m, algorithm)()
+    assert m.valid
+    assert m.covariance is None
+    c = m.mncontour("x", "y", size=10)
+    assert m.covariance is not None
+
+    # simplex and scan stop near the minimum, the contour is the same
+    m2 = Minuit(func0, x=1.5, y=5.2)
+    m2.migrad()
+    c2 = m2.mncontour("x", "y", size=10)
+    assert_allclose(c.min(axis=0), c2.min(axis=0), atol=0.1)
+    assert_allclose(c.max(axis=0), c2.max(axis=0), atol=0.1)
+
+
 def test_mncontour_with_fixed_var():
     m = Minuit(func0, x=0, y=0)
     m.fixed["x"] = True
@@ -2108,6 +2126,26 @@ def test_minos_cleared_by_new_minimization(algorithm):
     getattr(m, algorithm)()
     assert len(m.merrors) == 0
     assert m.params[0].merror is None
+
+
+@pytest.mark.parametrize("algorithm", ("simplex", "scan"))
+def test_minos_after_minimizer_without_covariance(algorithm):
+    m = Minuit(func0, x=1.5, y=5.2)
+    m.throw_nan = True
+    getattr(m, algorithm)()
+    assert m.valid
+    assert m.covariance is None
+    m.minos()
+    assert m.covariance is not None
+
+    # simplex and scan stop near the minimum, the interval is the same
+    half_width_y = np.log(2) ** 0.5
+    expected = {"x": (0, 4), "y": (5 - half_width_y, 5 + half_width_y)}
+    for name, (lower, upper) in expected.items():
+        me = m.merrors[name]
+        assert me.is_valid
+        assert m.values[name] + me.lower == approx(lower, abs=0.1)
+        assert m.values[name] + me.upper == approx(upper, abs=0.1)
 
 
 def test_minos_without_migrad():
