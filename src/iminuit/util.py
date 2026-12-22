@@ -6,9 +6,9 @@ You can look up the interface of data classes that iminuit uses here.
 
 from __future__ import annotations
 import inspect
+import itertools
 import operator
 import importlib.util
-from collections import OrderedDict
 from functools import partial
 from iminuit import _repr_html, _repr_text
 from iminuit.typing import Key, UserBound, Cost, CostVector
@@ -217,12 +217,13 @@ class LimitView(BasicView):
         )
 
     def _set(self, idx: int, value: UserBound) -> None:
+        # validate first, so that a rejected value leaves the old limits in place
+        low, high = _normalize_limit(value)
         state = self._minuit._last_state
         val = state[idx].value
         err = state[idx].error
         # changing limits is a cheap operation, start from clean state
         state.remove_limits(idx)
-        low, high = _normalize_limit(value)
         if low != -np.inf and high != np.inf:  # both must be set
             if low == high:
                 state.fix(idx)
@@ -298,7 +299,7 @@ class Matrix(np.ndarray):
     def __getitem__(  # type:ignore
         self,
         key: Key | tuple[Key, Key] | Iterable[Key] | NDArray,
-    ) -> NDArray:
+    ) -> Any:  # a number, vector, or matrix, depending on key
         """Get matrix element at key."""
         var2pos = self._var2pos
 
@@ -375,7 +376,7 @@ class Matrix(np.ndarray):
             tab.append([name] + [nums[n * i + j] for j in range(n)])
         return tab, names
 
-    def correlation(self):
+    def correlation(self) -> Matrix:
         """
         Compute and return correlation matrix.
 
@@ -754,17 +755,17 @@ class Param:
         return "Param(" + ", ".join(pairs) + ")"
 
     @property
-    def has_limits(self):
+    def has_limits(self) -> bool:
         """Query whether the parameter has an lower or upper limit."""
         return self.has_lower_limit or self.has_upper_limit
 
     @property
-    def has_lower_limit(self):
+    def has_lower_limit(self) -> bool:
         """Query whether parameter has a lower limit."""
         return self.lower_limit is not None
 
     @property
-    def has_upper_limit(self):
+    def has_upper_limit(self) -> bool:
         """Query whether parameter has an upper limit."""
         return self.upper_limit is not None
 
@@ -951,7 +952,7 @@ class MError:
             p.text(str(self))
 
 
-class MErrors(OrderedDict):
+class MErrors(dict[str, MError]):
     """Dict-like map from parameter name to Minos result object."""
 
     __slots__ = ()
@@ -989,11 +990,12 @@ class MErrors(OrderedDict):
                 index += len(self)
             if index < 0 or index >= len(self):
                 raise IndexError("index out of range")
-            for i, k in enumerate(self):
-                if i == index:
-                    key = k
-                    break
-        return OrderedDict.__getitem__(self, key)
+            key = next(itertools.islice(self, index, None))
+        return super().__getitem__(key)
+
+    def copy(self) -> MErrors:
+        """Return a shallow copy."""
+        return MErrors(self)
 
 
 class _Timer:

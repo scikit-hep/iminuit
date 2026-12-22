@@ -145,6 +145,9 @@ class Minuit:
             warnings.warn(msg, ErrordefAlreadySetWarning, stacklevel=2)
         if value <= 0:
             raise ValueError(f"errordef={value} must be a positive number")
+        if value != self._fcn._errordef:
+            # unlike the errors from HESSE, those from MINOS cannot be rescaled
+            self._merrors = mutil.MErrors()
         self._fcn._errordef = value
         if self._fmin:
             self._fmin._src.errordef = value
@@ -678,10 +681,14 @@ class Minuit:
             name = list(annotated)
             if len(name) == 0 or (array_call and len(name) == 1):
                 name = tuple(f"x{i}" for i in range(len(start)))
-        elif len(name) == len(annotated):
-            annotated = {
-                new: annotated[old] for (old, new) in zip(annotated, name, strict=False)
-            }
+        if len(name) == len(annotated):
+            annotated = dict(zip(name, annotated.values(), strict=True))
+        elif any(annotated.values()):
+            raise ValueError(
+                f"cannot apply annotated limits, fcn has {len(annotated)} parameter(s), "
+                f"but the fit has {len(name)}; if the number of parameters is right, "
+                "remove the annotation and set Minuit.limits instead"
+            )
 
         if len(start) == 0 and len(kwds) == 0:
             raise RuntimeError(
@@ -1458,7 +1465,7 @@ class Minuit:
 
         return self
 
-    def visualize(self, plot: Callable | None = None, **kwargs):
+    def visualize(self, plot: Callable | None = None, **kwargs) -> Any:
         """
         Visualize agreement of current model with data (requires matplotlib).
 
@@ -1667,7 +1674,12 @@ class Minuit:
             )
             return self
 
-        if self._fmin_does_not_exist_or_last_state_was_modified():
+        # MnMinos starts from the covariance matrix, which simplex() and scan() do not
+        # compute
+        if (
+            self._fmin_does_not_exist_or_last_state_was_modified()
+            or self.covariance is None
+        ):
             self.hesse()  # creates self._fmin
 
         assert self._fmin is not None
@@ -2233,10 +2245,11 @@ class Minuit:
 
         factor = _cl_to_errordef(cl, 2, 0.68)
 
-        # the experimental algorithm starts from the covariance matrix, which
-        # simplex() and scan() do not compute
-        if self._fmin_does_not_exist_or_last_state_was_modified() or (
-            experimental and self.covariance is None
+        # both algorithms start from the covariance matrix, which simplex() and
+        # scan() do not compute
+        if (
+            self._fmin_does_not_exist_or_last_state_was_modified()
+            or self.covariance is None
         ):
             self.hesse()  # creates self._fmin
 
@@ -2492,7 +2505,7 @@ class Minuit:
         plot: Callable | None = None,
         raise_on_exception=False,
         **kwargs,
-    ):
+    ) -> Any:
         """
         Interactive GUI for fitting.
 

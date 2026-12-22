@@ -46,37 +46,30 @@ void bind_minuitparameter(py::module_& m) {
                                   self.HasLowerLimit(), self.HasUpperLimit());
           },
           [](py::tuple tp) {
-            static_assert(std::is_standard_layout<MinuitParameter>(), "");
-
             if (tp.size() != 10)
               throw std::runtime_error("MinuitParameter invalid state");
 
-            MinuitParameter p{tp[0].cast<unsigned>(), tp[1].cast<std::string>(),
-                              tp[2].cast<double>(), tp[3].cast<double>()};
+            const auto num = tp[0].cast<unsigned>();
+            const auto name = tp[1].cast<std::string>();
+            const auto val = tp[2].cast<double>();
+            const auto err = tp[3].cast<double>();
+            const auto is_const = tp[4].cast<bool>();
+            const auto is_fixed = tp[5].cast<bool>();
+            const auto low = tp[6].cast<double>();
+            const auto up = tp[7].cast<double>();
+            const auto has_low = tp[8].cast<bool>();
+            const auto has_up = tp[9].cast<bool>();
 
-            struct Layout {
-              unsigned int fNum;
-              double fValue;
-              double fError;
-              bool fConst;
-              bool fFix;
-              double fLoLimit;
-              double fUpLimit;
-              bool fLoLimValid;
-              bool fUpLimValid;
-              std::string fName;
-            };
-
-            static_assert(sizeof(Layout) == sizeof(MinuitParameter), "");
-
-            auto d = reinterpret_cast<Layout*>(&p);
-
-            d->fConst = tp[4].cast<bool>();
-            d->fFix = tp[5].cast<bool>();
-            d->fLoLimit = tp[6].cast<double>();
-            d->fUpLimit = tp[7].cast<double>();
-            d->fLoLimValid = tp[8].cast<bool>();
-            d->fUpLimValid = tp[9].cast<bool>();
+            auto p = is_const ? MinuitParameter(num, name, val)
+                              : MinuitParameter(num, name, val, err);
+            p.SetError(err);
+            if (is_fixed) p.Fix();
+            if (has_low && has_up)
+              p.SetLimits(low, up);
+            else if (has_low)
+              p.SetLowerLimit(low);
+            else if (has_up)
+              p.SetUpperLimit(up);
 
             return p;
           }))

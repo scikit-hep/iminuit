@@ -12,7 +12,6 @@
 #include <Minuit2/Numerical2PGradientCalculator.h>
 #include <Minuit2/VariableMetricEDMEstimator.h>
 #include <stdexcept>
-#include <type_traits>
 #include <vector>
 
 namespace py = pybind11;
@@ -111,22 +110,9 @@ py::tuple seed2py(const MinimumSeed& seed) {
   return py::make_tuple(seed.State(), seed.Trafo(), seed.IsValid());
 }
 
+// Minuit2 only creates valid seeds, so the flag in tp[2] is always true
 MinimumSeed py2seed(py::tuple tp) {
-  static_assert(std::is_standard_layout<MinimumSeed>(), "");
-
-  MinimumSeed seed(tp[0].cast<MinimumState>(), tp[1].cast<MnUserTransformation>());
-
-  struct Layout {
-    MinimumState fState;
-    MnUserTransformation fTrafo;
-    bool fValid;
-  };
-
-  auto& ptr = reinterpret_cast<std::shared_ptr<Layout>&>(seed);
-  auto d = ptr.get();
-  d->fValid = tp[2].cast<bool>();
-
-  return seed;
+  return MinimumSeed(tp[0].cast<MinimumState>(), tp[1].cast<MnUserTransformation>());
 }
 
 namespace ROOT {
