@@ -59,7 +59,7 @@ After a change in the Python code, run the tests again. After a change in the C+
 
 .. code-block:: bash
 
-    uv sync --reinstall-package iminuit
+    uv sync
 
 To run the tests with another Python version, use for example ``uv run --python 3.13 pytest -n auto``.
 
