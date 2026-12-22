@@ -287,7 +287,7 @@ def _round(values, leader, n_exp_extern):
 
     if n_exp_extern is None:
         if abs(n_exp) > 2:
-            n_exp_extern = int(round(n_exp / 3) * 3)
+            n_exp_extern = round(n_exp / 3) * 3
         else:
             n_exp_extern = 0
         if math.isfinite(values[0]) and values[0] != 0:
