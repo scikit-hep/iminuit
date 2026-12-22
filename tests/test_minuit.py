@@ -1422,6 +1422,20 @@ def test_errordef_updates_covariance():
     assert m.fmin.errordef == 0.5
 
 
+def test_errordef_clears_merrors():
+    m = Minuit(func0, x=0, y=0)
+    m.migrad()
+    m.minos()
+    assert len(m.merrors) == 2
+    m.errordef = 1  # unchanged
+    assert len(m.merrors) == 2
+    m.errordef = 4
+    assert len(m.merrors) == 0
+    assert m.params[0].merror is None
+    m.minos()
+    assert m.merrors["x"].upper == approx(4, abs=1e-2)
+
+
 def test_print_level():
     from iminuit._core import MnPrint
 
