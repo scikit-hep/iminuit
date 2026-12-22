@@ -23,6 +23,8 @@ bool operator==(const MnUserParameterState& a, const MnUserParameterState& b) {
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
 
+namespace {
+
 int size(const MnUserParameterState& self) {
   return static_cast<int>(self.MinuitParameters().size());
 }
@@ -49,7 +51,9 @@ py::object globalcc2py(const MnGlobalCorrelationCoeff& gcc) {
   return py::cast(nullptr);
 }
 
-void bind_userparameterstate(py::module m) {
+} // namespace
+
+void bind_userparameterstate(py::module_& m) {
   py::class_<MnUserParameterState>(m, "MnUserParameterState")
 
       .def(py::init<>())
@@ -124,6 +128,9 @@ void bind_userparameterstate(py::module m) {
               std::vector<double> fIntParameters;
               MnUserCovariance fIntCovariance;
             };
+
+            static_assert(sizeof(Layout) == sizeof(MnUserParameterState), "");
+            static_assert(sizeof(MnUserParameters) == sizeof(MnUserTransformation), "");
 
             MnUserParameterState st;
 

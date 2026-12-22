@@ -2,23 +2,23 @@
 
 namespace py = pybind11;
 
-void bind_application(py::module);
-void bind_contours(py::module);
-void bind_fcn(py::module);
-void bind_functionminimum(py::module);
-void bind_hesse(py::module);
-void bind_machineprecision(py::module);
-void bind_migrad(py::module);
-void bind_minimumstate(py::module);
-void bind_minos(py::module);
-void bind_minuitparameter(py::module);
-void bind_print(py::module);
-void bind_scan(py::module);
-void bind_simplex(py::module);
-void bind_strategy(py::module);
-void bind_usercovariance(py::module);
-void bind_userparameterstate(py::module);
-void bind_usertransformation(py::module);
+void bind_application(py::module_&);
+void bind_contours(py::module_&);
+void bind_fcn(py::module_&);
+void bind_functionminimum(py::module_&);
+void bind_hesse(py::module_&);
+void bind_machineprecision(py::module_&);
+void bind_migrad(py::module_&);
+void bind_minimumstate(py::module_&);
+void bind_minos(py::module_&);
+void bind_minuitparameter(py::module_&);
+void bind_print(py::module_&);
+void bind_scan(py::module_&);
+void bind_simplex(py::module_&);
+void bind_strategy(py::module_&);
+void bind_usercovariance(py::module_&);
+void bind_userparameterstate(py::module_&);
+void bind_usertransformation(py::module_&);
 
 PYBIND11_MODULE(_core, m, py::mod_gil_not_used()) {
   bind_application(m);
