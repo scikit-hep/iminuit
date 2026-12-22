@@ -213,7 +213,7 @@ def chi2(y: ArrayLike, ye: ArrayLike, ym: ArrayLike) -> float:
     """
     y, ye, ym = np.atleast_1d(y, ye, ym)
     if y.ndim != 1:
-        raise ValueError(f"y must be one-dimensional, but has shape {y.shape}")
+        raise ValueError(f"y must be one-dimensional, but has {y.ndim} dimensions")
     return np.sum(_z_squared(y, ye, ym))
 
 
@@ -2741,6 +2741,14 @@ def _model_parameters(
 ) -> dict[str, tuple[float, float] | None]:
     # strip first argument from model
     ann = describe(model, annotations=True)
+    if not ann:
+        # for example, a model with the signature f(*args)
+        if not name:
+            raise ValueError(
+                "cannot detect the parameters of the model from its signature, "
+                "which should have the form f(x, par0, [par1, ...])"
+            )
+        return dict.fromkeys(name)
     args = iter(ann)
     next(args)
     params: dict[str, tuple[float, float] | None] = {k: ann[k] for k in args}

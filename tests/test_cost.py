@@ -334,6 +334,26 @@ def test_UnbinnedNLL_name_bad():
         UnbinnedNLL([1, 2, 3], pdf, name=("mu", "sigma", "foo"))
 
 
+def test_model_without_signature():
+    def model(*args):
+        x, a, b = args
+        return a + b * x
+
+    x = np.array([1.0, 2.0, 3.0])
+
+    with pytest.raises(ValueError, match="cannot detect the parameters of the model"):
+        LeastSquares(x, 1 + 2 * x, 1, model)
+
+    with pytest.raises(ValueError, match="cannot detect the parameters of the model"):
+        Template(x[1:], x, (model,))
+
+    # it works if the names are given
+    c = LeastSquares(x, 1 + 2 * x, 1, model, name=("a", "b"))
+    m = Minuit(c, a=0, b=0)
+    m.migrad()
+    assert_allclose(m.values, (1, 2), atol=1e-3)
+
+
 @pytest.mark.parametrize("use_grad", (False, True))
 def test_UnbinnedNLL_2D(use_grad):
     def model(x_y, mux, muy, sx, sy):
@@ -2378,7 +2398,7 @@ def test_chi2_two_dimensional_input():
     from iminuit.cost import chi2
 
     assert chi2([1, 2], [1, 1], [0, 0]) == 5
-    with pytest.raises(ValueError, match="one-dimensional"):
+    with pytest.raises(ValueError, match="one-dimensional, but has 2 dimensions"):
         chi2([[1, 2]], [[1, 1]], [[0, 0]])
 
 

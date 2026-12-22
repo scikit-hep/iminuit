@@ -2234,6 +2234,26 @@ def test_annotated_cost_function():
     assert_allclose(m2.values, (0, 0.1), atol=1e-2)
 
 
+@pytest.mark.parametrize("name", (("x",), ("x", "y", "z")))
+def test_annotated_cost_function_wrong_number_of_names(name):
+    def cost(a, b: Annotated[float, 0.1:1]):
+        return a**2 + b**2
+
+    with pytest.raises(ValueError, match=f"2 parameter.*fit has {len(name)}"):
+        Minuit(cost, *np.ones(len(name)), name=name)
+
+
+def test_annotated_cost_function_with_array_argument():
+    def cost(x: Annotated[np.ndarray, 0.1:1]):
+        return np.sum(x**2)
+
+    # the limits cannot be assigned if the array has more than one element
+    with pytest.raises(ValueError, match="1 parameter.*fit has 2"):
+        Minuit(cost, (0.5, 0.5))
+
+    assert Minuit(cost, (0.5,)).limits[0] == (0.1, 1)
+
+
 @pytest.mark.parametrize("option", ["grad", "g2", "hessian"])
 def test_enforced_derivative(option):
     with pytest.raises(ValueError, match="enforced"):
