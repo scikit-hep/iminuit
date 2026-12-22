@@ -721,51 +721,11 @@ class Minuit:
         self.tol = None
         self._strategy = MnStrategy(1)
 
-        if grad is None:
-            grad = mutil.gradient(fcn)
-        elif grad is True:
-            grad = mutil.gradient(fcn)
-            if grad is None:
-                raise ValueError(
-                    "gradient enforced, but iminuit.util.gradient returned None"
-                )
-        elif grad is False:
-            grad = None
-
-        if grad is not None and not isinstance(grad, CostVector):
-            raise ValueError("provided gradient function is not a CostVector")
-
-        if g2 is None:
-            g2 = mutil.g2(fcn)
-        elif g2 is True:
-            g2 = mutil.g2(fcn)
-            if g2 is None:
-                raise ValueError("g2 enforced, but iminuit.util.g2 returned None")
-        elif g2 is False:
-            g2 = None
-
-        if g2 is not None and not isinstance(g2, CostVector):
-            raise ValueError("provided g2 function is not a CostVector")
-
-        if hessian is None:
-            hessian = mutil.hessian(fcn)
-        elif hessian is True:
-            hessian = mutil.hessian(fcn)
-            if hessian is None:
-                raise ValueError(
-                    "hessian enforced, but iminuit.util.hessian returned None"
-                )
-        elif hessian is False:
-            hessian = None
-
-        if hessian is not None and not isinstance(hessian, CostVector):
-            raise ValueError("provided hessian function is not a CostVector")
-
         self._fcn = FCN(
             fcn,
-            grad,
-            g2,
-            hessian,
+            _resolve_derivative(fcn, grad, "gradient"),
+            _resolve_derivative(fcn, g2, "g2"),
+            _resolve_derivative(fcn, hessian, "hessian"),
             array_call,
             getattr(fcn, "errordef", 1.0),
         )
@@ -2008,8 +1968,6 @@ class Minuit:
         v = self.values[ipar]
         plt.axvline(v, color="k", linestyle="--")
 
-        vmin = None
-        vmax = None
         if pname in self.merrors:
             vmin = v + self.merrors[pname].lower
             vmax = v + self.merrors[pname].upper
@@ -2017,16 +1975,12 @@ class Minuit:
             vmin = v - self.errors[ipar]
             vmax = v + self.errors[ipar]
 
-        if vmin is not None and band:
+        if band:
             plt.axvspan(vmin, vmax, facecolor="0.8")
 
         if text:
             plt.title(
-                (
-                    (f"{pname} = {v:.3g}")
-                    if vmin is None
-                    else (f"{pname} = {v:.3g} - {v - vmin:.3g} + {vmax - v:.3g}")
-                ),
+                f"{pname} = {v:.3g} - {v - vmin:.3g} + {vmax - v:.3g}",
                 fontsize="large",
             )
 
@@ -2577,22 +2531,19 @@ class Minuit:
         return pr
 
     def _normalize_key(self, key: SupportsIndex | str) -> tuple[int, str]:
-        if not isinstance(key, str):
-            # accept Python int, numpy integers, and other SupportsIndex types
-            try:
-                i = operator.index(key)
-            except TypeError:
-                raise ValueError(f"unknown parameter {key!r}") from None
-            if i < 0:
-                i += self.npar
-            if i < 0 or i >= self.npar:
-                raise ValueError(
-                    f"parameter {key} is out of range (max: {self.npar - 1})"
-                )
-            return i, self._pos2var[i]
-        if key not in self._var2pos:
-            raise ValueError(f"unknown parameter {key!r}")
-        return self._var2pos[key], key
+        try:
+            # operator.index accepts Python int, numpy integers, and other
+            # SupportsIndex types
+            i = mutil._key2index_item(
+                self._var2pos, key if isinstance(key, str) else operator.index(key)
+            )
+        except (KeyError, TypeError):
+            raise ValueError(f"unknown parameter {key!r}") from None
+        except IndexError:
+            raise ValueError(
+                f"parameter {key} is out of range (max: {self.npar - 1})"
+            ) from None
+        return i, self._pos2var[i]
 
     def _normalize_bound(
         self, vname: str, bound: float | tuple[float, float]
@@ -2677,39 +2628,27 @@ class Minuit:
         if self._fmin and self._fmin._src.state == self._last_state:
             self._last_state = self._fmin._src.state
 
+    def _repr_parts(self) -> list[Any]:
+        parts: list[Any] = []
+        if self.fmin is not None:
+            parts.append(self.fmin)
+        parts.append(self.params)
+        if self.merrors:
+            parts.append(self.merrors)
+        if self.covariance is not None:
+            parts.append(self.covariance)
+        return parts
+
     def __repr__(self):
         """Get detailed text representation."""
-        s = []
-        if self.fmin is not None:
-            s.append(repr(self.fmin))
-        s.append(repr(self.params))
-        if self.merrors:
-            s.append(repr(self.merrors))
-        if self.covariance is not None:
-            s.append(repr(self.covariance))
-        return "\n".join(s)
+        return "\n".join(repr(x) for x in self._repr_parts())
 
     def __str__(self):
         """Get user-friendly text representation."""
-        s = []
-        if self.fmin is not None:
-            s.append(str(self.fmin))
-        s.append(str(self.params))
-        if self.merrors:
-            s.append(str(self.merrors))
-        if self.covariance is not None:
-            s.append(str(self.covariance))
-        return "\n".join(s)
+        return "\n".join(str(x) for x in self._repr_parts())
 
     def _repr_html_(self):
-        s = ""
-        if self.fmin is not None:
-            s += self.fmin._repr_html_()
-        s += self.params._repr_html_()
-        if self.merrors:
-            s += self.merrors._repr_html_()
-        if self.covariance is not None:
-            s += self.covariance._repr_html_()
+        s = "".join(x._repr_html_() for x in self._repr_parts())
         if self.fmin is not None:
             try:
                 import matplotlib.pyplot as plt
@@ -2717,10 +2656,9 @@ class Minuit:
 
                 with _TemporaryFigure(5, 4):
                     self.visualize()
-                    with io.StringIO() as io:
-                        plt.savefig(io, format="svg", dpi=10)
-                        io.seek(0)
-                        s += io.read()
+                    with io.StringIO() as buf:
+                        plt.savefig(buf, format="svg", dpi=10)
+                        s += buf.getvalue()
             except (ModuleNotFoundError, AttributeError, ValueError):
                 pass
         return s
@@ -2833,6 +2771,28 @@ class Minuit:
             r = root_scalar(scan, bracket=(a, b), xtol=1e-3)
             ce.append(args(r.root) if r.converged else (np.nan, np.nan))
         return ce
+
+
+def _resolve_derivative(
+    fcn: Cost,
+    derivative: CostVector | bool | None,
+    kind: str,
+) -> CostVector | None:
+    # None: use detected derivative if there is one, True: require it, False: ignore it
+    if derivative is False:
+        return None
+    if derivative is None or derivative is True:
+        enforced = derivative is True
+        derivative = getattr(mutil, kind)(fcn)
+        if derivative is None:
+            if enforced:
+                raise ValueError(
+                    f"{kind} enforced, but iminuit.util.{kind} returned None"
+                )
+            return None
+    if not isinstance(derivative, CostVector):
+        raise ValueError(f"provided {kind} function is not a CostVector")
+    return derivative
 
 
 def _make_init_state(
