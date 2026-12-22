@@ -24,6 +24,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Python :: Implementation :: PyPy",
     "Topic :: Software Development",
@@ -76,7 +77,14 @@ test = [
     "unicodeitplus",
     "pydantic",
     "annotated_types",
-    "nox",
+]
+# Packages that bench/ imports; ROOT is optional
+bench = [
+    "numba",
+    "numba-stats",
+    "pytest",
+    "pytest-benchmark",
+    "scipy",
 ]
 doc = [
     "sphinx-rtd-theme", # installs correct sphinx as well
@@ -87,7 +95,6 @@ doc = [
     "ipykernel",
     "jax",
     "jaxlib",
-    "pytest-xdist",
     "sphinx-llm",
 ]
 dev = [{ include-group = "test" }, { include-group = "doc" }]
@@ -115,12 +122,12 @@ template = '''
 version = "${version}"
 '''
 
-[tool.pytest.ini_options]
-minversion = "6.0"
-addopts = ["-q", "-ra", "--ff", "--strict-config", "--strict-markers"]
+[tool.pytest]
+minversion = "9.0"
+addopts = ["-q", "-ra", "--ff"]
+strict = true
 log_level = "INFO"
 testpaths = ["tests"]
-xfail_strict = true
 filterwarnings = [
     "error::PendingDeprecationWarning",
     "error::DeprecationWarning",
@@ -132,6 +139,7 @@ source = ["src/iminuit"]
 relative_files = true
 
 [tool.coverage.report]
+fail_under = 100
 exclude_lines = ["pragma: no cover"]
 
 [tool.ruff]
@@ -142,37 +150,63 @@ lint.extend-select = [
     "D", # pydocstyle
 ]
 lint.ignore = [
-    "D212", # multi-line-summary-first-line
-    "FLY002", # joining the lines of a table is easier to read than one long f-string
     "I", # TODO
-    "PL", # TODO
-    "SIM", # TODO
-    "BLE001", # TODO
-    "RUF013", # TODO
-    "RUF059", # TODO
-    "RUF023", # TODO
-    "RUF022", # TODO
-    "S110", # TODO
-    "TRY004", # TODO
+    "TRY004", # ValueError to TypeError would break code that catches ValueError
 ]
 lint.pydocstyle.convention = "numpy"
 
 [tool.ruff.lint.per-file-ignores]
-"test_*.py" = ["B", "D"]
-"conftest.py" = ["B", "D"]
+# no docstrings needed in tests, benchmarks and examples
+"tests/*" = ["D"]
+"bench/*" = ["D"]
+"doc/*.py" = ["D"]
 "*.ipynb" = ["B", "D"]
+# names defined by cell magics
 "automatic_differentiation.ipynb" = ["F821"]
 "cython.ipynb" = ["F821"]
-".ci/*.py" = ["D"]
-"bench/*.py" = ["D"]
-"doc/*.py" = ["B", "D"]
 
 [tool.mypy]
 ignore_missing_imports = true
 allow_redefinition = true
+warn_unused_ignores = true
 pretty = true
 mypy_path = "src"
 files = ["src", "tests/test_typing.py"]
+
+[tool.pyrefly]
+project-includes = ["src/iminuit", "tests/test_typing.py"]
+search-path = ["src"]
+# optional dependencies, and the C++ module until it has type information
+ignore-missing-imports = [
+    "iminuit._core",
+    "IPython.*",
+    "ipykernel.*",
+    "ipywidgets.*",
+    "matplotlib.*",
+    "numba.*",
+    "numba_stats.*",
+    "PySide6.*",
+    "scipy.*",
+    "unicodeitplus.*",
+]
+
+[tool.ty.src]
+include = ["src/iminuit", "tests/test_typing.py"]
+
+[tool.ty.analysis]
+# optional dependencies, and the C++ module until it has type information
+allowed-unresolved-imports = [
+    "iminuit._core",
+    "IPython.**",
+    "ipykernel.**",
+    "ipywidgets.**",
+    "matplotlib.**",
+    "numba.**",
+    "numba_stats.**",
+    "PySide6.**",
+    "scipy.**",
+    "unicodeitplus.**",
+]
 
 [tool.cibuildwheel]
 build-frontend = "build[uv]"
@@ -187,6 +221,8 @@ test-command = "python -m pytest {package}/tests"
 # this makes sure that we build only on platforms that have a corresponding numpy wheel
 UV_ONLY_BINARY = ":all:"
 PIP_ONLY_BINARY = ":all:"
+# CI and release builds treat compiler warnings as errors
+CMAKE_ARGS = "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON"
 
 [tool.cibuildwheel.pyodide]
 config-settings = { "cmake.define.PYBIND11_USE_CROSSCOMPILING" = "ON" }
@@ -200,6 +236,7 @@ test-command = "python -m pytest tests"
 [tool.cibuildwheel.ios.environment]
 UV_ONLY_BINARY = ":all:"
 PIP_ONLY_BINARY = ":all:"
+CMAKE_ARGS = "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON"
 # beeware hosts the iOS wheels for numpy
 PIP_EXTRA_INDEX_URL = "https://pypi.anaconda.org/beeware/simple/"
 

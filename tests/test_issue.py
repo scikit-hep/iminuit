@@ -61,12 +61,12 @@ def test_issue_643():
 
     m2 = Minuit(fcn, x=m.values["x"], y=m.values["y"], z=m.values["z"])
     # used to call MnHesse when it was not needed and quickly exhaust call limit
-    for i in range(10):
+    for _ in range(10):
         m2.minos()
 
     m2.reset()
     # used to exhaust call limit, because calls to MnHesse did not reset call count
-    for i in range(10):
+    for _ in range(10):
         m2.values = m.values
         m2.minos()
 
@@ -163,7 +163,7 @@ def test_issue_694():
             assert m.fmin.is_above_max_edm
             break
     else:
-        assert False
+        pytest.fail("no fit gave an EDM of NaN")
 
 
 def test_issue_923():

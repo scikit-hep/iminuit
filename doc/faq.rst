@@ -63,17 +63,17 @@ We use Zenodo to make each iminuit release citable. You can either cite iminuit 
 Can I have parameter limits that depend on each other (e.g. x^2 + y^2 < 3)?
 ---------------------------------------------------------------------------
 
-MINUIT was only designed to handle box constrains, meaning that the limits on the parameters are independent of each other and constant during the minimization. If you want limits that depend on each other, you have three options (all with caveats), which are listed in increasing order of difficulty:
+MINUIT was only designed to handle box constraints, meaning that the limits on the parameters are independent of each other and constant during the minimization. If you want limits that depend on each other, you have three options (all with caveats), which are listed in increasing order of difficulty:
 
 1) Change the variables so that the limits become independent. For example, transform from Cartesian coordinates to polar coordinates for a circle. This is not always possible, of course.
 
-2) Use another minimizer to locate the minimum which supports complex boundaries. The `nlopt`_ library and `scipy.optimize`_ have such minimizers. Once the minimum is found and if it is not near the boundary, place box constraints around the minimum and run iminuit to get the uncertainties (make sure that the box constraints are not too tight around the minimum). Neither `nlopt`_ nor `scipy`_ can give you the uncertainties.
+2) Use another minimizer to locate the minimum which supports complex boundaries. The `nlopt`_ library and `scipy.optimize`_ have such minimizers. Once the minimum is found and if it is not near the boundary, place box constraints around the minimum and run iminuit to get the uncertainties (make sure that the box constraints are not too tight around the minimum). Neither `nlopt`_ nor `scipy`_ can give you the uncertainties. :meth:`Minuit.scipy` runs the SciPy minimizers from iminuit and accepts their constraints, see the :doc:`tutorial on SciPy minimizers and constraints <notebooks/scipy_and_constraints>`.
 
 3) Artificially increase the negative log-likelihood in the forbidden region. This is not as easy as it sounds.
 
 The third method done properly is known as the `interior point or barrier method <https://en.wikipedia.org/wiki/Interior-point_method>`_. A glance at the Wikipedia article shows that one has to either run a series of minimizations with iminuit (and find a clever way of knowing when to stop) or implement this properly at the level of a Newton step, which would require changes to the complex and convoluted internals of MINUIT2.
 
-Warning: you cannot just add a large value to the likelihood when the parameter boundary is violated. MIGRAD expects the likelihood function to be differential everywhere, because it uses the gradient of the likelihood to go downhill. The derivative at a discrete step is infinity and zero in the forbidden region. MIGRAD does not like this at all.
+Warning: you cannot just add a large value to the likelihood when the parameter boundary is violated. MIGRAD expects the likelihood function to be differentiable everywhere, because it uses the gradient of the likelihood to go downhill. The derivative at a discrete step is infinity and zero in the forbidden region. MIGRAD does not like this at all.
 
 What happens when I change the strategy?
 ----------------------------------------
@@ -107,6 +107,47 @@ I am not sure if minimization or error estimation is reliable. What can I do?
 -----------------------------------------------------------------------------
 
 Plot the likelihood profile around the minimum as explained in the basic tutorial. Check that the parameter estimate is at the bottom. If the minimum is not parabolic, you may want to use MINOS to estimate the uncertainty interval instead of HESSE.
+
+How can I use my own integration rule for a binned fit?
+--------------------------------------------------------
+
+For a one-dimensional :class:`iminuit.cost.ExtendedBinnedNLL` fit, integrate
+the scaled density in each bin and return the cumulative expected counts at
+the bin edges as the ``scaled_cdf``. Start the cumulative sum at zero at
+the first edge. The cost function takes successive differences to recover
+the expected counts in the bins.
+
+This example uses Simpson's rule on a scaled exponential density.
+
+.. code-block:: python
+
+    import numpy as np
+    from iminuit import Minuit
+    from iminuit.cost import ExtendedBinnedNLL
+
+    def scaled_density(x, yield_):
+        return yield_ * np.exp(-x)
+
+    def scaled_cdf(edges, yield_):
+        left, right = edges[:-1], edges[1:]
+        middle = (left + right) / 2
+        expected = (right - left) / 6 * (
+            scaled_density(left, yield_)
+            + 4 * scaled_density(middle, yield_)
+            + scaled_density(right, yield_)
+        )
+        return np.concatenate(([0.0], np.cumsum(expected)))
+
+    edges = np.array([0.0, 0.3, 0.7, 1.2])
+    cost = ExtendedBinnedNLL([26, 24, 20], edges, scaled_cdf)
+    m = Minuit(cost, yield_=80)
+    m.limits["yield_"] = (0, None)
+    m.migrad()
+
+Here ``yield_`` is the expected count on the full support, from zero to
+infinity. The sum of the expected bin counts covers only the histogram range.
+Check your integration rule against a known integral or a more accurate
+calculation if the density changes rapidly within a bin.
 
 Why do you shout at me with CAPITAL LETTERS so much?
 ----------------------------------------------------

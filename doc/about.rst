@@ -8,13 +8,16 @@ About
 What is iminuit?
 ----------------
 
-iminuit is the fast interactive IPython-friendly minimiser based on `Minuit2`_ C++ library maintained by CERN's ROOT team. The corresponding version of the C++ code is listed after the '+' in the iminuit version string: |release|.
+iminuit is a Jupyter-friendly Python interface to the `Minuit2`_ C++ library maintained by CERN's ROOT team. This documentation is for iminuit |release|.
 
 For a hands-on introduction, see the :ref:`tutorials`.
+For fitting curves or distributions, see the :doc:`tutorial on built-in cost functions <notebooks/cost_functions>`.
+The :doc:`error bands tutorial <notebooks/error_bands>` shows how to use
+`jacobi <https://github.com/scikit-hep/jacobi>`_ to propagate uncertainties from a fit.
 
-**Easy to install with binary wheels for CPython and PyPy**
+**Easy to install with binary wheels**
 
-If you use one of the currently maintained CPython versions on Windows, OSX, or Linux, installing iminuit from PyPI is a breeze. We offer pre-compiled binary wheels for these platforms. We even support the latest PyPy. On other platforms you can also install the iminuit source package if you have a C++ compiler that supports C++14 or newer. Installing the source package compiles iminuit for your machine automatically. All required dependencies are installed from PyPI automatically.
+If you use one of the currently maintained CPython versions on Windows, macOS, or Linux, installing iminuit from PyPI is a breeze. We offer pre-compiled binary wheels for these platforms. On other platforms, and for PyPy, you can install the iminuit source package if you have a C++ compiler that supports C++17. Installing the source package compiles iminuit for your machine automatically. All required dependencies are installed from PyPI automatically.
 
 **Robust optimiser and error estimator**
 
@@ -32,27 +35,20 @@ iminuit extracts the parameter names from your function signature (or the docstr
 
 iminuit was designed to work with functions implemented in Python and with compiled functions, produced by Cython, Numba, etc.
 
-**Successor of PyMinuit**
-
-iminuit is mostly compatible with PyMinuit. Existing PyMinuit code can be ported to iminuit by just changing the import statement.
-
-If you are interested in fitting a curve or distribution, take a look at `probfit`_.
-
 Who is using iminuit?
 ---------------------
 
-This is a list of known users of iminuit. Please let us know if you use iminuit, we like to keep in touch.
+This is a list of known users of iminuit. Please let us know if you use iminuit.
+We'd like to keep in touch.
 
-* probfit_
-* gammapy_
-* flavio_
-* Veusz_
-* TensorProb_
-* threeML_
-* pyhf_
-* zfit_
-* ctapipe_
-* lauztat_
+* **Scikit-HEP** – hist_, pyhf_ and cabinetry_
+* **Modeling and fitting** – evermore_, zfit_, TensorWaves_ and sweights_
+* **Astronomy** – Gammapy_, ctapipe_ and threeML_
+* **Particle physics** – flavio_, PISA_ and pyerrors_
+* **Detector data analysis** – pygama_ and waffles_
+* **Scientific plotting** – Veusz_
+
+Earlier users include lauztat_, probfit_ and TensorProb_.
 
 Technical docs
 --------------

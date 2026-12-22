@@ -194,3 +194,20 @@ def test_simplex():
     r = minimize(func, (1.5, 1.7, 1.5), method="simplex", tol=1e-4)
     assert r.success
     assert_allclose(r.x, (0, 1, 2), atol=2e-3)
+
+
+def test_deprecated_module(monkeypatch):
+    import sys
+    import iminuit
+    from iminuit._minimize import minimize as minimize_func
+
+    monkeypatch.delitem(sys.modules, "iminuit.minimize", raising=False)
+    monkeypatch.setattr(iminuit, "minimize", minimize_func)
+
+    with pytest.warns(FutureWarning, match="iminuit.minimize module is deprecated"):
+        from iminuit.minimize import minimize as m
+
+    assert m is minimize_func
+    # importing the old module rebinds iminuit.minimize, which must stay callable
+    r = iminuit.minimize(func, (1, 1, 1))
+    assert_allclose(r.x, (0, 1, 2), atol=1e-8)

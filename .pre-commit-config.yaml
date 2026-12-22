@@ -65,6 +65,24 @@ repos:
         files: "^(src/|tests/test_typing.py)"
         additional_dependencies: [numpy]
 
+  # Modern type checkers; settings are in pyproject.toml
+  - repo: local
+    hooks:
+      - id: ty
+        name: ty
+        entry: ty check
+        language: python
+        additional_dependencies: [ty==1.5.0, numpy, pytest]
+        files: "^(src/|tests/test_typing.py|pyproject.toml)"
+        pass_filenames: false
+      - id: pyrefly
+        name: pyrefly
+        entry: pyrefly check
+        language: python
+        additional_dependencies: [pyrefly==1.5.3, numpy, pytest]
+        files: "^(src/|tests/test_typing.py|pyproject.toml)"
+        pass_filenames: false
+
   # Clear Jupyter notebook output and remove empty cells
   # Override this by adding "keep_output": true to "metadata" block
   - repo: https://github.com/kynan/nbstripout

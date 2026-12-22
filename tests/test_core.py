@@ -28,7 +28,7 @@ def test_MnStrategy():
     s.strategy = 2
     assert s.strategy == 2
     assert s != 1
-    assert not (s != 2)
+    assert not (s != 2)  # noqa: SIM202, tests __ne__
 
 
 @pytest.mark.parametrize("strategy", [0, 1, 2])

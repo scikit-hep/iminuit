@@ -16,7 +16,7 @@ import numpy as np
 import dataclasses
 
 # Key for ValueView, ErrorView, etc.
-Key = int | str | slice | list[int | str]
+Key = int | str | slice | list[int] | list[str] | list[int | str]
 
 
 # In the protocols below, *args: Any, **kwargs: Any accept any further parameters, so
@@ -36,6 +36,26 @@ class ModelGradient(Protocol):
 
     def __call__(self, x: np.ndarray, /, *args: Any, **kwargs: Any) -> np.ndarray:
         """Evaluate model gradient at locations x and return results as an array."""
+        ...  # pragma: no cover
+
+
+class ExtendedModel(Protocol):
+    """Type for user-defined model of an extended unbinned likelihood."""
+
+    def __call__(
+        self, x: np.ndarray, /, *args: Any, **kwargs: Any
+    ) -> tuple[float, np.ndarray]:
+        """Return the integral of the density and the density at locations x."""
+        ...  # pragma: no cover
+
+
+class ExtendedModelGradient(Protocol):
+    """Type for user-defined model gradient of an extended unbinned likelihood."""
+
+    def __call__(
+        self, x: np.ndarray, /, *args: Any, **kwargs: Any
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return the gradient of the integral and of the density at locations x."""
         ...  # pragma: no cover
 
 

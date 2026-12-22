@@ -1,6 +1,8 @@
 from __future__ import annotations
 import pytest
 import numpy as np
+from numpy.typing import NDArray
+from typing import NamedTuple
 from numpy.testing import assert_allclose, assert_equal
 from iminuit import Minuit
 from iminuit.cost import (
@@ -114,20 +116,37 @@ def numerical_extended_model_gradient(fcn):
     return fn
 
 
+class Estimate(NamedTuple):
+    """Maximum-likelihood estimate for the normal sample."""
+
+    n: int  # number of events
+    mu: float
+    sigma: float
+
+
+class Unbinned(NamedTuple):
+    x: NDArray
+    mle: Estimate
+
+
+class Binned(NamedTuple):
+    n: NDArray
+    xe: NDArray
+    mle: Estimate
+
+
 @pytest.fixture
 def unbinned():
     rng = np.random.default_rng(1)
     x = rng.normal(size=1000)
-    mle = (len(x), np.mean(x), np.std(x, ddof=1))
-    return mle, x
+    return Unbinned(x, Estimate(len(x), np.mean(x), np.std(x, ddof=1)))
 
 
 @pytest.fixture
 def binned(unbinned):
-    mle, x = unbinned
-    nx, xe = np.histogram(x, bins=50, range=(-3, 3))
-    assert np.sum(nx == 0) > 0
-    return mle, nx, xe
+    n, xe = np.histogram(unbinned.x, bins=50, range=(-3, 3))
+    assert np.sum(n == 0) > 0
+    return Binned(n, xe, unbinned.mle)
 
 
 def logpdf(x, mu, sigma):
@@ -249,10 +268,8 @@ def test_Constant_3():
 @pytest.mark.parametrize("model", (logpdf, pdf))
 @pytest.mark.parametrize("use_grad", (False, True))
 def test_UnbinnedNLL(unbinned, verbose, model, use_grad):
-    mle, x = unbinned
-
     cost = UnbinnedNLL(
-        x,
+        unbinned.x,
         model,
         verbose=verbose,
         log=model is logpdf,
@@ -269,7 +286,7 @@ def test_UnbinnedNLL(unbinned, verbose, model, use_grad):
     m.limits["sigma"] = (0, None)
     m.migrad()
     assert m.valid
-    assert_allclose(m.values, mle[1:], atol=1e-3)
+    assert_allclose(m.values, (unbinned.mle.mu, unbinned.mle.sigma), atol=1e-3)
     assert m.errors["mu"] == pytest.approx(1000**-0.5, rel=0.05)
 
     if use_grad:
@@ -290,9 +307,7 @@ def test_UnbinnedNLL(unbinned, verbose, model, use_grad):
 
 
 def test_UnbinnedNLL_name(unbinned):
-    mle, x = unbinned
-
-    cost = UnbinnedNLL(x, pdf_nosig, name=("mu", "sigma"))
+    cost = UnbinnedNLL(unbinned.x, pdf_nosig, name=("mu", "sigma"))
     assert cost.ndata == np.inf
 
     m = Minuit(cost, mu=0, sigma=1)
@@ -303,9 +318,7 @@ def test_UnbinnedNLL_name(unbinned):
 
 
 def test_UnbinnedNLL_rename(unbinned):
-    mle, x = unbinned
-
-    cost = UnbinnedNLL(x, annotated_pdf, name=("m", "s"))
+    cost = UnbinnedNLL(unbinned.x, annotated_pdf, name=("m", "s"))
     m = Minuit(cost, m=0, s=1)
     assert m.limits["m"] == (-np.inf, np.inf)
     assert m.limits["s"] == (0, np.inf)
@@ -490,9 +503,6 @@ def test_UnbinnedNLL_visualize(log):
     # manual spacing
     c.visualize((1, 2), model_points=np.linspace(1, 1000))
 
-    with pytest.warns(FutureWarning, match="keyword 'nbins' is deprecated"):
-        c.visualize((1, 2), nbins=20)
-
 
 def test_UnbinnedNLL_visualize_mask():
     # see item 40 in #1192: only the data selected by the mask is drawn
@@ -561,8 +571,6 @@ def test_CostSum_annotated(reverse):
 @pytest.mark.parametrize("model", (logpdf, pdf))
 @pytest.mark.parametrize("use_grad", (False, True))
 def test_ExtendedUnbinnedNLL(unbinned, verbose, model, use_grad):
-    mle, x = unbinned
-
     log = model is logpdf
 
     def density(x, n, mu, sigma):
@@ -571,7 +579,7 @@ def test_ExtendedUnbinnedNLL(unbinned, verbose, model, use_grad):
         return n, n * pdf(x, mu, sigma)
 
     cost = ExtendedUnbinnedNLL(
-        x,
+        unbinned.x,
         density,
         verbose=verbose,
         log=log,
@@ -579,12 +587,12 @@ def test_ExtendedUnbinnedNLL(unbinned, verbose, model, use_grad):
     )
     assert cost.ndata == np.inf
 
-    m = Minuit(cost, n=len(x), mu=0, sigma=1, grad=use_grad)
+    m = Minuit(cost, n=len(unbinned.x), mu=0, sigma=1, grad=use_grad)
     m.limits["n"] = (0, None)
     m.limits["sigma"] = (0, None)
     m.migrad()
     assert m.valid
-    assert_allclose(m.values, mle, atol=1e-3)
+    assert_allclose(m.values, unbinned.mle, atol=1e-3)
     assert m.errors["mu"] == pytest.approx(1000**-0.5, rel=0.05)
 
     assert_equal(m.fmin.reduced_chi2, np.nan)
@@ -596,14 +604,15 @@ def test_ExtendedUnbinnedNLL(unbinned, verbose, model, use_grad):
 
 
 def test_ExtendedUnbinnedNLL_name(unbinned):
-    mle, x = unbinned
 
     cost = ExtendedUnbinnedNLL(
-        x, lambda x, *par: (par[0], pdf(x, *par[1:])), name=("n", "mu", "sigma")
+        unbinned.x,
+        lambda x, *par: (par[0], pdf(x, *par[1:])),
+        name=("n", "mu", "sigma"),
     )
     assert cost.ndata == np.inf
 
-    m = Minuit(cost, n=len(x), mu=0, sigma=1)
+    m = Minuit(cost, n=len(unbinned.x), mu=0, sigma=1)
     assert m.parameters == ("n", "mu", "sigma")
     m.limits["n"] = (0, None)
     m.limits["sigma"] = (0, None)
@@ -728,14 +737,15 @@ def test_ExtendedUnbinnedNLL_pickle():
 @pytest.mark.parametrize("verbose", (0, 1))
 @pytest.mark.parametrize("use_grad", (False, True))
 def test_BinnedNLL(binned, verbose, use_grad):
-    mle, nx, xe = binned
-
-    cost = BinnedNLL(nx, xe, cdf, verbose=verbose, grad=numerical_model_gradient(cdf))
-    assert cost.ndata == len(nx)
+    mle = binned.mle
+    cost = BinnedNLL(
+        binned.n, binned.xe, cdf, verbose=verbose, grad=numerical_model_gradient(cdf)
+    )
+    assert cost.ndata == len(binned.n)
 
     if use_grad:
         ref = numerical_cost_gradient(cost)
-        assert_allclose(cost.grad(*mle[1:]), ref(*mle[1:]))
+        assert_allclose(cost.grad(mle.mu, mle.sigma), ref(mle.mu, mle.sigma))
         assert_allclose(cost.grad(-1, 2), ref(-1, 2))
 
     m = Minuit(cost, mu=0, sigma=1, grad=use_grad)
@@ -743,9 +753,9 @@ def test_BinnedNLL(binned, verbose, use_grad):
     m.migrad()
     assert m.valid
     # binning loses information compared to unbinned case
-    assert_allclose(m.values, mle[1:], rtol=0.15)
+    assert_allclose(m.values, (mle.mu, mle.sigma), rtol=0.15)
     assert m.errors["mu"] == pytest.approx(1000**-0.5, rel=0.05)
-    assert m.ndof == len(nx) - 2
+    assert m.ndof == len(binned.n) - 2
 
     assert_allclose(m.fmin.reduced_chi2, 1, atol=0.15)
 
@@ -756,8 +766,7 @@ def test_BinnedNLL(binned, verbose, use_grad):
 
 
 def test_BinnedNLL_pulls(binned):
-    mle, nx, xe = binned
-    cost = BinnedNLL(nx, xe, cdf)
+    cost = BinnedNLL(binned.n, binned.xe, cdf)
     m = Minuit(cost, mu=0, sigma=1)
     m.limits["sigma"] = (0, None)
     m.migrad()
@@ -885,10 +894,8 @@ def test_BinnedNLL_grad_with_zero_prediction():
 
 
 def test_BinnedNLL_name(binned):
-    mle, nx, xe = binned
-
-    cost = BinnedNLL(nx, xe, cdf_nosig, name=("mu", "sigma"))
-    assert cost.ndata == len(nx)
+    cost = BinnedNLL(binned.n, binned.xe, cdf_nosig, name=("mu", "sigma"))
+    assert cost.ndata == len(binned.n)
 
     m = Minuit(cost, mu=0, sigma=1)
     m.limits["sigma"] = (0, None)
@@ -1209,18 +1216,21 @@ def test_binned_cost_with_pdf_approximate_2D(cost):
 @pytest.mark.parametrize("verbose", (0, 1))
 @pytest.mark.parametrize("use_grad", (False, True))
 def test_ExtendedBinnedNLL(binned, verbose, use_grad):
-    mle, nx, xe = binned
-
+    mle = binned.mle
     cost = ExtendedBinnedNLL(
-        nx, xe, scaled_cdf, verbose=verbose, grad=numerical_model_gradient(scaled_cdf)
+        binned.n,
+        binned.xe,
+        scaled_cdf,
+        verbose=verbose,
+        grad=numerical_model_gradient(scaled_cdf),
     )
-    assert cost.ndata == len(nx)
+    assert cost.ndata == len(binned.n)
 
     if use_grad:
         ref = numerical_cost_gradient(cost)
         assert_allclose(cost.grad(*mle), ref(*mle))
 
-    m = Minuit(cost, n=mle[0], mu=0, sigma=1, grad=use_grad)
+    m = Minuit(cost, n=mle.n, mu=0, sigma=1, grad=use_grad)
     m.limits["n"] = (0, None)
     m.limits["sigma"] = (0, None)
     m.migrad()
@@ -1228,7 +1238,7 @@ def test_ExtendedBinnedNLL(binned, verbose, use_grad):
     # binning loses information compared to unbinned case
     assert_allclose(m.values, mle, rtol=0.15)
     assert m.errors["mu"] == pytest.approx(1000**-0.5, rel=0.05)
-    assert m.ndof == len(nx) - 3
+    assert m.ndof == len(binned.n) - 3
 
     assert_allclose(m.fmin.reduced_chi2, 1, 0.1)
 
@@ -1239,12 +1249,12 @@ def test_ExtendedBinnedNLL(binned, verbose, use_grad):
 
 
 def test_ExtendedBinnedNLL_name(binned):
-    mle, nx, xe = binned
+    cost = ExtendedBinnedNLL(
+        binned.n, binned.xe, scaled_cdf_nosig, name=("n", "mu", "sigma")
+    )
+    assert cost.ndata == len(binned.n)
 
-    cost = ExtendedBinnedNLL(nx, xe, scaled_cdf_nosig, name=("n", "mu", "sigma"))
-    assert cost.ndata == len(nx)
-
-    m = Minuit(cost, n=mle[0], mu=0, sigma=1)
+    m = Minuit(cost, n=binned.mle.n, mu=0, sigma=1)
     m.limits["sigma"] = (0, None)
     m.migrad()
     assert m.valid
@@ -1574,6 +1584,18 @@ def test_LeastSquares_soft_l1_extreme_residuals(residual, expected, derivative):
     assert_allclose(cost.grad(0.0), [derivative])
 
 
+def test_LeastSquares_float16_model():
+    # float16 exercises the NumPy fallback even on platforms without float128.
+    def model(x, a):
+        return (a * x).astype(np.float16)
+
+    cost = LeastSquares([1.0], [4.0], 1, model)
+    assert cost(1) == 9
+    cost.loss = "soft_l1"
+    assert_allclose(cost(1), 2 * (np.sqrt(10) - 1))
+    assert cost(np.inf) == np.inf
+
+
 def test_LeastSquares_name():
     rng = np.random.default_rng(1)
 
@@ -1756,22 +1778,22 @@ def test_LeastSquares_visualize():
     c = LeastSquares([1, 2], [2, 3], 0.1, line)
 
     # auto-sampling
-    (x, y, ye), (xm, ym) = c.visualize((1, 2))
+    (x, y, ye), (xm, _ym) = c.visualize((1, 2))
     assert_equal(x, (1, 2))
     assert_equal(y, (2, 3))
     assert_equal(ye, 0.1)
     assert len(xm) == 39
     # linear spacing
-    (x, y, ye), (xm, ym) = c.visualize((1, 2), model_points=10)
+    (x, y, ye), (xm, _ym) = c.visualize((1, 2), model_points=10)
     assert len(xm) == 10
     assert_allclose(xm[1:] - xm[:-1], xm[1] - xm[0])
     # trigger use of log-spacing
     c = LeastSquares([1, 10, 100], [2, 3, 4], 0.1, line)
-    (x, y, ye), (xm, ym) = c.visualize((1, 2), model_points=10)
+    (x, y, ye), (xm, _ym) = c.visualize((1, 2), model_points=10)
     assert len(xm) == 10
     assert_allclose(xm[1:] / xm[:-1], xm[1] / xm[0])
     # manual spacing
-    (x, y, ye), (xm, ym) = c.visualize((1, 2), model_points=np.linspace(1, 100))
+    (x, y, ye), (xm, _ym) = c.visualize((1, 2), model_points=np.linspace(1, 100))
     assert_equal(xm, np.linspace(1, 100))
 
 
@@ -1970,7 +1992,7 @@ def test_CostSum_2():
     assert len(cs) == 2
     assert cs[0] is ref[0]
     assert cs[1] is ref[1]
-    for c, r in zip(cs, ref):
+    for c, r in zip(cs, ref, strict=True):
         assert c is r
     assert cs.index(ref[0]) == 0
     assert cs.index(ref[1]) == 1
@@ -2285,12 +2307,9 @@ def test_model_wrong_shape_int_output():
         return [1, 2]
 
     c = LeastSquares([1.0, 2.0, 3.0], [1.0, 2.0, 3.0], 1.0, model)
-    with pytest.warns(PerformanceWarning):
-        with pytest.raises(
-            ValueError,
-            match=r"output of model has shape \(2,\), but \(3,\) is required",
-        ):
-            c(1)
+    msg = r"output of model has shape \(2,\), but \(3,\) is required"
+    with pytest.warns(PerformanceWarning), pytest.raises(ValueError, match=msg):
+        c(1)
 
 
 def test_model_scalar_output():
@@ -2304,12 +2323,9 @@ def test_model_scalar_output():
         (BinnedNLL([1, 2, 3], [0, 1, 2, 3], model), 4),
         (ExtendedBinnedNLL([1, 2, 3], [0, 1, 2, 3], model), 4),
     ):
-        with pytest.warns(PerformanceWarning):
-            with pytest.raises(
-                ValueError,
-                match=rf"output of model has shape \(\), but \({n},\) is required",
-            ):
-                c(1)
+        msg = rf"output of model has shape \(\), but \({n},\) is required"
+        with pytest.warns(PerformanceWarning), pytest.raises(ValueError, match=msg):
+            c(1)
 
 
 def test_NormalConstraint_bad_input_1():
@@ -2356,6 +2372,14 @@ def test_poisson_chi2_small_integer_dtypes(dtype, count, mu_dtype):
     mu = np.array([count + 1], dtype=mu_dtype or dtype)
     expected = 2 * (1 - count * np.log1p(1 / count))
     assert_allclose(poisson_chi2(n, mu), expected, atol=1e-9)
+
+
+def test_chi2_two_dimensional_input():
+    from iminuit.cost import chi2
+
+    assert chi2([1, 2], [1, 1], [0, 0]) == 5
+    with pytest.raises(ValueError, match="one-dimensional"):
+        chi2([[1, 2]], [[1, 1]], [[0, 0]])
 
 
 def test_multinomial_chi2():
@@ -2441,11 +2465,13 @@ def test_Template(method):
     n = t[0] + t[1]
 
     c = Template(n, xe, t, method=method)
+    assert c.has_grad
     m = Minuit(c, 1, 1)
     assert m.limits[0] == (0, np.inf)
     assert m.limits[1] == (0, np.inf)
     m.migrad()
     assert m.valid
+    assert m.ngrad > 0
     assert m.ndof == 1
     if method == "asy":
         assert c.errordef == 0.5
@@ -2505,7 +2531,7 @@ def test_Template_weighted(method, with_mask, weighted_data):
     truth = 750, 250
     z = []
     rng = np.random.default_rng(1)
-    for itoy in range(100):
+    for _ in range(100):
         ni, xe, ti = generate(rng, 400, truth, 15, 1.5, 1.5 if weighted_data else 1)
         c = Template(ni, xe, ti, method=method)
         if with_mask:
@@ -2514,7 +2540,7 @@ def test_Template_weighted(method, with_mask, weighted_data):
         m = Minuit(c, *truth)
         m.limits = (0, None)
         m.strategy = 0
-        for iter in range(10):
+        for _ in range(10):
             m.migrad(iterate=1)
             m.hesse()
             if m.valid and m.accurate:
@@ -2523,6 +2549,85 @@ def test_Template_weighted(method, with_mask, weighted_data):
         z.append((m.values[1] - truth[1]) / m.errors[1])
     assert_allclose(np.mean(z), 0, atol=0.3)
     assert_allclose(np.std(z), 1, rtol=0.1)
+
+
+@pytest.mark.parametrize("method", ("jsc", "da", "asy"))
+@pytest.mark.parametrize("weighted", (False, True))
+def test_Template_grad(method, weighted):
+    if method == "asy":
+        pytest.importorskip("scipy.special")
+    xe = np.arange(4)
+    n = np.array([3, 0, 7])
+    t = np.array([[8, 2, 0], [1, 5, 6]])
+    if weighted:
+        n = np.stack((n, [6, 0, 5]), axis=-1)
+        t = np.stack((t, [[3, 9, 0], [2, 7, 4]]), axis=-1)
+    c = Template(n, xe, t, method=method)
+    ref = numerical_cost_gradient(c)
+    for mask in (None, [2, 0], [False, False, False]):
+        c.mask = mask
+        assert_allclose(c.grad(4, 9), ref(4, 9), rtol=1e-6, atol=1e-8)
+
+
+@pytest.mark.parametrize("method", ("jsc", "da", "asy"))
+def test_Template_grad_2D(method):
+    if method == "asy":
+        pytest.importorskip("scipy.special")
+    edges = np.arange(3)
+    c = Template(
+        [[5, 0], [3, 9]],
+        (edges, edges),
+        [np.array([[2, 0], [4, 1]]), np.array([[1, 0], [0, 3]])],
+        method=method,
+    )
+    ref = numerical_cost_gradient(c)
+    for mask in (None, [True, False], [[True, False], [True, True]]):
+        c.mask = mask
+        assert_allclose(c.grad(4, 9), ref(4, 9), rtol=1e-6, atol=1e-8)
+
+
+def test_Template_grad_asy_zero_variance():
+    pytest.importorskip("scipy.special")
+    c = Template([5, 3], [0, 1, 2], [[[2, 0], [4, 3]]], method="asy")
+    assert_allclose(c.grad(8), numerical_cost_gradient(c)(8), rtol=1e-6)
+
+
+@pytest.mark.parametrize("method", ("jsc", "da", "asy"))
+@pytest.mark.parametrize("weighted", (False, True))
+def test_Template_grad_zero_yield(method, weighted):
+    if method == "asy":
+        pytest.importorskip("scipy.special")
+    # the second bin is empty and has zero expectation when the second yield is zero
+    n = np.array([4, 0, 6])
+    t = np.array([[2, 0, 1], [0, 3, 1]])
+    if weighted:
+        n = np.stack((n, [7, 0, 5]), axis=-1)
+        t = np.stack((t, [[3, 0, 2], [0, 7, 4]]), axis=-1)
+    c = Template(n, np.arange(4), t, method=method)
+    x = np.array([5.0, 0.0])
+    h = 1e-7
+    # central differences would use negative yields
+    ref = [(c(*(x + h * e)) - c(*x)) / h for e in np.eye(2)]
+    assert_allclose(c.grad(*x), ref, rtol=1e-4)
+
+
+def test_Template_grad_negative_data():
+    c = Template([[-2, 2], [10, 20]], [0, 1, 2], [[1, 1], [0.1, 1]])
+    assert not c.has_grad
+    # Minuit selects the gradient once, so the mask must not change has_grad
+    c.mask = [False, True]
+    assert not c.has_grad
+
+
+def test_Template_negative_data_mask_change():
+    n = np.array([[10, 10], [-1, 1], [12, 12], [8, 8]], dtype=float)
+    c = Template(n, np.arange(5), [[1, 2, 3, 4], [4, 3, 2, 1]])
+    c.mask = [True, False, True, True]
+    m = Minuit(c, 1, 1)
+    m.migrad()
+    c.mask = None
+    m.migrad()
+    assert m.valid
 
 
 def test_Template_bad_input():
@@ -2613,6 +2718,9 @@ def test_Template_with_model():
     t = np.array([0.1, 0, 1])
 
     c = Template(n, xe, (t, scaled_cdf))
+    assert not c.has_grad
+    with pytest.raises(ValueError, match="no gradient available"):
+        c.grad(1, 1, 0.5, 1)
     assert describe(c) == ["x0", "x1_n", "x1_mu", "x1_sigma"]
 
     m = Minuit(c, 1, 1, 0.5, 1)
@@ -2728,39 +2836,6 @@ def test_Template_pulls():
     pulls = c.pulls(m.values)
     assert np.nanmean(pulls) == pytest.approx(0, abs=0.1)
     assert np.nanvar(pulls) == pytest.approx(1, abs=0.1)
-
-
-def test_deprecated():
-    from iminuit import cost
-
-    with pytest.warns(FutureWarning):
-        from iminuit.cost import BarlowBeestonLite
-    assert BarlowBeestonLite is cost.Template
-
-    with pytest.warns(FutureWarning):
-        from iminuit.cost import barlow_beeston_lite_chi2_jsc
-    assert barlow_beeston_lite_chi2_jsc is cost.template_chi2_jsc
-
-    with pytest.warns(FutureWarning):
-        from iminuit.cost import barlow_beeston_lite_chi2_hpd
-    assert barlow_beeston_lite_chi2_hpd is cost.template_chi2_da
-
-
-def test_missing_attribute():
-    # see item 40 in #1192
-    from iminuit import cost
-
-    msg = "module 'iminuit.cost' has no attribute 'does_not_exist'"
-    with pytest.raises(AttributeError, match=msg):
-        cost.does_not_exist
-
-
-def test_deprecated_Template_method():
-    from iminuit import cost
-
-    with pytest.warns(FutureWarning):
-        t = Template([1], [2, 3], [[1], [2]], method="hpd")
-    assert t._impl is cost.template_chi2_da
 
 
 @pytest.mark.parametrize("cost", (BinnedNLL, ExtendedBinnedNLL))

@@ -1,18 +1,14 @@
 # type:ignore
-import platform
 import warnings
 import pytest
 import numpy as np
 from numpy.testing import assert_allclose, assert_equal
 from iminuit import Minuit
-from iminuit.util import Param, make_func_code
+from iminuit.util import Param
 from iminuit.warnings import IMinuitWarning, ErrordefAlreadySetWarning
 from iminuit.typing import Annotated
 from pytest import approx
 from argparse import Namespace
-
-
-is_pypy = platform.python_implementation() == "PyPy"
 
 
 def test_version():
@@ -53,7 +49,7 @@ class Func2:
     errordef = 4
 
     def __init__(self):
-        self.func_code = make_func_code(["x", "y"])
+        self.func_code = Namespace(co_varnames=("x", "y"), co_argcount=2)
 
     def __call__(self, *arg):
         return func0(arg[0], arg[1]) * 4
@@ -180,6 +176,39 @@ def test_mncontour_interpolated_2():
     assert len(pts) == 200
 
 
+@pytest.mark.parametrize("bound", (0.75, 1.5))
+def test_mncontour_interpolated_limits(bound):
+    pytest.importorskip("scipy.interpolate")
+
+    # A unit circle around (0, 3), with the contour axes swapped.
+    m = Minuit(lambda x, y: x**2 + (y - 3) ** 2, 0, 3)
+    m.limits = [(-bound, bound), (3 - bound, 3 + bound)]
+    m.migrad()
+    cl = -np.expm1(-0.5)
+    if bound < 1:
+        with pytest.warns(IMinuitWarning, match="linear interpolation"):
+            pts = m.mncontour("y", "x", cl=cl, size=16, interpolated=33)
+        assert np.all(np.abs(pts - [3, 0]) <= bound)
+        assert_allclose(pts[1::2], (pts[:-1:2] + pts[2::2]) / 2, atol=1e-14)
+    else:
+        pts = m.mncontour("y", "x", cl=cl, size=16, interpolated=33)
+        # Replacing a feasible cubic by straight segments would miss by 0.019.
+        assert_allclose(np.linalg.norm(pts - [3, 0], axis=1), 1, atol=1e-3)
+    assert pts.shape == (33, 2)
+    assert_equal(pts[0], pts[-1])
+
+
+def test_mncontour_infeasible_points(monkeypatch):
+    pytest.importorskip("scipy.interpolate")
+    m = Minuit(lambda x, y: x**2 + y**2, 0, 0)
+    m.limits = (-1, 1)
+    m.migrad()
+    pts = [(-1, 0), (0, -1), (2, 0), (0, 1)]
+    monkeypatch.setattr(Minuit, "_experimental_mncontour", lambda *args: pts)
+    with pytest.raises(RuntimeError, match="outside parameter limits"):
+        m.mncontour("x", "y", size=4, interpolated=21, experimental=True)
+
+
 def test_func0():
     m1 = func_test_helper(func0)
     m2 = func_test_helper(func0, grad=func0_grad)
@@ -197,6 +226,7 @@ def test_func0():
     assert m2.nfcn < m1.nfcn
     assert m3.ngrad > 0
     assert m3.ng2 > 0
+    assert f"Ng2 = {m3.ng2}" in str(m3.fmin)
     assert m3.nhessian == 0
     # check that providing gradient and g2 further reduces number of function calls
     assert m3.nfcn < m2.nfcn
@@ -270,8 +300,7 @@ def test_Func1():
 
 
 def test_Func2():
-    with pytest.warns(FutureWarning):
-        func_test_helper(Func2())
+    func_test_helper(Func2())
 
 
 def test_no_signature():
@@ -414,7 +443,9 @@ def test_wrong_use_of_array_init():
 
 
 @pytest.mark.parametrize(
-    "wrap", [lambda v: np.array(v), lambda v: np.array([v]), lambda v: np.float64(v)]
+    "wrap",
+    [lambda v: np.array(v), lambda v: np.array([v]), lambda v: np.float64(v)],
+    ids=["0d", "1d", "float64"],
 )
 def test_cost_returns_size_one_array(wrap):
     # cost functions that return a numpy scalar or a size-1 array (0-d or
@@ -555,6 +586,13 @@ def test_fixto():
     assert_equal(m.values, [2, 3])
     with pytest.raises(ValueError, match="length of argument"):
         m.fixto([1], [1, 2])
+
+
+def test_fixto_iterator():
+    m = Minuit(func0, x=0, y=0)
+    m.fixto(["x", "y"], iter([1.0, 2.0]))
+    assert np.all(m.fixed)
+    assert_equal(m.values, [1, 2])
 
 
 @pytest.mark.parametrize("grad", (None, func0_grad))
@@ -870,6 +908,21 @@ def test_mncontour_no_fmin():
     assert_allclose(c.max(axis=0), c2.max(axis=0), atol=1e-2)
 
 
+def test_mncontour_experimental_after_simplex():
+    pytest.importorskip("scipy.optimize")
+
+    m = Minuit(func0, x=0, y=0)
+    m.simplex()
+    assert m.covariance is None
+    c = m.mncontour("x", "y", size=10, experimental=True)
+    assert m.covariance is not None
+
+    # same minimum, contour from Minuit2's MnContours
+    c2 = m.mncontour("x", "y", size=10)
+    assert_allclose(c.min(axis=0), c2.min(axis=0), atol=1e-2)
+    assert_allclose(c.max(axis=0), c2.max(axis=0), atol=1e-2)
+
+
 def test_mncontour_with_fixed_var():
     m = Minuit(func0, x=0, y=0)
     m.fixed["x"] = True
@@ -1034,13 +1087,13 @@ def test_normalize_key_negative_and_numpy_int():
     m.migrad()
 
     # negative index
-    x, y, _ = m.mnprofile(-1, size=3)
-    x2, y2, _ = m.mnprofile(1, size=3)
+    x, _y, _ = m.mnprofile(-1, size=3)
+    x2, _y2, _ = m.mnprofile(1, size=3)
     assert_allclose(x, x2)
 
     # numpy integer index
-    x3, y3, _ = m.mnprofile(np.int64(0), size=3)
-    x4, y4, _ = m.mnprofile(0, size=3)
+    x3, _y3, _ = m.mnprofile(np.int64(0), size=3)
+    x4, _y4, _ = m.mnprofile(0, size=3)
     assert_allclose(x3, x4)
 
     # out-of-range index gives a clear error mentioning the correct max
@@ -1086,7 +1139,7 @@ def test_mnprofile_bad_func():
         m.mnprofile("x")
 
 
-def test_fmin_uninitialized(capsys):
+def test_fmin_uninitialized():
     m = Minuit(func0, x=0, y=0)
     assert m.fmin is None
     assert m.fval is None
@@ -1913,7 +1966,7 @@ def test_confidence_level(cl, experimental):
 
     # check that minos interval  indeed contains fraction of random points equal to CL
     m.minos(cl=cl)
-    for ipar, (v, me) in enumerate(zip(m.values, m.merrors.values())):
+    for ipar, (v, me) in enumerate(zip(m.values, m.merrors.values(), strict=True)):
         a = v + me.lower
         b = v + me.upper
         cl2 = np.sum((a < r[:, ipar]) & (r[:, ipar] < b)) / n
@@ -2181,22 +2234,35 @@ def test_annotated_cost_function():
     assert_allclose(m2.values, (0, 0.1), atol=1e-2)
 
 
-def test_enforced_grad():
-    def cost(a, b):
-        return a**2 + b**2
-
-    with pytest.raises(ValueError):
-        Minuit(cost, 0, 0, grad=True)
+@pytest.mark.parametrize("option", ["grad", "g2", "hessian"])
+def test_enforced_derivative(option):
+    with pytest.raises(ValueError, match="enforced"):
+        Minuit(func0, 0, 0, **{option: True})
 
 
-def test_bad_grad():
-    def cost(a, b):
-        return a**2 + b**2
-
+@pytest.mark.parametrize(
+    "option, kind", [("grad", "gradient"), ("g2", "g2"), ("hessian", "hessian")]
+)
+def test_bad_derivative(option, kind):
     with pytest.raises(
-        ValueError, match="provided gradient function is not a CostVector"
+        ValueError, match=f"provided {kind} function is not a CostVector"
     ):
-        Minuit(cost, 0, 0, grad="foo")
+        Minuit(func0, 0, 0, **{option: "foo"})
+
+
+def test_second_derivative_switches():
+    def cost(x, y):
+        return func0(x, y)
+
+    cost.g2 = func0_g2
+    cost.hessian = func0_hessian
+    m = Minuit(cost, 0, 0, g2=True, hessian=False)
+    assert m.g2 is func0_g2
+    assert m.hessian is None
+
+    m = Minuit(cost, 0, 0, g2=False, hessian=True)
+    assert m.g2 is None
+    assert m.hessian is func0_hessian
 
 
 def test_errordef_already_set_warning():

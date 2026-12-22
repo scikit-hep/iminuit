@@ -119,6 +119,8 @@ def pdg_format(value, error, *errors, labels=None, format=term, leader=None, exp
     str
         Formatted string.
     """
+    if _is_asym(value):
+        raise ValueError("value must be a number, only uncertainties can be pairs")
     fmt_ne, fmt_pe, fmt_se, fmt_lab, fmt_sc, strip, trans = format
 
     strings, nexp = _round([value, error, *errors], leader, exp)
@@ -289,8 +291,7 @@ def _round(values, leader, n_exp_extern):
             n_exp_extern = 0
         if math.isfinite(values[0]) and values[0] != 0:
             n = math.floor(math.log10(abs(values[0])) / 3) * 3
-            if n > n_exp_extern:
-                n_exp_extern = n
+            n_exp_extern = max(n_exp_extern, n)
 
     shift = n_exp - n_exp_extern
     values = [

@@ -1,11 +1,10 @@
 from iminuit import cost
-from iminuit._hide_modules import hide_modules
 import pytest
 
 pytest.importorskip("matplotlib.pyplot")
 
 
-def test_visualize():
+def test_visualize(hide_modules):
     import iminuit
 
     c = cost.LeastSquares([1, 2], [3, 4], 1, lambda x, a: a * x)

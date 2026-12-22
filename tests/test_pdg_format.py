@@ -63,6 +63,11 @@ def test_unpack():
         _unpack([1, [2, 3, 4]])
 
 
+def test_pdg_format_value_must_be_scalar():
+    with pytest.raises(ValueError, match="value must be a number"):
+        pdg_format((1, 2), 0.1)
+
+
 def test_unpacked_index():
     assert _unpacked_index([1, 1], 0) == 0
     assert _unpacked_index([1, 1], 1) == 1

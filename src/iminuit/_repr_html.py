@@ -46,8 +46,8 @@ def to_str(tag):
         else:
             b, *ch, e = x
             lines.append(indent + b)
-            for x in ch:
-                visit(x, level + 1)
+            for child in ch:
+                visit(child, level + 1)
             lines.append(indent + e)
 
     visit(tag, 0)

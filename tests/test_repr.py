@@ -5,7 +5,6 @@ import pytest
 from argparse import Namespace
 from pathlib import Path
 import numpy as np
-from iminuit._hide_modules import hide_modules
 
 nan = float("nan")
 inf = float("infinity")
@@ -112,26 +111,33 @@ def minuit():
     return m
 
 
+_FMIN_GOOD = {
+    "fval": 11.456,
+    "edm": 1.23456e-10,
+    "up": 0.5,
+    "is_valid": True,
+    "has_valid_parameters": True,
+    "has_accurate_covar": True,
+    "has_posdef_covar": True,
+    "has_made_posdef_covar": False,
+    "hesse_failed": False,
+    "has_covariance": True,
+    "is_above_max_edm": False,
+    "has_reached_call_limit": False,
+    "has_parameters_at_limit": False,
+    "errordef": 1,
+    "state": [],
+}
+
+
+def make_fmin(n_cov=1, **overrides):
+    fm = Namespace(**{**_FMIN_GOOD, **overrides})
+    return FMin(fm, "Migrad", 10, 3, 0, n_cov, 10, 1e-4, 0.01)
+
+
 @pytest.fixture
 def fmin_good():
-    fm = Namespace(
-        fval=11.456,
-        edm=1.23456e-10,
-        up=0.5,
-        is_valid=True,
-        has_valid_parameters=True,
-        has_accurate_covar=True,
-        has_posdef_covar=True,
-        has_made_posdef_covar=False,
-        hesse_failed=False,
-        has_covariance=True,
-        is_above_max_edm=False,
-        has_reached_call_limit=False,
-        has_parameters_at_limit=False,
-        errordef=1,
-        state=[],
-    )
-    return FMin(fm, "Migrad", 10, 3, 0, 1, 10, 1e-4, 0.01)
+    return make_fmin()
 
 
 @pytest.fixture
@@ -169,24 +175,9 @@ def fmin_bad():
 
 @pytest.fixture
 def fmin_no_cov():
-    fm = Namespace(
-        fval=11.456,
-        edm=1.23456e-10,
-        up=0.5,
-        is_valid=True,
-        has_valid_parameters=True,
-        has_accurate_covar=False,
-        has_posdef_covar=False,
-        has_made_posdef_covar=False,
-        hesse_failed=False,
-        has_covariance=False,
-        is_above_max_edm=False,
-        has_reached_call_limit=False,
-        has_parameters_at_limit=False,
-        errordef=1,
-        state=[],
+    return make_fmin(
+        n_cov=0, has_accurate_covar=False, has_posdef_covar=False, has_covariance=False
     )
-    return FMin(fm, "Migrad", 10, 3, 0, 0, 10, 1e-4, 0.01)
 
 
 def test_html_fmin_good(fmin_good):
@@ -273,93 +264,38 @@ def test_text_fmin_no_cov(fmin_no_cov):
 
 
 def test_text_fmin_not_posdef():
-    fm = Namespace(
-        fval=11.456,
-        edm=1.23456e-10,
-        up=0.5,
-        is_valid=True,
-        has_valid_parameters=True,
+    fmin = make_fmin(
+        n_cov=0,
         has_accurate_covar=False,
         has_posdef_covar=False,
-        has_made_posdef_covar=False,
         hesse_failed=True,
         has_covariance=False,
-        is_above_max_edm=False,
-        has_reached_call_limit=False,
-        has_parameters_at_limit=False,
-        errordef=1,
-        state=[],
     )
-    fmin = FMin(fm, "Migrad", 10, 3, 0, 0, 10, 1e-4, 0.01)
     assert _repr_text.fmin(fmin) == ref("fmin_not_posdef.txt")
 
 
 def test_text_fmin_hesse_failed_but_posdef():
     # An unexpected state combination from Minuit2 (Hesse failed while still
     # reporting a positive definite covariance) must not make str(fmin) raise.
-    fm = Namespace(
-        fval=11.456,
-        edm=1.23456e-10,
-        up=0.5,
+    fmin = make_fmin(
+        n_cov=0,
         is_valid=False,
         has_valid_parameters=False,
         has_accurate_covar=False,
-        has_posdef_covar=True,
-        has_made_posdef_covar=False,
         hesse_failed=True,
         has_covariance=False,
-        is_above_max_edm=False,
-        has_reached_call_limit=False,
-        has_parameters_at_limit=False,
-        errordef=1,
-        state=[],
     )
-    fmin = FMin(fm, "Migrad", 10, 3, 0, 0, 10, 1e-4, 0.01)
     text = _repr_text.fmin(fmin)
     assert "Hesse FAILED" in text
 
 
 def test_text_fmin_made_posdef():
-    fm = Namespace(
-        fval=11.456,
-        edm=1.23456e-10,
-        up=0.5,
-        is_valid=True,
-        has_valid_parameters=True,
-        has_accurate_covar=False,
-        has_posdef_covar=True,
-        has_made_posdef_covar=True,
-        hesse_failed=False,
-        has_covariance=True,
-        is_above_max_edm=False,
-        has_reached_call_limit=False,
-        has_parameters_at_limit=False,
-        errordef=1,
-        state=[],
-    )
-    fmin = FMin(fm, "Migrad", 10, 3, 0, 0, 10, 1e-4, 0.01)
+    fmin = make_fmin(n_cov=0, has_accurate_covar=False, has_made_posdef_covar=True)
     assert _repr_text.fmin(fmin) == ref("fmin_made_posdef.txt")
 
 
 def test_text_fmin_approximate():
-    fm = Namespace(
-        fval=11.456,
-        edm=1.23456e-10,
-        up=0.5,
-        is_valid=True,
-        has_valid_parameters=True,
-        has_accurate_covar=False,
-        has_posdef_covar=True,
-        has_made_posdef_covar=False,
-        hesse_failed=False,
-        has_covariance=True,
-        is_above_max_edm=False,
-        has_reached_call_limit=False,
-        has_parameters_at_limit=False,
-        errordef=1,
-        state=[],
-    )
-    fmin = FMin(fm, "Migrad", 10, 3, 0, 0, 10, 1e-4, 0.01)
+    fmin = make_fmin(n_cov=0, has_accurate_covar=False)
     assert _repr_text.fmin(fmin) == ref("fmin_approximate.txt")
 
 
@@ -367,7 +303,7 @@ def test_text_params(minuit):
     assert _repr_text.params(minuit.params) == ref("params.txt")
 
 
-def test_text_params_with_latex_names():
+def test_text_params_with_latex_names(hide_modules):
     pytest.importorskip("unicodeitplus")
 
     m = Minuit(lambda x: x**2, 1, name=[r"$\alpha$"])

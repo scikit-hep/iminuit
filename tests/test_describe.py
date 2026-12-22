@@ -1,14 +1,12 @@
-from iminuit.util import describe, make_func_code
+from argparse import Namespace
+from iminuit.util import describe
 from iminuit.typing import Annotated, Gt, Lt, Ge, Le, Interval
 from math import ldexp
-import platform
 import functools
 from functools import wraps, partial
 import pytest
 import numpy as np
 from numpy.typing import NDArray
-
-is_pypy = platform.python_implementation() == "PyPy"
 
 
 def test_function():
@@ -90,13 +88,12 @@ def test_generic_functor():
 def test_generic_functor_with_fake_func():
     class A:
         def __init__(self):
-            self.func_code = make_func_code(["x", "y"])
+            self.func_code = Namespace(co_varnames=("x", "y"), co_argcount=2)
 
         def __call__(self, *args):
             pass
 
-    with pytest.warns(FutureWarning):
-        assert describe(A()) == ["x", "y"]
+    assert describe(A()) == ["x", "y"]
 
 
 def test_decorated_function():
@@ -385,6 +382,7 @@ def _kwonly(x, a, b, *, k=2):
         (lambda: partial(_logpdf, offset=0.0), "'sigma'"),
         (lambda: partial(partial(_logpdf, offset=0.0)), "'sigma'"),
     ],
+    ids=["kw", "kw-sigma", "nested"],
 )
 def test_partial_keyword_hides_parameters(fn, hidden):
     with pytest.raises(ValueError, match=hidden):
