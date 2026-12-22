@@ -1946,10 +1946,12 @@ class Template(BinnedCost):
         return grad
 
     def _has_grad(self) -> bool:
-        # Negative counts can give a non-positive profiled Poisson mean.
+        # Negative counts can give a non-positive profiled Poisson mean. Minuit selects
+        # the gradient once, so this must not depend on the mask.
+        n = self._data if self._bohm_zech_s is None else self._data[..., 0]
         return all(
             isinstance(t, np.ndarray) for t, _ in self._model_data
-        ) and not np.any(self._bohm_zech_n < 0)
+        ) and not np.any(n < 0)
 
     def _errordef(self) -> float:
         return NEGATIVE_LOG_LIKELIHOOD if self._impl is template_nll_asy else CHISQUARE

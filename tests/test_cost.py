@@ -2595,9 +2595,20 @@ def test_Template_grad_asy_zero_variance():
 def test_Template_grad_negative_data():
     c = Template([[-2, 2], [10, 20]], [0, 1, 2], [[1, 1], [0.1, 1]])
     assert not c.has_grad
+    # Minuit selects the gradient once, so the mask must not change has_grad
     c.mask = [False, True]
-    assert c.has_grad
-    assert_allclose(c.grad(15, 10), numerical_cost_gradient(c)(15, 10), rtol=1e-6)
+    assert not c.has_grad
+
+
+def test_Template_negative_data_mask_change():
+    n = np.array([[10, 10], [-1, 1], [12, 12], [8, 8]], dtype=float)
+    c = Template(n, np.arange(5), [[1, 2, 3, 4], [4, 3, 2, 1]])
+    c.mask = [True, False, True, True]
+    m = Minuit(c, 1, 1)
+    m.migrad()
+    c.mask = None
+    m.migrad()
+    assert m.valid
 
 
 def test_Template_bad_input():
