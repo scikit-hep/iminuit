@@ -1514,6 +1514,72 @@ def test_print_level_output(method, in_thread, capfd):
     assert run(0) == ""
 
 
+PRINT_LEVEL_GRID_METHODS = {
+    "profile": lambda m: m.profile("x", bound=(-1, 1), size=3),
+    "contour": lambda m: m.contour("x", "y", bound=((-1, 1), (0, 1)), size=3),
+    "scan": lambda m: m.scan(ncall=9),
+}
+
+
+@pytest.mark.parametrize("method", PRINT_LEVEL_GRID_METHODS)
+def test_print_level_nan_warning(method, capfd):
+    # NaN is far from the best point, so in scan() only the grid part can hit it
+    def fcn(x, y):
+        return np.nan if x < -0.5 else (x - 1) ** 2 + y**2
+
+    def run(level):
+        m = Minuit(fcn, x=0, y=0)
+        m.errors = 1
+        m.print_level = level
+        capfd.readouterr()
+        PRINT_LEVEL_GRID_METHODS[method](m)
+        captured = capfd.readouterr()
+        return captured.out + captured.err
+
+    assert "result is NaN" in run(1)
+    assert run(0) == ""
+
+
+@pytest.mark.parametrize("method", PRINT_LEVEL_GRID_METHODS)
+def test_print_level_restored_if_grid_raises(method):
+    from iminuit._core import MnPrint
+
+    levels = []
+
+    def failing(x, y):
+        levels.append(MnPrint.global_level)
+        raise ZeroDivisionError
+
+    prev = MnPrint.global_level
+    m = Minuit(failing, x=0, y=0)
+    m.errors = 1
+    m.print_level = prev + 1
+    with pytest.raises(ZeroDivisionError):
+        PRINT_LEVEL_GRID_METHODS[method](m)
+    assert levels == [prev + 1]
+    assert MnPrint.global_level == prev
+
+
+def test_print_level_nan_warning_scipy_jacobian(capfd):
+    opt = pytest.importorskip("scipy.optimize")
+
+    # without a Jacobian in the result, scipy() computes it with extra FCN calls
+    def method(fun, x0, args, **kwargs):
+        return opt.OptimizeResult(x=x0, fun=fun(x0), nfev=1, success=True)
+
+    def run(level):
+        m = Minuit(lambda x: np.nan if x > 0 else x**2, x=0)
+        m.strategy = 0  # no Hesse, which also calls FCN
+        m.print_level = level
+        capfd.readouterr()
+        m.scipy(method=method)
+        captured = capfd.readouterr()
+        return captured.out + captured.err
+
+    assert "result is NaN" in run(1)
+    assert run(0) == ""
+
+
 def test_print_level_nested_and_exception():
     from iminuit._core import MnPrint
 

@@ -1029,7 +1029,7 @@ class Minuit:
             grid.append(np.linspace(low, up, 1 if low == up else nstep).tolist())
 
         t = mutil._Timer(self._fmin)
-        with t:
+        with t, _TemporaryPrintLevel(self._print_level):
             best = np.inf
             for x in itertools.product(*grid):
                 r = self._fcn(x)
@@ -1439,7 +1439,8 @@ class Minuit:
                 if x + d > hi and hi - x < x - lo:
                     d = -d
                 par[j] = np.clip(x + d, lo, hi)
-                jac[i] = (self._fcn(par) - r.fun) / (par[j] - x)
+                with _TemporaryPrintLevel(self._print_level):
+                    jac[i] = (self._fcn(par) - r.fun) / (par[j] - x)
                 par[j] = x
 
         edm_goal = self._edm_goal(migrad_factor=True)
@@ -1955,9 +1956,10 @@ class Minuit:
 
         y = np.empty_like(x)
         values = np.array(self.values)
-        for i, vi in enumerate(x):
-            values[ipar] = vi
-            y[i] = self._fcn(values)
+        with _TemporaryPrintLevel(self._print_level):
+            for i, vi in enumerate(x):
+                values[ipar] = vi
+                y[i] = self._fcn(values)
 
         if subtract_min:
             y -= np.min(y)
@@ -2122,11 +2124,12 @@ class Minuit:
         zv = np.empty((len(xv), len(yv)), dtype=float)
 
         values = np.array(self.values)
-        for i, xi in enumerate(xv):
-            values[ix] = xi
-            for j, yi in enumerate(yv):
-                values[iy] = yi
-                zv[i, j] = self._fcn(values)
+        with _TemporaryPrintLevel(self._print_level):
+            for i, xi in enumerate(xv):
+                values[ix] = xi
+                for j, yi in enumerate(yv):
+                    values[iy] = yi
+                    zv[i, j] = self._fcn(values)
 
         if subtract_min:
             zv -= np.min(zv)
