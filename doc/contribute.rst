@@ -19,12 +19,30 @@ Direct contributions related to these items are welcome, too! If you want to con
 Development setup
 -----------------
 
-To hack on ``iminuit``, start by cloning the repository from `Github`_:
+You need Git, `uv <https://docs.astral.sh/uv/>`_ and a C++ compiler: the Xcode command line tools, GCC or Visual Studio. Clone the repository from `Github`_ together with its submodule, which holds the C++ code of Minuit2, then build ``iminuit`` and run the tests:
 
 .. code-block:: bash
 
-    git clone --recursive https://github.com/scikit-hep/iminuit.git
+    git clone --recurse-submodules https://github.com/scikit-hep/iminuit.git
     cd iminuit
+    uv run pytest -n auto
+
+``uv`` creates the environment ``.venv`` with everything the tests need.
+
+.. note::
+
+    If the build fails because ``extern/Minuit2/LICENSE`` did not match any file, the submodule is missing or empty. This happens after a plain ``git clone``, and after a ``git pull`` that adds or changes the submodule. To get it, run
+
+    .. code-block:: bash
+
+        git submodule update --init
+
+By default, ``git pull`` and ``git checkout`` do not update the submodule. To let Git do this for your clone, run once
+
+.. code-block:: bash
+
+    git config submodule.recurse true
+    git config submodule.active extern/Minuit2
 
 It is a good idea to develop your feature in a separate branch, so that your develop branch remains clean and can follow our develop branch.
 
@@ -37,25 +55,28 @@ Now you are in a feature branch, commit your edits here.
 Development workflow
 --------------------
 
-You have the source code now, next you want to build and test. We recommend to use ``nox``, which automatically creates a dedicated virtual environment for ``iminuit``, separate from the Python installation you use for other projects.
+After a change in the Python code, run the tests again. After a change in the C++ code, rebuild first:
 
 .. code-block:: bash
 
-    nox -s test
+    uv sync
 
-This installs your version of ``iminuit`` locally and all the dependencies needed to run the tests, and then runs the tests.
+To run the tests with another Python version, use for example ``uv run --python 3.13 pytest -n auto``.
 
-If you prefer to manage the virtual environment yourself, the dependency groups ``test``, ``doc``, and ``dev`` (both) in ``pyproject.toml`` list what you need. For example, with ``uv``:
-
-.. code-block:: bash
-
-    uv run pytest -n auto
-
-Generate a coverage report:
+Check the code style and the types before you open a pull request. This runs the same checks as our CI:
 
 .. code-block:: bash
 
-    nox -s cov
+    uvx prek run -a
+
+In VS Code, select the interpreter in ``.venv`` with *Python: Select Interpreter*. The settings for the type checkers mypy, ty and Pyrefly are in ``pyproject.toml``, so their editor extensions use them, too.
+
+Some tasks need an environment of their own. We use ``nox`` for them, which ``uvx`` runs without installing it. ``uvx nox -l`` lists all tasks. For example, this runs the tests on the oldest supported Python and generates a coverage report:
+
+.. code-block:: bash
+
+    uvx nox -s mintest
+    uvx nox -s cov
     <your-web-browser> build/htmlcov/index.html
 
 For C++ development, install the build requirements in your active environment
@@ -92,7 +113,7 @@ change the Python bindings in ``src/*.cpp``, regenerate this file with
 
 .. code-block:: bash
 
-    nox -s stubs
+    uvx nox -s stubs
 
 CI compares the file with the compiled module and fails if they differ.
 
@@ -125,7 +146,7 @@ The documentation is automatically built by the CI/CD pipeline, but if there are
 
 .. code-block:: bash
 
-   nox -s doc
+   uvx nox -s doc
    <your-web-browser> build/html/index.html
 
 Making a release
