@@ -1,9 +1,10 @@
-from pathlib import Path
+import datetime
 import re
 import subprocess as subp
-import datetime
-import warnings
 import sys
+import warnings
+from pathlib import Path
+
 from iminuit._parse_version import parse_version
 
 cwd = Path(__file__).parent

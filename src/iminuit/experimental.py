@@ -9,8 +9,9 @@ Use at your own risk.
 
 __lazy_modules__ = {"iminuit.util", "typing"}
 
-from .util import merge_signatures
 from typing import Any
+
+from .util import merge_signatures
 
 
 def expanded(*callables) -> Any:

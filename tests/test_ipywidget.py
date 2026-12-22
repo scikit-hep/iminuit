@@ -1,9 +1,11 @@
 import os
-import pytest
 import subprocess
 import sys
-from iminuit import Minuit
+
+import pytest
 from numpy.testing import assert_allclose
+
+from iminuit import Minuit
 
 mpl = pytest.importorskip("matplotlib")
 plt = pytest.importorskip("matplotlib.pyplot")

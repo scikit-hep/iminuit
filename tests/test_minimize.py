@@ -1,8 +1,9 @@
+import numpy as np
 import pytest
+from numpy.testing import assert_allclose, assert_equal
+
 from iminuit import minimize
 from iminuit._core import MnPrint
-import numpy as np
-from numpy.testing import assert_allclose, assert_equal
 
 opt = pytest.importorskip("scipy.optimize")
 
@@ -198,6 +199,7 @@ def test_simplex():
 
 def test_deprecated_module(monkeypatch):
     import sys
+
     import iminuit
     from iminuit._minimize import minimize as minimize_func
 

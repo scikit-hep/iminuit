@@ -1,9 +1,9 @@
 """Example for testing the QtWidget interactively."""
 
-from iminuit import cost
-from iminuit import Minuit
-from numba_stats import t
 import numpy as np
+from numba_stats import t
+
+from iminuit import Minuit, cost
 
 
 def model(xe, s, mu, sigma, nuinv):

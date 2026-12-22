@@ -156,15 +156,16 @@ show-fixes = true
 extend-exclude = ["extern/*"]
 lint.extend-select = [
     "B", # flake8-bugbear
+    "I", # isort
     "D", # pydocstyle
     "ANN201", # return types of public functions
     "ANN205", # return types of static methods
     "ANN206", # return types of class methods
 ]
 lint.ignore = [
-    "I", # TODO
     "TRY004", # ValueError to TypeError would break code that catches ValueError
 ]
+lint.isort.combine-as-imports = true
 lint.pydocstyle.convention = "numpy"
 
 [tool.ruff.lint.per-file-ignores]

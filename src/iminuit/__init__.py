@@ -28,9 +28,9 @@ __lazy_modules__ = {
     "iminuit.util",
 }
 
-from iminuit.minuit import Minuit
 from iminuit._minimize import minimize
-from iminuit.util import describe
 from iminuit._version import version as __version__
+from iminuit.minuit import Minuit
+from iminuit.util import describe
 
 __all__ = ["Minuit", "__version__", "describe", "minimize"]

@@ -1,12 +1,14 @@
-from argparse import Namespace
-from iminuit.util import describe
-from iminuit.typing import Annotated, Gt, Lt, Ge, Le, Interval
-from math import ldexp
 import functools
-from functools import wraps, partial
-import pytest
+from argparse import Namespace
+from functools import partial, wraps
+from math import ldexp
+
 import numpy as np
+import pytest
 from numpy.typing import NDArray
+
+from iminuit.typing import Annotated, Ge, Gt, Interval, Le, Lt
+from iminuit.util import describe
 
 
 def test_function():

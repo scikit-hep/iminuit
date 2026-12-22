@@ -1,13 +1,13 @@
 """Ensure that current version is not in conflict with published releases."""
 
-from packaging.version import Version
-import subprocess as subp
-from pathlib import PurePath
-import urllib.request
 import json
-import warnings
+import subprocess as subp
 import sys
+import urllib.request
+import warnings
+from pathlib import PurePath
 
+from packaging.version import Version
 
 project_dir = PurePath(__file__).parent.parent
 changelog_fn = project_dir / "doc/changelog.rst"

@@ -2,9 +2,11 @@
 
 __lazy_modules__ = {"iminuit.minuit", "numpy", "warnings"}
 
-from .minuit import Minuit
 import warnings
+
 import numpy as np
+
+from .minuit import Minuit
 
 
 def minimize(
@@ -67,7 +69,7 @@ def minimize(
         *minuit* (Minuit): Minuit object internally used to do the minimization.
         Use this to extract more information about the parameter errors.
     """
-    from scipy.optimize import OptimizeResult, Bounds
+    from scipy.optimize import Bounds, OptimizeResult
 
     x0 = np.atleast_1d(x0)
 

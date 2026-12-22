@@ -1,8 +1,8 @@
-import subprocess as subp
-from pathlib import PurePath
-import sys
 import ast
 import re
+import subprocess as subp
+import sys
+from pathlib import PurePath
 
 doc_path = PurePath(__file__).parent
 

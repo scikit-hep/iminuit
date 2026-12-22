@@ -92,14 +92,24 @@ __lazy_modules__ = {
     "warnings",
 }
 
-from .util import (
-    describe,
-    merge_signatures,
-    PerformanceWarning,
-    _smart_sampling,
-    _detect_log_spacing,
-    is_positive_definite,
+import abc
+import math
+import warnings
+from collections.abc import (
+    Callable,
+    Collection,
+    Iterable,
+    Sequence,
+    Sequence as ABCSequence,
 )
+from typing import (
+    Any,
+    cast,
+)
+
+import numpy as np
+from numpy.typing import ArrayLike, NDArray
+
 from .typing import (
     ExtendedModel,
     ExtendedModelGradient,
@@ -107,17 +117,14 @@ from .typing import (
     Model,
     ModelGradient,
 )
-import numpy as np
-from numpy.typing import NDArray, ArrayLike
-from collections.abc import Sequence as ABCSequence
-import abc
-import math
-from typing import (
-    Any,
-    cast,
+from .util import (
+    PerformanceWarning,
+    _detect_log_spacing,
+    _smart_sampling,
+    describe,
+    is_positive_definite,
+    merge_signatures,
 )
-from collections.abc import Sequence, Collection, Iterable, Callable
-import warnings
 
 __all__ = [
     "CHISQUARE",
@@ -456,8 +463,7 @@ def template_nll_asy(n: ArrayLike, mu: ArrayLike, mu_var: ArrayLike) -> float:
     float
         Negative log-likelihood function value.
     """
-    from scipy.special import loggamma as lg
-    from scipy.special import xlogy
+    from scipy.special import loggamma as lg, xlogy
 
     n, mu, mu_var = np.atleast_1d(n, mu, mu_var)
     poisson = 0.0

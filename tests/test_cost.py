@@ -1,28 +1,31 @@
 from __future__ import annotations
-import pytest
-import numpy as np
-from numpy.typing import NDArray
+
+import pickle
+from collections.abc import Sequence
 from typing import NamedTuple
+
+import numpy as np
+import pytest
 from numpy.testing import assert_allclose, assert_equal
+from numpy.typing import NDArray
+
 from iminuit import Minuit
 from iminuit.cost import (
-    CostSum,
-    UnbinnedNLL,
     BinnedNLL,
-    ExtendedUnbinnedNLL,
-    ExtendedBinnedNLL,
-    LeastSquares,
     Constant,
+    CostSum,
+    ExtendedBinnedNLL,
+    ExtendedUnbinnedNLL,
+    LeastSquares,
     NormalConstraint,
+    PerformanceWarning,
     Template,
+    UnbinnedNLL,
     multinomial_chi2,
     poisson_chi2,
-    PerformanceWarning,
 )
-from iminuit.util import describe
 from iminuit.typing import Annotated, Gt, Lt
-from collections.abc import Sequence
-import pickle
+from iminuit.util import describe
 
 
 def norm_logpdf(x, mu, sigma):

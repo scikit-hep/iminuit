@@ -1,5 +1,6 @@
-from iminuit.cost import LeastSquares
 import pytest
+
+from iminuit.cost import LeastSquares
 
 pytest.importorskip("ipywidgets")
 

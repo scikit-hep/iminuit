@@ -2,9 +2,10 @@
 # Run `nox -s stubs` to update this file.
 
 import collections.abc
+import typing
+
 import numpy
 import numpy.typing
-import typing
 
 __all__: list[str] = [
     "FCN",
