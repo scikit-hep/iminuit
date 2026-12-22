@@ -1,3 +1,6 @@
+# Generated from the compiled C++ module with pybind11-stubgen, do not edit.
+# Run `nox -s stubs` to update this file.
+
 import collections.abc
 import numpy
 import numpy.typing
