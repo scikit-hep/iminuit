@@ -77,7 +77,14 @@ test = [
     "unicodeitplus",
     "pydantic",
     "annotated_types",
-    "nox",
+]
+# Packages that bench/ imports; ROOT is optional
+bench = [
+    "numba",
+    "numba-stats",
+    "pytest",
+    "pytest-benchmark",
+    "scipy",
 ]
 doc = [
     "sphinx-rtd-theme", # installs correct sphinx as well
@@ -88,7 +95,6 @@ doc = [
     "ipykernel",
     "jax",
     "jaxlib",
-    "pytest-xdist",
     "sphinx-llm",
 ]
 dev = [{ include-group = "test" }, { include-group = "doc" }]
