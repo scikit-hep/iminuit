@@ -20,9 +20,9 @@ __lazy_modules__ = {
 }
 
 import inspect
+import itertools
 import operator
 import importlib.util
-from collections import OrderedDict
 from functools import partial
 from iminuit import _repr_html, _repr_text
 from iminuit.typing import Key, UserBound, Cost, CostVector
@@ -48,27 +48,27 @@ from dataclasses import dataclass, asdict
 T = TypeVar("T")
 
 __all__ = (
-    "IMinuitWarning",
-    "HesseFailedWarning",
-    "PerformanceWarning",
-    "ValueView",
-    "FixedView",
-    "LimitView",
-    "Matrix",
     "FMin",
-    "Param",
-    "Params",
+    "FixedView",
+    "HesseFailedWarning",
+    "IMinuitWarning",
+    "LimitView",
     "MError",
     "MErrors",
-    "make_with_signature",
-    "merge_signatures",
+    "Matrix",
+    "Param",
+    "Params",
+    "PerformanceWarning",
+    "ValueView",
     "describe",
-    "gradient",
     "g2",
+    "gradient",
     "hessian",
-    "is_positive_definite",
     "is_jupyter",
     "is_module_available",
+    "is_positive_definite",
+    "make_with_signature",
+    "merge_signatures",
 )
 
 
@@ -96,7 +96,7 @@ class BasicView(abc.ABC):
 
     def __len__(self) -> int:
         """Get number of paramters."""
-        return self._minuit.npar  # type: ignore
+        return self._minuit.npar
 
     @abc.abstractmethod
     def _get(self, idx: int) -> Any:
@@ -139,7 +139,7 @@ class BasicView(abc.ABC):
 
     def __eq__(self, other: object) -> bool:
         """Return true if all values are equal."""
-        a, b = np.broadcast_arrays(self, other)  # type:ignore
+        a, b = np.broadcast_arrays(self, other)  # type: ignore[arg-type]
         return bool(np.all(a == b))
 
     def __repr__(self) -> str:
@@ -174,7 +174,7 @@ class ValueView(BasicView):
     """Array-like view of parameter values."""
 
     def _get(self, idx: int) -> float:
-        return self._minuit._last_state[idx].value  # type:ignore
+        return self._minuit._last_state[idx].value
 
     def _set(self, idx: int, value: float) -> None:
         self._minuit._last_state.set_value(idx, value)
@@ -184,7 +184,7 @@ class ErrorView(BasicView):
     """Array-like view of parameter errors."""
 
     def _get(self, idx: int) -> float:
-        return self._minuit._last_state[idx].error  # type:ignore
+        return self._minuit._last_state[idx].error
 
     def _set(self, idx: int, value: float) -> None:
         if value <= 0:
@@ -203,7 +203,7 @@ class FixedView(BasicView):
     """Array-like view of whether parameters are fixed."""
 
     def _get(self, idx: int) -> bool:
-        return self._minuit._last_state[idx].is_fixed  # type:ignore
+        return self._minuit._last_state[idx].is_fixed
 
     def _set(self, idx: int, value: bool) -> None:
         if value:
@@ -231,12 +231,13 @@ class LimitView(BasicView):
         )
 
     def _set(self, idx: int, value: UserBound) -> None:
+        # validate first, so that a rejected value leaves the old limits in place
+        low, high = _normalize_limit(value)
         state = self._minuit._last_state
         val = state[idx].value
         err = state[idx].error
         # changing limits is a cheap operation, start from clean state
         state.remove_limits(idx)
-        low, high = _normalize_limit(value)
         if low != -np.inf and high != np.inf:  # both must be set
             if low == high:
                 state.fix(idx)
@@ -312,7 +313,7 @@ class Matrix(np.ndarray):
     def __getitem__(  # type:ignore
         self,
         key: Key | tuple[Key, Key] | Iterable[Key] | NDArray,
-    ) -> NDArray:
+    ) -> Any:  # a number, vector, or matrix, depending on key
         """Get matrix element at key."""
         var2pos = self._var2pos
 
@@ -320,7 +321,7 @@ class Matrix(np.ndarray):
             if isinstance(key, str):
                 return var2pos[key]
             if isinstance(key, slice):
-                return slice(trafo(key.start), trafo(key.stop), key.step)  # type:ignore
+                return slice(trafo(key.start), trafo(key.stop), key.step)
             if isinstance(key, tuple):
                 return tuple(trafo(k) for k in key)
             return key
@@ -389,7 +390,7 @@ class Matrix(np.ndarray):
             tab.append([name] + [nums[n * i + j] for j in range(n)])
         return tab, names
 
-    def correlation(self):
+    def correlation(self) -> Matrix:
         """
         Compute and return correlation matrix.
 
@@ -459,15 +460,15 @@ class FMin:
     """
 
     __slots__ = (
-        "_src",
         "_algorithm",
-        "_has_parameters_at_limit",
-        "_nfcn",
-        "_ngrad",
-        "_ng2",
-        "_nhessian",
-        "_ndof",
         "_edm_goal",
+        "_has_parameters_at_limit",
+        "_ndof",
+        "_nfcn",
+        "_ng2",
+        "_ngrad",
+        "_nhessian",
+        "_src",
         "_time",
     )
 
@@ -479,7 +480,7 @@ class FMin:
         ngrad: int,
         ng2: int,
         nhessian: int,
-        ndof: int,
+        ndof: float,
         edm_goal: float,
         time: float,
     ):
@@ -520,7 +521,7 @@ class FMin:
         taking the difference between the predicted (based on gradient and Hessian)
         function value at the minimum and the actual value.
         """
-        return self._src.edm  # type:ignore
+        return self._src.edm
 
     @property
     def edm_goal(self) -> float:
@@ -534,7 +535,7 @@ class FMin:
     @property
     def fval(self) -> float:
         """Get cost function value at the minimum."""
-        return self._src.fval  # type:ignore
+        return self._src.fval
 
     @property
     def reduced_chi2(self) -> float:
@@ -617,7 +618,7 @@ class FMin:
         approximation has been returned instead of an accurate matrix computed by
         the Hesse method.
         """
-        return self._src.has_accurate_covar  # type:ignore
+        return self._src.has_accurate_covar
 
     @property
     def has_posdef_covar(self) -> bool:
@@ -645,7 +646,7 @@ class FMin:
                       else:
                           return value2
         """
-        return self._src.has_posdef_covar  # type:ignore
+        return self._src.has_posdef_covar
 
     @property
     def has_made_posdef_covar(self) -> bool:
@@ -661,12 +662,12 @@ class FMin:
         Minuit forced the matrix to be positive definite, the parameter uncertainties
         are false, see :attr:`has_posdef_covar` for more details.
         """
-        return self._src.has_made_posdef_covar  # type:ignore
+        return self._src.has_made_posdef_covar
 
     @property
     def hesse_failed(self) -> bool:
         """Return whether the last call to Hesse failed."""
-        return self._src.hesse_failed  # type:ignore
+        return self._src.hesse_failed
 
     @property
     def has_covariance(self) -> bool:
@@ -676,7 +677,7 @@ class FMin:
         This is false if the Simplex minimization algorithm was used instead of
         Migrad, in which no approximation to the Hessian is computed.
         """
-        return self._src.has_covariance  # type:ignore
+        return self._src.has_covariance
 
     @property
     def is_above_max_edm(self) -> bool:
@@ -685,7 +686,7 @@ class FMin:
 
         Returns True, if the fit did not converge; otherwise returns False.
         """
-        return self._src.is_above_max_edm  # type:ignore
+        return self._src.is_above_max_edm
 
     @property
     def has_reached_call_limit(self) -> bool:
@@ -695,12 +696,12 @@ class FMin:
         Returns True true, the fit was stopped before convergence was reached;
         otherwise returns False.
         """
-        return self._src.has_reached_call_limit  # type:ignore
+        return self._src.has_reached_call_limit
 
     @property
     def errordef(self) -> float:
         """Equal to the value of :attr:`iminuit.Minuit.errordef` when Migrad ran."""
-        return self._src.errordef  # type:ignore
+        return self._src.errordef
 
     @property
     def time(self) -> float:
@@ -716,8 +717,8 @@ class FMin:
             a = getattr(a, k)
             b = getattr(b, k)
             if isinstance(a, float) and np.isnan(a):
-                return np.isnan(b)  # type:ignore
-            return a == b  # type:ignore
+                return isinstance(b, float) and np.isnan(b)
+            return a == b
 
         return all(relaxed_equal(k, self, other) for k in self.__slots__)
 
@@ -734,10 +735,10 @@ class FMin:
 
     def __str__(self) -> str:
         """Get user-friendly text representation."""
-        return _repr_text.fmin(self)  # type:ignore
+        return _repr_text.fmin(self)
 
     def _repr_html_(self) -> str:
-        return _repr_html.fmin(self)  # type:ignore
+        return _repr_html.fmin(self)
 
     def _repr_pretty_(self, p: Any, cycle: bool) -> None:
         if cycle:
@@ -768,23 +769,23 @@ class Param:
         return "Param(" + ", ".join(pairs) + ")"
 
     @property
-    def has_limits(self):
+    def has_limits(self) -> bool:
         """Query whether the parameter has an lower or upper limit."""
         return self.has_lower_limit or self.has_upper_limit
 
     @property
-    def has_lower_limit(self):
+    def has_lower_limit(self) -> bool:
         """Query whether parameter has a lower limit."""
         return self.lower_limit is not None
 
     @property
-    def has_upper_limit(self):
+    def has_upper_limit(self) -> bool:
         """Query whether parameter has an upper limit."""
         return self.upper_limit is not None
 
     def __str__(self) -> str:
         """Get user-friendly text representation."""
-        return _repr_text.params([self])  # type:ignore
+        return _repr_text.params([self])
 
     def _repr_pretty_(self, p: Any, cycle: bool) -> None:
         if cycle:
@@ -953,10 +954,10 @@ class MError:
 
     def __str__(self) -> str:
         """Get user-friendly text representation."""
-        return _repr_text.merrors({None: self})  # type:ignore
+        return _repr_text.merrors({None: self})
 
     def _repr_html_(self) -> str:
-        return _repr_html.merrors({None: self})  # type:ignore
+        return _repr_html.merrors({None: self})
 
     def _repr_pretty_(self, p: Any, cycle: bool) -> None:
         if cycle:
@@ -965,7 +966,7 @@ class MError:
             p.text(str(self))
 
 
-class MErrors(OrderedDict):
+class MErrors(dict[str, MError]):
     """Dict-like map from parameter name to Minos result object."""
 
     __slots__ = ()
@@ -1003,11 +1004,12 @@ class MErrors(OrderedDict):
                 index += len(self)
             if index < 0 or index >= len(self):
                 raise IndexError("index out of range")
-            for i, k in enumerate(self):
-                if i == index:
-                    key = k
-                    break
-        return OrderedDict.__getitem__(self, key)
+            key = next(itertools.islice(self, index, None))
+        return super().__getitem__(key)
+
+    def copy(self) -> MErrors:
+        """Return a shallow copy."""
+        return MErrors(self)
 
 
 class _Timer:
@@ -1399,7 +1401,7 @@ def _get_limit(
         # have a lot of problems, see https://peps.python.org/pep-0649.
         try:
             annotation = eval(annotation, None, typing.__dict__)
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             # We ignore annotations that cannot be evaluated to fix issue #846.
             # I cannot replicate here what inspect.signature(..., eval_str=True) does.
             # I need a dict with the global objects at the call site of describe, but
@@ -1536,12 +1538,14 @@ class ProgressBar:
 
     value: int = 0
     max_value: int
+    _update: Callable[[float], object]
+    _finish: Callable[[], object]
 
-    def _update(self, fraction):
+    def _write_update(self, fraction: float) -> None:
         self._out.write(f"\r{100 * fraction:.0f} %")
         self._out.flush()
 
-    def _finish(self):
+    def _write_finish(self) -> None:
         self._out.write("\r     ")
         self._out.flush()
 
@@ -1556,6 +1560,8 @@ class ProgressBar:
         """
         self.max_value = max_value
         self._out = sys.stdout
+        self._update = self._write_update
+        self._finish = self._write_finish
 
         try:
             with warnings.catch_warnings():

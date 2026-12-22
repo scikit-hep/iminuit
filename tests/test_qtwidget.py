@@ -1,7 +1,6 @@
 import pytest
 from iminuit import Minuit
 from numpy.testing import assert_allclose
-import contextlib
 import subprocess
 import sys
 
@@ -20,27 +19,9 @@ def qtinteractive(qtbot, m, plot=None, raise_on_exception=False, **kwargs):
     return w
 
 
-def test_interactive_pyside6(qtbot):
+def test_interactive_pyside6(qtbot, plot, visualized_cost):
     def cost(a, b):
         return a**2 + b**2
-
-    class Plot:
-        def __init__(self):
-            self.called = False
-            self.raises = False
-
-        def __call__(self, args):
-            self.called = True
-            if self.raises:
-                raise ValueError("foo")
-
-        @contextlib.contextmanager
-        def assert_call(self):
-            self.called = False
-            yield
-            assert self.called
-
-    plot = Plot()
 
     m = Minuit(cost, 1, 1)
 
@@ -94,15 +75,7 @@ def test_interactive_pyside6(qtbot):
     assert_allclose(m.limits["a"], (-1, 0), atol=1e-5)
     assert_allclose(m.values, (0, 0), atol=1e-5)
 
-    class Cost:
-        def visualize(self, args):
-            return plot(args)
-
-        def __call__(self, a, b):
-            return (a - 100) ** 2 + (b + 100) ** 2
-
-    c = Cost()
-    m = Minuit(c, 0, 0)
+    m = Minuit(visualized_cost, 0, 0)
     with plot.assert_call():
         mw = qtinteractive(qtbot, m, raise_on_exception=True)
 
@@ -134,17 +107,10 @@ def test_interactive_pyside6_raises(qtbot):
     assert plt.get_fignums() == fignums
 
 
-def test_interactive_pyside6_with_array_func(qtbot):
+def test_interactive_pyside6_with_array_func(qtbot, trace_args):
     def cost(par):
         return par[0] ** 2 + (par[1] / 2) ** 2
 
-    class TraceArgs:
-        nargs = 0
-
-        def __call__(self, par):
-            self.nargs = len(par)
-
-    trace_args = TraceArgs()
     m = Minuit(cost, (1, 2))
 
     qtinteractive(qtbot, m, trace_args)
@@ -173,6 +139,7 @@ def test_import_in_fresh_process():
         [sys.executable, "-c", "import iminuit.qtwidget"],
         capture_output=True,
         text=True,
+        check=False,
     )
     assert result.returncode == 0, result.stderr
 
@@ -204,23 +171,11 @@ def test_interactive_pyside6_fix_fit_exclusive(qtbot):
     assert list(m.fixed) == [True, False]
 
 
-def test_interactive_pyside6_fixed_restored_on_error(qtbot):
-    class Cost:
-        raises = False
-
-        def visualize(self, args):
-            pass
-
-        def __call__(self, a, b):
-            if self.raises:
-                raise ValueError("foo")
-            return a**2 + b**2
-
-    c = Cost()
-    m = Minuit(c, 1, 1)
+def test_interactive_pyside6_fixed_restored_on_error(qtbot, raising_cost):
+    m = Minuit(raising_cost, 1, 1)
     mw = qtinteractive(qtbot, m, raise_on_exception=True)
 
-    c.raises = True
+    raising_cost.raises = True
     with qtbot.capture_exceptions() as exceptions:
         mw.parameters[1].fit.click()
     assert len(exceptions) == 1

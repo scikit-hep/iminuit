@@ -99,11 +99,18 @@ from .util import (
     _detect_log_spacing,
     is_positive_definite,
 )
-from .typing import Model, ModelGradient, LossFunction
+from .typing import (
+    ExtendedModel,
+    ExtendedModelGradient,
+    LossFunction,
+    Model,
+    ModelGradient,
+)
 import numpy as np
 from numpy.typing import NDArray, ArrayLike
 from collections.abc import Sequence as ABCSequence
 import abc
+import math
 from typing import (
     Any,
     cast,
@@ -114,22 +121,22 @@ import warnings
 __all__ = [
     "CHISQUARE",
     "NEGATIVE_LOG_LIKELIHOOD",
+    "BinnedNLL",
+    "Constant",
+    "Cost",
+    "CostSum",
+    "ExtendedBinnedNLL",
+    "ExtendedUnbinnedNLL",
+    "LeastSquares",
+    "NormalConstraint",
+    "Template",
+    "UnbinnedNLL",
     "chi2",
     "multinomial_chi2",
     "poisson_chi2",
-    "template_chi2_jsc",
     "template_chi2_da",
+    "template_chi2_jsc",
     "template_nll_asy",
-    "Cost",
-    "CostSum",
-    "Constant",
-    "BinnedNLL",
-    "UnbinnedNLL",
-    "ExtendedBinnedNLL",
-    "ExtendedUnbinnedNLL",
-    "Template",
-    "LeastSquares",
-    "NormalConstraint",
 ]
 
 
@@ -213,7 +220,8 @@ def chi2(y: ArrayLike, ye: ArrayLike, ym: ArrayLike) -> float:
         Value of cost function.
     """
     y, ye, ym = np.atleast_1d(y, ye, ym)
-    assert y.ndim == 1
+    if y.ndim != 1:
+        raise ValueError(f"y must be one-dimensional, but has {y.ndim} dimensions")
     return np.sum(_z_squared(y, ye, ym))
 
 
@@ -568,7 +576,7 @@ class Cost(abc.ABC):
     _verbose: int
 
     @property
-    def errordef(self):
+    def errordef(self) -> float:
         """
         For internal use.
 
@@ -580,7 +588,7 @@ class Cost(abc.ABC):
         return CHISQUARE
 
     @property
-    def ndata(self):
+    def ndata(self) -> float:
         """
         Return number of points in least-squares fits or bins in a binned fit.
 
@@ -590,15 +598,15 @@ class Cost(abc.ABC):
         return self._ndata()
 
     @property
-    def npar(self):
+    def npar(self) -> int:
         """Return total number of model parameters."""
         return len(self._parameters)
 
     @abc.abstractmethod
-    def _ndata(self): ...  # pragma: no cover
+    def _ndata(self) -> float: ...  # pragma: no cover
 
     @property
-    def verbose(self):
+    def verbose(self) -> int:
         """
         Access verbosity level.
 
@@ -696,7 +704,7 @@ class Constant(Cost):
     constant that brings the value closer to zero may improve the numerical stability.
     """
 
-    __slots__ = "value"
+    __slots__ = ("value",)
 
     def __init__(self, value: float):
         """Initialize constant with a value."""
@@ -713,7 +721,7 @@ class Constant(Cost):
         return np.zeros(0)
 
     @staticmethod
-    def _has_grad():
+    def _has_grad() -> bool:
         return True
 
 
@@ -802,7 +810,7 @@ class CostSum(Cost, ABCSequence):
         self,
         args: Sequence[float],
         component_kwargs: dict[int, dict[str, Any]] | None = None,
-    ):
+    ) -> None:
         """
         Visualize data and model agreement (requires matplotlib).
 
@@ -961,15 +969,19 @@ class UnbinnedCost(MaskedCost):
     :meta private:
     """
 
-    __slots__ = "_model", "_model_grad", "_log"
+    __slots__ = "_log", "_model", "_model_grad"
+
+    # The subclasses give the exact callback types in their signatures.
+    _model: Callable[..., Any]
+    _model_grad: Callable[..., Any] | None
 
     def __init__(
         self,
         data,
-        model: Model,
+        model: Model | ExtendedModel,
         verbose: int,
         log: bool,
-        grad: ModelGradient | None,
+        grad: ModelGradient | ExtendedModelGradient | None,
         name: Sequence[str] | None,
     ):
         """For internal use."""
@@ -982,13 +994,13 @@ class UnbinnedCost(MaskedCost):
 
     @property
     @abc.abstractmethod
-    def pdf(self):
+    def pdf(self) -> Callable[..., NDArray]:
         """Get probability density model."""
         ...  # pragma: no cover
 
     @property
     @abc.abstractmethod
-    def scaled_pdf(self):
+    def scaled_pdf(self) -> Callable[..., NDArray]:
         """Get number density model."""
         ...  # pragma: no cover
 
@@ -1119,14 +1131,14 @@ class UnbinnedNLL(UnbinnedCost):
     __slots__ = ()
 
     @property
-    def pdf(self):
+    def pdf(self) -> Model:
         """Get probability density model."""
         if self._log:
             return lambda *args: np.exp(self._model(*args))
         return self._model
 
     @property
-    def scaled_pdf(self):
+    def scaled_pdf(self) -> Model:
         """Get number density model."""
         # number of data points: for multivariate data of shape (D, N) this
         # is N, the last axis; for 1D data of shape (N,) it is also N
@@ -1224,7 +1236,7 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
     __slots__ = ()
 
     @property
-    def pdf(self):
+    def pdf(self) -> Model:
         """Get probability density model."""
         if self._log:
 
@@ -1241,7 +1253,7 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
         return fn
 
     @property
-    def scaled_pdf(self):
+    def scaled_pdf(self) -> Model:
         """Get density model."""
         if self._log:
             return lambda *args: np.exp(self._model(*args)[1])
@@ -1250,11 +1262,11 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
     def __init__(
         self,
         data: ArrayLike,
-        scaled_pdf: Model,
+        scaled_pdf: ExtendedModel,
         *,
         verbose: int = 0,
         log: bool = False,
-        grad: ModelGradient | None = None,
+        grad: ExtendedModelGradient | None = None,
         name: Sequence[str] | None = None,
     ):
         """
@@ -1399,7 +1411,7 @@ class BinnedCost(MaskedCostWithPulls):
     :meta private:
     """
 
-    __slots__ = "_xe", "_ndim", "_bohm_zech_n", "_bohm_zech_s"
+    __slots__ = "_bohm_zech_n", "_bohm_zech_s", "_ndim", "_xe"
 
     _xe: NDArray | tuple[NDArray, ...]
     _ndim: int
@@ -1505,8 +1517,8 @@ class BinnedCost(MaskedCostWithPulls):
             xe = np.arange(len(n) + 1) - 0.5
             cx = np.arange(len(n)).astype(float)
         else:
-            xe = self.xe
-            cx = 0.5 * (xe[1:] + xe[:-1])  # type: ignore
+            xe = cast(NDArray, self.xe)  # one-dimensional here
+            cx = 0.5 * (xe[1:] + xe[:-1])
         plt.errorbar(cx, n, ne, fmt="ok")
         plt.stairs(mu, xe, fill=True, color="C0")
 
@@ -1604,14 +1616,14 @@ class BinnedCostWithModel(BinnedCost):
     """
 
     __slots__ = (
-        "_xe_shape",
         "_model",
+        "_model_dx",
+        "_model_grad",
+        "_model_len",
         "_model_xe",
         "_model_xm",
-        "_model_dx",
-        "_model_len",
-        "_model_grad",
         "_pred_impl",
+        "_xe_shape",
     )
 
     _model_xe: np.ndarray
@@ -1669,7 +1681,7 @@ class BinnedCostWithModel(BinnedCost):
                     "multidimensional histograms"
                 )
 
-        self._model_len = np.prod(self._xe_shape)
+        self._model_len = math.prod(self._xe_shape)
 
     def _pred(self, args: Sequence[float]) -> NDArray:
         return self._pred_impl(args)
@@ -1772,7 +1784,7 @@ class Template(BinnedCost):
     .. [6] Langenbruch, Eur.Phys.J.C 82 (2022) 5, 393
     """
 
-    __slots__ = "_model_data", "_model_xe", "_xe_shape", "_impl", "_model_len"
+    __slots__ = "_impl", "_model_data", "_model_len", "_model_xe", "_xe_shape"
 
     _model_data: list[tuple[NDArray, NDArray] | tuple[Model, float]]
     _model_xe: np.ndarray
@@ -1876,7 +1888,6 @@ class Template(BinnedCost):
         known_methods = {
             "jsc": template_chi2_jsc,
             "asy": template_nll_asy,
-            "hpd": template_chi2_da,
             "da": template_chi2_da,
         }
         try:
@@ -1885,13 +1896,6 @@ class Template(BinnedCost):
             raise ValueError(
                 f"method {method} is not understood, allowed values: {known_methods}"
             ) from None
-
-        if method == "hpd":
-            warnings.warn(
-                "key 'hpd' is deprecated, please use 'da' instead",
-                category=FutureWarning,
-                stacklevel=2,
-            )
 
         super().__init__(annotated, n, xe, verbose)
 
@@ -1903,7 +1907,7 @@ class Template(BinnedCost):
             self._model_xe = np.vstack(
                 [x.flatten() for x in np.meshgrid(*self.xe, indexing="ij")]
             )
-        self._model_len = np.prod(self._xe_shape)
+        self._model_len = math.prod(self._xe_shape)
 
     def _pred(self, args: Sequence[float]) -> tuple[NDArray, NDArray]:
         mu = np.zeros(self._data.shape[: self._ndim])
@@ -1951,19 +1955,36 @@ class Template(BinnedCost):
         else:
             dmu, dvar = _template_chi2_grad(n[ma], mu[ma], mu_var[ma], self._impl)
 
+        # Empty bins with zero expectation contribute the right derivative. There,
+        # mu**2 / mu_var has the finite limit t**2 / t2 for the yield that varies.
+        # Bins with n > 0 are skipped, since the cost is not continuous there.
+        zero = (mu == 0) & (n == 0)
+        has_zero = np.any(zero)
+
         # Each yield contributes a * t to mu and a**2 * t2 to its variance.
         templates = cast("list[tuple[NDArray, NDArray]]", self._model_data)
         grad = np.empty(len(args))
         for i, (t, t2) in enumerate(templates):
             _, t, t2 = self._transformed2(t, t2)
             grad[i] = np.sum(dmu * t[ma] + 2 * args[i] * dvar * t2[ma])
+            if has_zero:
+                tz = t[zero]
+                if self._impl is template_nll_asy:
+                    t2z = t2[zero]
+                    grad[i] += np.sum(
+                        tz + np.divide(t2z, tz, out=np.zeros_like(t2z), where=tz > 0)
+                    )
+                else:
+                    grad[i] += 2 * np.sum(tz)
         return grad
 
     def _has_grad(self) -> bool:
-        # Negative counts can give a non-positive profiled Poisson mean.
+        # Negative counts can give a non-positive profiled Poisson mean. Minuit selects
+        # the gradient once, so this must not depend on the mask.
+        n = self._data if self._bohm_zech_s is None else self._data[..., 0]
         return all(
             isinstance(t, np.ndarray) for t, _ in self._model_data
-        ) and not np.any(self._bohm_zech_n < 0)
+        ) and not np.any(n < 0)
 
     def _errordef(self) -> float:
         return NEGATIVE_LOG_LIKELIHOOD if self._impl is template_nll_asy else CHISQUARE
@@ -1997,7 +2018,7 @@ class Template(BinnedCost):
         from matplotlib import pyplot as plt
 
         n, ne = self._n_err()
-        mu, mue = self.prediction(args)  # type: ignore
+        mu, mue = self.prediction(args)
 
         # see implementation notes in BinnedCost.visualize
         if self._ndim > 1:
@@ -2008,8 +2029,8 @@ class Template(BinnedCost):
             xe = np.arange(len(n) + 1) - 0.5
             cx = np.arange(len(n)).astype(float)
         else:
-            xe = self.xe
-            cx = 0.5 * (xe[1:] + xe[:-1])  # type: ignore
+            xe = cast(NDArray, self.xe)  # one-dimensional here
+            cx = 0.5 * (xe[1:] + xe[:-1])
 
         plt.errorbar(cx, n, ne, fmt="ok")
 
@@ -2049,7 +2070,7 @@ class BinnedNLL(BinnedCostWithModel):
     __slots__ = ("_chi2",)
 
     @property
-    def cdf(self):
+    def cdf(self) -> Model:
         """Get cumulative density function."""
         return self._model
 
@@ -2182,7 +2203,7 @@ class ExtendedBinnedNLL(BinnedCostWithModel):
     __slots__ = ()
 
     @property
-    def scaled_cdf(self):
+    def scaled_cdf(self) -> Model:
         """Get integrated density model."""
         return self._model
 
@@ -2271,7 +2292,7 @@ class LeastSquares(MaskedCostWithPulls):
     :meth:`__init__` for details on how to use a multivariate model.
     """
 
-    __slots__ = "_loss", "_cost", "_cost_grad", "_model", "_model_grad", "_ndim"
+    __slots__ = "_cost", "_cost_grad", "_loss", "_model", "_model_grad", "_ndim"
 
     _loss: str | LossFunction
     _cost: Callable[[ArrayLike, ArrayLike, ArrayLike], float]
@@ -2281,12 +2302,12 @@ class LeastSquares(MaskedCostWithPulls):
     _ndim: int
 
     @property
-    def x(self):
+    def x(self) -> NDArray:
         """Get explanatory variables."""
         return self._x_columns(self.data)
 
     @x.setter
-    def x(self, value):
+    def x(self, value: ArrayLike):
         if self._ndim == 1:
             self.data[:, 0] = _norm(value)
         else:
@@ -2294,27 +2315,27 @@ class LeastSquares(MaskedCostWithPulls):
         self._update_cache()
 
     @property
-    def y(self):
+    def y(self) -> NDArray:
         """Get samples."""
         return self.data[:, self._ndim]
 
     @y.setter
-    def y(self, value):
+    def y(self, value: ArrayLike):
         self.data[:, self._ndim] = _norm(value)
         self._update_cache()
 
     @property
-    def yerror(self):
+    def yerror(self) -> NDArray:
         """Get sample uncertainties."""
         return self.data[:, self._ndim + 1]
 
     @yerror.setter
-    def yerror(self, value):
+    def yerror(self, value: ArrayLike):
         self.data[:, self._ndim + 1] = _norm(value)
         self._update_cache()
 
     @property
-    def model(self):
+    def model(self) -> Model:
         """Get model of the form y = f(x, par0, [par1, ...])."""
         if len(self._parameters) == 1:
             return lambda x, *args: (
@@ -2324,7 +2345,7 @@ class LeastSquares(MaskedCostWithPulls):
             return self._model
 
     @property
-    def loss(self):
+    def loss(self) -> str | LossFunction:
         """Get loss function."""
         return self._loss
 
@@ -2341,9 +2362,7 @@ class LeastSquares(MaskedCostWithPulls):
             else:
                 raise ValueError(f"unknown loss {loss!r}")
         elif isinstance(loss, LossFunction):
-            self._cost = lambda y, ye, ym: np.sum(
-                loss(_z_squared(y, ye, ym))  # type:ignore
-            )
+            self._cost = lambda y, ye, ym: np.sum(loss(_z_squared(y, ye, ym)))
             self._cost_grad = None
         else:
             raise ValueError("loss must be str or LossFunction")
@@ -2547,7 +2566,7 @@ class NormalConstraint(Cost):
     result.
     """
 
-    __slots__ = "_expected", "_cov", "_covinv"
+    __slots__ = "_cov", "_covinv", "_expected"
 
     def __init__(
         self,
@@ -2591,7 +2610,7 @@ class NormalConstraint(Cost):
         super().__init__({k: None for k in tp_args}, False)
 
     @property
-    def covariance(self):
+    def covariance(self) -> NDArray:
         """
         Get expected covariance of parameters.
 
@@ -2600,7 +2619,7 @@ class NormalConstraint(Cost):
         return self._cov
 
     @covariance.setter
-    def covariance(self, value):
+    def covariance(self, value: ArrayLike):
         value = _norm(value)
         if value.ndim == 1:
             value = np.broadcast_to(value, self._expected.shape)
@@ -2621,12 +2640,12 @@ class NormalConstraint(Cost):
         self._covinv = covinv
 
     @property
-    def value(self):
+    def value(self) -> NDArray:
         """Get expected parameter values."""
         return self._expected
 
     @value.setter
-    def value(self, value):
+    def value(self, value: ArrayLike):
         self._expected[:] = value
 
     def _value(self, args: Sequence[float]) -> float:
@@ -2647,7 +2666,7 @@ class NormalConstraint(Cost):
     def _ndata(self):
         return len(self._expected)
 
-    def visualize(self, args: ArrayLike):
+    def visualize(self, args: ArrayLike) -> None:
         """
         Visualize data and model agreement (requires matplotlib).
 
@@ -2671,13 +2690,11 @@ class NormalConstraint(Cost):
 
         n = len(par)
 
-        i = 0
         max_pull = 0
-        for v, e, a in zip(val, err, args, strict=False):
+        for i, (v, e, a) in enumerate(zip(val, err, args, strict=False)):
             pull = (a - v) / e
             max_pull = max(abs(pull), max_pull)
             plt.errorbar(pull, -i, 0, 1, fmt="o", color="C0")
-            i += 1
         plt.axvline(0, color="k")
         plt.xlim(-max_pull - 1.1, max_pull + 1.1)
         yaxis = plt.gca().yaxis
@@ -2727,12 +2744,22 @@ def _shape_from_xe(xe):
     return (len(xe) - 1,)
 
 
-def _model_parameters(model, name):
+def _model_parameters(
+    model: Callable, name: Sequence[str] | None
+) -> dict[str, tuple[float, float] | None]:
     # strip first argument from model
     ann = describe(model, annotations=True)
+    if not ann:
+        # for example, a model with the signature f(*args)
+        if not name:
+            raise ValueError(
+                "cannot detect the parameters of the model from its signature, "
+                "which should have the form f(x, par0, [par1, ...])"
+            )
+        return dict.fromkeys(name)
     args = iter(ann)
     next(args)
-    params = {k: ann[k] for k in args}
+    params: dict[str, tuple[float, float] | None] = {k: ann[k] for k in args}
     if name:
         if len(params) == len(name):
             params = {n: att for (n, att) in zip(name, params.values(), strict=False)}
@@ -2741,24 +2768,3 @@ def _model_parameters(model, name):
         else:
             params = {n: None for n in name}
     return params
-
-
-_deprecated_content = {
-    "BarlowBeestonLite": ("Template", Template),
-    "barlow_beeston_lite_chi2_jsc": ("template_chi2_jsc", template_chi2_jsc),
-    "barlow_beeston_lite_chi2_hpd": ("template_chi2_da", template_chi2_da),
-    "multinominal_chi2": ("multinomial_chi2", multinomial_chi2),
-}
-
-
-def __getattr__(name: str) -> Any:
-    if name in _deprecated_content:
-        new_name, obj = _deprecated_content[name]
-        warnings.warn(
-            f"{name} was renamed to {new_name}, please import {new_name} instead",
-            FutureWarning,
-            stacklevel=2,
-        )
-        return obj
-
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

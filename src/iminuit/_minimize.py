@@ -90,7 +90,6 @@ def minimize(
         return f
 
     wrapped_fun = wrapped(fun, args, callback)
-    wrapped_fun.errordef = 0.5  # so that hesse is really second derivative
 
     if bool(jac):
         if not callable(jac):
@@ -100,6 +99,7 @@ def minimize(
         wrapped_grad = None
 
     m = Minuit(wrapped_fun, x0, grad=wrapped_grad)
+    m.errordef = 0.5  # so that hesse is really second derivative
     if bounds is not None:
         if isinstance(bounds, Bounds):
             # scipy.optimize.Bounds allows scalar lb/ub, which broadcast over all
@@ -153,6 +153,7 @@ def minimize(
     else:
         message = "Optimization failed."
         fmin = m.fmin
+        assert fmin is not None  # set by migrad or simplex above
         if fmin.has_reached_call_limit:
             message += " Call limit was reached."
         if fmin.is_above_max_edm:

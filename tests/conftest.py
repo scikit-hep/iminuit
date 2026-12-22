@@ -72,3 +72,71 @@ def hide_modules():
     ``reload`` are imported afresh there. Afterwards everything is as before.
     """
     return _hide_modules
+
+
+class _Plot:
+    def __init__(self):
+        self.n = 0
+        self.raises = False
+
+    def __call__(self, args):
+        self.n += 1
+        if self.raises:
+            raise ValueError("foo")
+
+    @contextlib.contextmanager
+    def assert_call(self, n=1):
+        self.n = 0
+        yield
+        assert self.n == n
+
+
+class _TraceArgs:
+    nargs = 0
+
+    def __call__(self, par):
+        self.nargs = len(par)
+
+
+class _RaisingCost:
+    raises = False
+
+    def visualize(self, args):
+        pass
+
+    def __call__(self, a, b):
+        if self.raises:
+            raise ValueError("foo")
+        return a**2 + b**2
+
+
+@pytest.fixture
+def plot():
+    """Return a plot function that counts its calls."""
+    return _Plot()
+
+
+@pytest.fixture
+def trace_args():
+    """Return a plot function that records the number of parameters."""
+    return _TraceArgs()
+
+
+@pytest.fixture
+def raising_cost():
+    """Return a cost function that raises when its ``raises`` attribute is set."""
+    return _RaisingCost()
+
+
+@pytest.fixture
+def visualized_cost(plot):
+    """Return a cost function whose visualize method calls the ``plot`` fixture."""
+
+    class Cost:
+        def visualize(self, args):
+            return plot(args)
+
+        def __call__(self, a, b):
+            return (a - 100) ** 2 + (b + 100) ** 2
+
+    return Cost()

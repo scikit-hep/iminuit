@@ -41,7 +41,7 @@ def make_widget(
     kwargs: dict[str, Any],
     raise_on_exception: bool,
     run_event_loop: bool = True,
-):
+) -> Any:
     """Make interactive fitting widget."""
     original_values = minuit.values[:]
     original_limits = minuit.limits[:]
@@ -276,7 +276,9 @@ def make_widget(
             button_layout.addWidget(self.reset_button)
             self.algo_choice = QtWidgets.QComboBox(parent=button_group)
             self.algo_choice.setEditable(True)
-            self.algo_choice.lineEdit().setReadOnly(True)
+            line_edit = self.algo_choice.lineEdit()
+            if line_edit is not None:  # always true for an editable combo box
+                line_edit.setReadOnly(True)
             self.algo_choice.addItems(["Migrad", "Scipy", "Simplex"])
             button_layout.addWidget(self.algo_choice)
             return button_group
@@ -284,7 +286,7 @@ def make_widget(
         def make_parameter_scroll_area(self):
             par_scroll_area = QtWidgets.QScrollArea(parent=self)
             par_scroll_area.setContentsMargins(0, 0, 0, 0)
-            par_scroll_area.setFrameShape(QtWidgets.QFrame.NoFrame)
+            par_scroll_area.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
             par_scroll_area.setWidgetResizable(True)
             par_scroll_area.setSizePolicy(
                 QtWidgets.QSizePolicy.Policy.Minimum,
@@ -308,7 +310,7 @@ def make_widget(
                 with warnings.catch_warnings():
                     fig_size = plt.gcf().get_size_inches()
                     minuit.visualize(plot, **kwargs)
-                    plt.gcf().set_size_inches(fig_size)
+                    plt.gcf().set_size_inches(*fig_size)
             except Exception:
                 if raise_on_exception:
                     raise

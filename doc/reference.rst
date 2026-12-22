@@ -39,7 +39,7 @@ Main interface
     :members:
     :undoc-members:
 
-Scipy-like interface
+SciPy-like interface
 --------------------
 
 .. autofunction:: minimize

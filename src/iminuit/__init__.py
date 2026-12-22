@@ -33,4 +33,4 @@ from iminuit._minimize import minimize
 from iminuit.util import describe
 from iminuit._version import version as __version__
 
-__all__ = ["Minuit", "minimize", "describe", "__version__"]
+__all__ = ["Minuit", "__version__", "describe", "minimize"]

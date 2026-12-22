@@ -1,26 +1,10 @@
 #include "pybind11.hpp"
 #include <Minuit2/MnUserTransformation.h>
-#include <type_traits>
 
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
 
-static_assert(std::is_standard_layout<MnUserTransformation>(), "");
-
-// We cannot define this struct inside the body of the lambda,
-// MSVC will crash if we do
-struct Layout {
-  MnMachinePrecision fPrecision;
-
-  std::vector<MinuitParameter> fParameters;
-  std::vector<unsigned int> fExtOfInt;
-
-  SinParameterTransformation fDoubleLimTrafo;
-  SqrtUpParameterTransformation fUpperLimTrafo;
-  SqrtLowParameterTransformation fLowerLimTrafo;
-
-  mutable std::vector<double> fCache;
-};
+namespace {
 
 int size(const MnUserTransformation& self) {
   return static_cast<int>(self.Parameters().size());
@@ -49,7 +33,37 @@ const auto& getitem(const MnUserTransformation& self, int i) {
   return self.Parameter(ext_index(self, i));
 }
 
-void bind_usertransformation(py::module m) {
+// Add a copy of the parameter. Its value differs from the initial value if the user
+// set a value outside of the limits, because only the former is clipped.
+void add(MnUserTransformation& self, const MinuitParameter& p, double initial) {
+  const auto i = static_cast<unsigned>(self.Parameters().size());
+  if (p.IsConst())
+    self.Add(p.GetName(), p.Value());
+  else
+    self.Add(p.GetName(), p.Value(), p.Error());
+  self.SetError(i, p.Error());
+
+  if (initial < p.Value())
+    self.SetLowerLimit(i, p.Value());
+  else if (initial > p.Value())
+    self.SetUpperLimit(i, p.Value());
+  self.SetValue(i, initial);
+
+  if (p.HasLowerLimit() && p.HasUpperLimit())
+    self.SetLimits(i, p.LowerLimit(), p.UpperLimit());
+  else if (p.HasLowerLimit())
+    self.SetLowerLimit(i, p.LowerLimit());
+  else if (p.HasUpperLimit())
+    self.SetUpperLimit(i, p.UpperLimit());
+  else
+    self.RemoveLimits(i);
+
+  if (p.IsFixed()) self.Fix(i);
+}
+
+} // namespace
+
+void bind_usertransformation(py::module_& m) {
   py::class_<MnUserTransformation>(m, "MnUserTransformation")
 
       .def(py::init<>())
@@ -78,9 +92,11 @@ void bind_usertransformation(py::module m) {
 
       .def(py::pickle(
           [](const MnUserTransformation& self) {
-            const auto d = reinterpret_cast<const Layout*>(&self);
-            return py::make_tuple(self.Precision().Eps(), self.Parameters(),
-                                  d->fExtOfInt, self.InitialParValues());
+            std::vector<unsigned> ext_of_int;
+            for (unsigned i = 0; i < self.VariableParameters(); ++i)
+              ext_of_int.push_back(self.ExtOfInt(i));
+            return py::make_tuple(self.Precision().Eps(), self.Parameters(), ext_of_int,
+                                  self.InitialParValues());
           },
           [](py::tuple tp) {
             if (tp.size() != 4)
@@ -89,11 +105,12 @@ void bind_usertransformation(py::module m) {
             MnUserTransformation tr;
             tr.SetPrecision(tp[0].cast<double>());
 
-            // evil workaround, will segfault or cause UB if source layout changes
-            auto d = reinterpret_cast<Layout*>(&tr);
-            d->fParameters = tp[1].cast<std::vector<MinuitParameter>>();
-            d->fExtOfInt = tp[2].cast<std::vector<unsigned>>();
-            d->fCache = tp[3].cast<std::vector<double>>();
+            const auto pars = tp[1].cast<std::vector<MinuitParameter>>();
+            const auto initial = tp[3].cast<std::vector<double>>();
+            for (unsigned i = 0; i < pars.size(); ++i) add(tr, pars[i], initial.at(i));
+
+            // the variable parameters
+            for (auto i : tp[2].cast<std::vector<unsigned>>()) tr.Release(i);
             return tr;
           }))
 

@@ -1,0 +1,33 @@
+# Differences between src/iminuit/_core.pyi and the compiled module that are expected.
+# Checked in CI with: python -m mypy.stubtest iminuit._core --mypy-config-file pyproject.toml --allowlist .ci/stubtest-allowlist.txt
+
+# pybind11-stubgen writes __all__, the module has none
+iminuit._core.__all__
+
+# classes made by pybind11 have the metaclass pybind11_type
+iminuit._core.FCN
+iminuit._core.FCNBase
+iminuit._core.FunctionMinimum
+iminuit._core.MinimumState
+iminuit._core.MinosError
+iminuit._core.MinuitParameter
+iminuit._core.MnApplication
+iminuit._core.MnContours
+iminuit._core.MnHesse
+iminuit._core.MnMachinePrecision
+iminuit._core.MnMigrad
+iminuit._core.MnMinos
+iminuit._core.MnPrint
+iminuit._core.MnScan
+iminuit._core.MnSimplex
+iminuit._core.MnStrategy
+iminuit._core.MnUserCovariance
+iminuit._core.MnUserParameterState
+iminuit._core.MnUserTransformation
+iminuit._core._MnStrategyBase
+
+# no constructor in Python, the runtime signature is (*args, **kwargs)
+iminuit._core.FCNBase.__init__
+iminuit._core.MinosError.__init__
+iminuit._core.MinuitParameter.__init__
+iminuit._core.MnApplication.__init__

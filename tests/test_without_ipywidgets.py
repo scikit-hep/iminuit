@@ -12,6 +12,8 @@ def test_interactive(mock_ipython, hide_modules):
 
     iminuit.Minuit(cost, 1).interactive()
 
-    with hide_modules("ipywidgets", reload="iminuit.ipywidget"):
-        with pytest.raises(ModuleNotFoundError, match="Please install ipywidgets"):
-            iminuit.Minuit(cost, 1).interactive()
+    with (
+        hide_modules("ipywidgets", reload="iminuit.ipywidget"),
+        pytest.raises(ModuleNotFoundError, match="Please install ipywidgets"),
+    ):
+        iminuit.Minuit(cost, 1).interactive()

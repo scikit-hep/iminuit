@@ -18,6 +18,7 @@ from pytest import approx
 import pytest
 import pickle
 import numpy as np
+from numpy.testing import assert_equal
 
 
 def test_MnStrategy():
@@ -28,7 +29,7 @@ def test_MnStrategy():
     s.strategy = 2
     assert s.strategy == 2
     assert s != 1
-    assert not (s != 2)
+    assert not (s != 2)  # noqa: SIM202, tests __ne__
 
 
 @pytest.mark.parametrize("strategy", [0, 1, 2])
@@ -494,6 +495,24 @@ def test_FunctionMinimum():
     assert not fm2.is_valid
 
 
+def test_FunctionMinimum_from_arrays():
+    st = MnUserParameterState()
+    st.add("x", 1, 0.1)
+    st.add("y", 2, 0.1)
+    # parameters, inverse Hessian, gradient, fval, up, edm_goal, nfcn, max_nfcn, exact
+    fm = FunctionMinimum(
+        st.trafo, [1.0, 2.0], np.eye(2), [0.0, 0.0], 3, 1, 0.1, 5, 10, True
+    )
+    assert fm.is_valid
+    assert fm.fval == 3
+    with pytest.raises(ValueError, match="number of free parameters"):
+        FunctionMinimum(st.trafo, [1.0], np.eye(2), [0.0, 0.0], 3, 1, 0.1, 5, 10, True)
+    with pytest.raises(ValueError, match="number of free parameters"):
+        FunctionMinimum(
+            st.trafo, [1.0, 2.0], np.eye(3), [0.0, 0.0], 3, 1, 0.1, 5, 10, True
+        )
+
+
 def test_FunctionMinimum_pickle():
     st = MnUserParameterState()
     st.add("x", 1, 0.1)
@@ -518,6 +537,25 @@ def test_FunctionMinimum_pickle():
     assert fm.errordef == fm2.errordef
 
 
+@pytest.mark.parametrize("nfcn_max", (100, 1))
+@pytest.mark.parametrize("edm_goal", (0.1, 0.0))
+def test_FunctionMinimum_pickle_status(nfcn_max, edm_goal):
+    st = MnUserParameterState()
+    st.add("x", 1, 0.1)
+    st.add("y", 2, 0.1)
+    st.fix(1)
+    tr = st.trafo
+    fm = FunctionMinimum(
+        tr, [1.5], [[1.0]], [0.1], 2.0, 1.0, edm_goal, 5, nfcn_max, True
+    )
+    assert fm.has_reached_call_limit == (nfcn_max == 1)
+    assert fm.is_above_max_edm == (nfcn_max == 100 and edm_goal == 0)
+
+    fm2 = pickle.loads(pickle.dumps(fm))
+    assert fm2 == fm
+    assert fm2.is_valid == fm.is_valid
+
+
 def test_MnUserTransformation_pickle():
     tr = MnUserTransformation()
 
@@ -525,6 +563,33 @@ def test_MnUserTransformation_pickle():
     tr2 = pickle.loads(pkl)
 
     assert len(tr2) == len(tr)
+
+
+def test_MnUserTransformation_pickle_parameters():
+    st = MnUserParameterState()
+    st.add("const", 1)
+    st.add("free", 2, 0.1)
+    st.add("fixed", 3, 0.2)
+    st.fix(2)
+    st.add("both", 4, 0.3, 1, 5)
+    st.add("lower", 5, 0.4)
+    st.set_lower_limit(4, 1)
+    st.add("upper", 6, 0.5)
+    st.set_upper_limit(5, 7)
+    # the value is clipped at the limit, but the initial value is not
+    st.set_value(4, 0)
+    st.set_value(5, 8)
+    st.precision = 1e-10
+
+    tr = st.trafo
+    _, parameters, ext_of_int, initial = tr.__getstate__()
+    assert [p.value for p in parameters] == [1, 2, 3, 4, 1, 7]
+    assert ext_of_int == [1, 3, 4, 5]
+    assert_equal(initial, [1, 2, 3, 4, 0, 8])
+
+    tr2 = pickle.loads(pickle.dumps(tr))
+    for a, b in zip(tr2.__getstate__(), tr.__getstate__(), strict=True):
+        assert_equal(a, b)
 
 
 def test_MinimumState_pickle():
