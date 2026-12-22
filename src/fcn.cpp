@@ -22,7 +22,6 @@ py::tuple args_as_floats(const std::vector<double>& x) {
   for (std::size_t i = 0; i < n; ++i) t[i] = py::float_(x[i]);
   return t;
 }
-} // namespace
 
 std::vector<double> flatten_hessian(py::array_t<double> arg) {
   if (arg.ndim() != 2) throw std::runtime_error("number of dimensions must be 2");
@@ -36,6 +35,7 @@ std::vector<double> flatten_hessian(py::array_t<double> arg) {
     for (py::ssize_t j = 0; j < size; ++j) result[i * size + j] = r(i, j);
   return result;
 }
+} // namespace
 
 FCN::FCN(py::object fcn, py::object grad, py::object g2, py::object hessian,
          bool array_call, double errordef)
@@ -54,6 +54,8 @@ FCN::FCN(py::object fcn, py::object grad, py::object g2, py::object hessian,
     array_call_ = true;
   }
 }
+
+namespace {
 
 // Convert the value returned by the Python cost function into a double.
 //
@@ -76,11 +78,13 @@ double as_double(py::handle obj) {
   return py::cast<double>(obj);
 }
 
+} // namespace
+
 double FCN::operator()(const std::vector<double>& x) const {
   ++nfcn_;
   if (array_call_) {
     if (cfcn_) {
-      return check_value(cfcn_(x.size(), x.data()), x);
+      return check_value(cfcn_(static_cast<uint32_t>(x.size()), x.data()), x);
     } else {
       py::array_t<double> a(static_cast<py::ssize_t>(x.size()), x.data());
       return check_value(as_double(fcn_(a)), x);
@@ -91,7 +95,7 @@ double FCN::operator()(const std::vector<double>& x) const {
 
 std::vector<double> FCN::Gradient(const std::vector<double>& x) const {
   ++ngrad_;
-  const unsigned npar = x.size();
+  const auto npar = static_cast<unsigned>(x.size());
   if (array_call_) {
     py::array_t<double> a(static_cast<py::ssize_t>(npar), x.data());
     return check_vector(py::cast<std::vector<double>>(grad_(a)), x, "Gradient", npar);
@@ -102,7 +106,7 @@ std::vector<double> FCN::Gradient(const std::vector<double>& x) const {
 
 std::vector<double> FCN::G2(const std::vector<double>& x) const {
   ++ng2_;
-  const unsigned npar = x.size();
+  const auto npar = static_cast<unsigned>(x.size());
   if (array_call_) {
     py::array_t<double> a(static_cast<py::ssize_t>(npar), x.data());
     return check_vector(py::cast<std::vector<double>>(g2_(a)), x, "G2", npar);
@@ -113,7 +117,7 @@ std::vector<double> FCN::G2(const std::vector<double>& x) const {
 
 std::vector<double> FCN::Hessian(const std::vector<double>& x) const {
   ++nhessian_;
-  const unsigned npar = x.size();
+  const auto npar = static_cast<unsigned>(x.size());
   if (array_call_) {
     py::array_t<double> a(static_cast<py::ssize_t>(npar), x.data());
     return check_vector(flatten_hessian(hessian_(a)), x, "Hessian", npar * npar);
@@ -123,6 +127,8 @@ std::vector<double> FCN::Hessian(const std::vector<double>& x) const {
 }
 
 double FCN::Up() const { return errordef_; }
+
+namespace {
 
 void set_errordef(FCN& self, double value) {
   if (value > 0) {
@@ -144,6 +150,8 @@ std::string result_has_wrong_size_message(const std::vector<double>& x, unsigned
   msg << "result has size " << x.size() << " but expected size is " << size;
   return msg.str();
 }
+
+} // namespace
 
 double FCN::check_value(double r, const std::vector<double>& x) const {
   if (std::isnan(r)) {
@@ -183,7 +191,7 @@ double FCN::ndata() const {
   return std::numeric_limits<double>::quiet_NaN();
 }
 
-void bind_fcn(py::module m) {
+void bind_fcn(py::module_& m) {
 
   py::class_<FCNBase>(m, "FCNBase");
   py::class_<FCN, FCNBase>(m, "FCN")

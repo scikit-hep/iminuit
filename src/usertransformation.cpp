@@ -7,6 +7,8 @@ using namespace ROOT::Minuit2;
 
 static_assert(std::is_standard_layout<MnUserTransformation>(), "");
 
+namespace {
+
 // We cannot define this struct inside the body of the lambda,
 // MSVC will crash if we do
 struct Layout {
@@ -21,6 +23,8 @@ struct Layout {
 
   mutable std::vector<double> fCache;
 };
+
+static_assert(sizeof(Layout) == sizeof(MnUserTransformation), "");
 
 int size(const MnUserTransformation& self) {
   return static_cast<int>(self.Parameters().size());
@@ -49,7 +53,9 @@ const auto& getitem(const MnUserTransformation& self, int i) {
   return self.Parameter(ext_index(self, i));
 }
 
-void bind_usertransformation(py::module m) {
+} // namespace
+
+void bind_usertransformation(py::module_& m) {
   py::class_<MnUserTransformation>(m, "MnUserTransformation")
 
       .def(py::init<>())

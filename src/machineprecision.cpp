@@ -14,7 +14,7 @@ bool operator==(const MnMachinePrecision& a, const MnMachinePrecision& b) {
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
 
-void bind_machineprecision(py::module m) {
+void bind_machineprecision(py::module_& m) {
   py::class_<MnMachinePrecision>(m, "MnMachinePrecision")
 
       .def(py::init<>())

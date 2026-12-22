@@ -21,7 +21,6 @@ template <>
 struct type_caster<std::vector<double>> {
   using vec_t = std::vector<double>;
   using value_conv = make_caster<double>;
-  using size_conv = make_caster<std::size_t>;
 
   bool load(handle src, bool convert) {
     value.clear();
@@ -60,9 +59,10 @@ struct type_caster<std::vector<double>> {
     return arr.release();
   }
 
-  // accepts any sequence of numbers or array, returns a numpy array
-  PYBIND11_TYPE_CASTER(vec_t, io_name("numpy.typing.ArrayLike",
-                                      "numpy.typing.NDArray[numpy.float64]"));
+  PYBIND11_TYPE_CASTER(
+      vec_t,
+      io_name("collections.abc.Iterable[typing.SupportsFloat | typing.SupportsIndex]",
+              "numpy.typing.NDArray[numpy.float64]"));
 };
 
 } // namespace detail

@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 env:
-  CMAKE_ARGS: -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+  CMAKE_ARGS: -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
   # Latest Jupyter requires this to acknowledge deprecation
   JUPYTER_PLATFORM_DIRS: 1
 

@@ -77,7 +77,14 @@ test = [
     "unicodeitplus",
     "pydantic",
     "annotated_types",
-    "nox",
+]
+# Packages that bench/ imports; ROOT is optional
+bench = [
+    "numba",
+    "numba-stats",
+    "pytest",
+    "pytest-benchmark",
+    "scipy",
 ]
 doc = [
     "sphinx-rtd-theme", # installs correct sphinx as well
@@ -88,7 +95,6 @@ doc = [
     "ipykernel",
     "jax",
     "jaxlib",
-    "pytest-xdist",
     "sphinx-llm",
 ]
 dev = [{ include-group = "test" }, { include-group = "doc" }]
@@ -116,12 +122,12 @@ template = '''
 version = "${version}"
 '''
 
-[tool.pytest.ini_options]
-minversion = "6.0"
-addopts = ["-q", "-ra", "--ff", "--strict-config", "--strict-markers"]
+[tool.pytest]
+minversion = "9.0"
+addopts = ["-q", "-ra", "--ff"]
+strict = true
 log_level = "INFO"
 testpaths = ["tests"]
-xfail_strict = true
 filterwarnings = [
     "error::PendingDeprecationWarning",
     "error::DeprecationWarning",
@@ -226,6 +232,8 @@ test-command = "python -m pytest {package}/tests"
 # this makes sure that we build only on platforms that have a corresponding numpy wheel
 UV_ONLY_BINARY = ":all:"
 PIP_ONLY_BINARY = ":all:"
+# CI and release builds treat compiler warnings as errors
+CMAKE_ARGS = "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON"
 
 [tool.cibuildwheel.pyodide]
 config-settings = { "cmake.define.PYBIND11_USE_CROSSCOMPILING" = "ON" }
@@ -239,6 +247,7 @@ test-command = "python -m pytest tests"
 [tool.cibuildwheel.ios.environment]
 UV_ONLY_BINARY = ":all:"
 PIP_ONLY_BINARY = ":all:"
+CMAKE_ARGS = "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON"
 # beeware hosts the iOS wheels for numpy
 PIP_EXTRA_INDEX_URL = "https://pypi.anaconda.org/beeware/simple/"
 

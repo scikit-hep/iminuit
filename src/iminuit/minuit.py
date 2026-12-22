@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import itertools
 import operator
 import warnings
 from iminuit import util as mutil
@@ -986,15 +987,6 @@ class Minuit:
         best value of the first and so on. This fails easily when the parameters are
         correlated.
         """
-        # Implementation notes:
-        # Returning a valid FunctionMinimum object was a major challenge, because C++
-        # Minuit2 does not allow one to initialize data objects with data, it forces one
-        # to go through algorithm objects. Because of that design, the Minuit2 C++
-        # interface forces one to compute the gradient and second derivatives for the
-        # starting values, even though these are not used in a scan. We turn a
-        # disadvantage into an advantage here by tricking Minuit2 into computing updates
-        # of the step sizes and to estimate the EDM value.
-
         n = self.nfit
         if n == 0:
             raise RuntimeError("all parameters are fixed")
@@ -1006,40 +998,28 @@ class Minuit:
             # avoid overriding initial state
             self._last_state = MnUserParameterState(self._last_state)
 
-        x = np.empty(self.npar + 1)
-        x[self.npar] = np.inf
-        lims = list(self.limits)
-        for i, (low, up) in enumerate(lims):
-            v = self.values[i]
-            e = self.errors[i]
-            if self.fixed[i]:
-                lims[i] = v, v
+        grid = []
+        for v, e, fixed, (low, up) in zip(
+            self.values, self.errors, self.fixed, self.limits, strict=True
+        ):
+            if fixed:
+                low = up = v
             else:
-                lims[i] = (
-                    v - e if low == -np.inf else low,
-                    v + e if up == np.inf else up,
-                )
-
-        def run(ipar: int) -> None:
-            if ipar == self.npar:
-                r = self._fcn(x[: self.npar])
-                if r < x[self.npar]:
-                    x[self.npar] = r
-                    self.values[:] = x[: self.npar]
-                return
-            low, up = lims[ipar]
-            if low == up:
-                x[ipar] = low
-                run(ipar + 1)
-            else:
-                for xi in np.linspace(low, up, nstep):
-                    x[ipar] = xi
-                    run(ipar + 1)
+                low = v - e if low == -np.inf else low
+                up = v + e if up == np.inf else up
+            grid.append(np.linspace(low, up, 1 if low == up else nstep).tolist())
 
         t = mutil._Timer(self._fmin)
         with t:
-            run(0)
+            best = np.inf
+            for x in itertools.product(*grid):
+                r = self._fcn(x)
+                if r < best:
+                    best = r
+                    self.values[:] = x
 
+        # this computes the gradient and second derivatives at the best point, which are
+        # needed to update the step sizes and to estimate the EDM
         edm_goal = self._edm_goal()
         fm = FunctionMinimum(self._fcn, self._last_state, self.strategy, edm_goal)
         self._last_state = fm.state

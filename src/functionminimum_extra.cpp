@@ -19,6 +19,8 @@ namespace py = pybind11;
 using namespace ROOT::Minuit2;
 using darray = py::array_t<double, py::array::c_style | py::array::forcecast>;
 
+namespace {
+
 MinimumSeed make_seed(const FCN& fcn, const MnUserFcn& mfcn,
                       const MnUserParameterState& st, const MnStrategy& str) {
   MnSeedGenerator gen;
@@ -29,6 +31,8 @@ MinimumSeed make_seed(const FCN& fcn, const MnUserFcn& mfcn,
   AnalyticalGradientCalculator gc(fcn, st.Trafo());
   return gen(mfcn, gc, st, str);
 }
+
+} // namespace
 
 FunctionMinimum init(const FCN& fcn, const MnUserParameterState& st,
                      const MnStrategy& str, double edm_goal) {

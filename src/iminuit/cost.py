@@ -91,7 +91,13 @@ from .util import (
     _detect_log_spacing,
     is_positive_definite,
 )
-from .typing import Model, ModelGradient, LossFunction
+from .typing import (
+    ExtendedModel,
+    ExtendedModelGradient,
+    LossFunction,
+    Model,
+    ModelGradient,
+)
 import numpy as np
 from numpy.typing import NDArray, ArrayLike
 from collections.abc import Sequence as ABCSequence
@@ -957,13 +963,17 @@ class UnbinnedCost(MaskedCost):
 
     __slots__ = "_log", "_model", "_model_grad"
 
+    # The subclasses give the exact callback types in their signatures.
+    _model: Callable[..., Any]
+    _model_grad: Callable[..., Any] | None
+
     def __init__(
         self,
         data,
-        model: Model,
+        model: Model | ExtendedModel,
         verbose: int,
         log: bool,
-        grad: ModelGradient | None,
+        grad: ModelGradient | ExtendedModelGradient | None,
         name: Sequence[str] | None,
     ):
         """For internal use."""
@@ -1244,11 +1254,11 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
     def __init__(
         self,
         data: ArrayLike,
-        scaled_pdf: Model,
+        scaled_pdf: ExtendedModel,
         *,
         verbose: int = 0,
         log: bool = False,
-        grad: ModelGradient | None = None,
+        grad: ExtendedModelGradient | None = None,
         name: Sequence[str] | None = None,
     ):
         """
@@ -1870,7 +1880,6 @@ class Template(BinnedCost):
         known_methods = {
             "jsc": template_chi2_jsc,
             "asy": template_nll_asy,
-            "hpd": template_chi2_da,
             "da": template_chi2_da,
         }
         try:
@@ -1879,13 +1888,6 @@ class Template(BinnedCost):
             raise ValueError(
                 f"method {method} is not understood, allowed values: {known_methods}"
             ) from None
-
-        if method == "hpd":
-            warnings.warn(
-                "key 'hpd' is deprecated, please use 'da' instead",
-                category=FutureWarning,
-                stacklevel=2,
-            )
 
         super().__init__(annotated, n, xe, verbose)
 
@@ -1945,19 +1947,36 @@ class Template(BinnedCost):
         else:
             dmu, dvar = _template_chi2_grad(n[ma], mu[ma], mu_var[ma], self._impl)
 
+        # Empty bins with zero expectation contribute the right derivative. There,
+        # mu**2 / mu_var has the finite limit t**2 / t2 for the yield that varies.
+        # Bins with n > 0 are skipped, since the cost is not continuous there.
+        zero = (mu == 0) & (n == 0)
+        has_zero = np.any(zero)
+
         # Each yield contributes a * t to mu and a**2 * t2 to its variance.
         templates = cast("list[tuple[NDArray, NDArray]]", self._model_data)
         grad = np.empty(len(args))
         for i, (t, t2) in enumerate(templates):
             _, t, t2 = self._transformed2(t, t2)
             grad[i] = np.sum(dmu * t[ma] + 2 * args[i] * dvar * t2[ma])
+            if has_zero:
+                tz = t[zero]
+                if self._impl is template_nll_asy:
+                    t2z = t2[zero]
+                    grad[i] += np.sum(
+                        tz + np.divide(t2z, tz, out=np.zeros_like(t2z), where=tz > 0)
+                    )
+                else:
+                    grad[i] += 2 * np.sum(tz)
         return grad
 
     def _has_grad(self) -> bool:
-        # Negative counts can give a non-positive profiled Poisson mean.
+        # Negative counts can give a non-positive profiled Poisson mean. Minuit selects
+        # the gradient once, so this must not depend on the mask.
+        n = self._data if self._bohm_zech_s is None else self._data[..., 0]
         return all(
             isinstance(t, np.ndarray) for t, _ in self._model_data
-        ) and not np.any(self._bohm_zech_n < 0)
+        ) and not np.any(n < 0)
 
     def _errordef(self) -> float:
         return NEGATIVE_LOG_LIKELIHOOD if self._impl is template_nll_asy else CHISQUARE
@@ -2733,24 +2752,3 @@ def _model_parameters(
         else:
             params = {n: None for n in name}
     return params
-
-
-_deprecated_content = {
-    "BarlowBeestonLite": ("Template", Template),
-    "barlow_beeston_lite_chi2_jsc": ("template_chi2_jsc", template_chi2_jsc),
-    "barlow_beeston_lite_chi2_hpd": ("template_chi2_da", template_chi2_da),
-    "multinominal_chi2": ("multinomial_chi2", multinomial_chi2),
-}
-
-
-def __getattr__(name: str) -> Any:
-    if name in _deprecated_content:
-        new_name, obj = _deprecated_content[name]
-        warnings.warn(
-            f"{name} was renamed to {new_name}, please import {new_name} instead",
-            FutureWarning,
-            stacklevel=2,
-        )
-        return obj
-
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -16,6 +16,8 @@ bool operator==(const MnUserCovariance& a, const MnUserCovariance& b) {
 namespace py = pybind11;
 using namespace ROOT::Minuit2;
 
+namespace {
+
 MnUserCovariance make_covariance(std::vector<double> data, unsigned n) {
   // Minuit2 does not check this and then reads past the end of the data
   if (data.size() != n * (n + 1) / 2)
@@ -27,7 +29,9 @@ MnUserCovariance init(py::sequence seq, unsigned n) {
   return make_covariance(py::cast<std::vector<double>>(seq), n);
 }
 
-void bind_usercovariance(py::module m) {
+} // namespace
+
+void bind_usercovariance(py::module_& m) {
   py::class_<MnUserCovariance>(m, "MnUserCovariance")
 
       .def(py::init(&init))
