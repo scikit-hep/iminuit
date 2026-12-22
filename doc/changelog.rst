@@ -5,8 +5,8 @@
 Changelog
 =========
 
-Unreleased
-----------
+2.34.0 (December 23, 2026)
+--------------------------
 This release brings a new Minuit2, faster unbinned fits, complete type information for
 the compiled module, and a large number of bug fixes. Many of them were found in a
 systematic review of the code
