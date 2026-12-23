@@ -1,8 +1,10 @@
-import pytest
-from iminuit import Minuit
-from numpy.testing import assert_allclose
 import subprocess
 import sys
+
+import pytest
+from numpy.testing import assert_allclose
+
+from iminuit import Minuit
 
 mpl = pytest.importorskip("matplotlib")
 plt = pytest.importorskip("matplotlib.pyplot")
@@ -231,6 +233,7 @@ def test_interactive_pyside6_reset_fixed(qtbot):
 def test_block_signals_restores_previous_state():
     # see item 48 in #1192
     from PySide6.QtCore import QObject
+
     from iminuit.qtwidget import _block_signals
 
     a = QObject()

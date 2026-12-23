@@ -1,24 +1,25 @@
 import gc
+import pickle
+
+import numpy as np
+import pytest
+from numpy.testing import assert_equal
+from pytest import approx
 
 from iminuit._core import (
     FCN,
+    FunctionMinimum,
+    MinimumState,
+    MnMigrad,
+    MnMinos,
+    MnPrint,
+    MnScan,
+    MnSimplex,
+    MnStrategy,
+    MnUserCovariance,
     MnUserParameterState,
     MnUserTransformation,
-    MnMigrad,
-    MnStrategy,
-    MnScan,
-    MnMinos,
-    FunctionMinimum,
-    MnSimplex,
-    MnUserCovariance,
-    MnPrint,
-    MinimumState,
 )
-from pytest import approx
-import pytest
-import pickle
-import numpy as np
-from numpy.testing import assert_equal
 
 
 def test_MnStrategy():

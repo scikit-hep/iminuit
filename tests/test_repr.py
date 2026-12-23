@@ -1,10 +1,11 @@
-from iminuit import Minuit
-from iminuit.util import Param, Matrix, FMin, MError
-from iminuit import _repr_html, _repr_text
-import pytest
 from argparse import Namespace
 from pathlib import Path
+
 import numpy as np
+import pytest
+
+from iminuit import Minuit, _repr_html, _repr_text
+from iminuit.util import FMin, Matrix, MError, Param
 
 nan = float("nan")
 inf = float("infinity")

@@ -1,14 +1,16 @@
 # type:ignore
 import warnings
-import pytest
-import numpy as np
-from numpy.testing import assert_allclose, assert_equal
-from iminuit import Minuit
-from iminuit.util import Param
-from iminuit.warnings import IMinuitWarning, ErrordefAlreadySetWarning
-from iminuit.typing import Annotated
-from pytest import approx
 from argparse import Namespace
+
+import numpy as np
+import pytest
+from numpy.testing import assert_allclose, assert_equal
+from pytest import approx
+
+from iminuit import Minuit
+from iminuit.typing import Annotated
+from iminuit.util import Param
+from iminuit.warnings import ErrordefAlreadySetWarning, IMinuitWarning
 
 
 def test_version():
@@ -1512,6 +1514,7 @@ PRINT_LEVEL_METHODS = {
 @pytest.mark.parametrize("in_thread", (False, True))
 def test_print_level_output(method, in_thread, capfd):
     from concurrent.futures import ThreadPoolExecutor
+
     from iminuit._core import MnPrint
 
     def run(level):
@@ -2265,8 +2268,8 @@ def test_pickle_function_minimum_with_analytical_gradient(with_g2):
 
 @pytest.mark.parametrize("copy_fn", ("pickle", "deepcopy"))
 def test_pickle_reuses_minimum(copy_fn):
-    import pickle
     import copy
+    import pickle
 
     m = Minuit(func_simple, x=0, y=0)
     m.migrad()

@@ -1,4 +1,5 @@
 import pytest
+
 from iminuit import Minuit
 
 

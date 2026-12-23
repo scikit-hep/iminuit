@@ -1,5 +1,6 @@
-from iminuit._parse_version import parse_version
 import pytest
+
+from iminuit._parse_version import parse_version
 
 
 @pytest.mark.parametrize(

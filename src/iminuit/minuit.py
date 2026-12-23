@@ -23,10 +23,20 @@ import copy
 import itertools
 import operator
 import warnings
+from collections.abc import Callable, Collection, Iterable
+from typing import (
+    Any,
+    SupportsIndex,
+    cast,
+)
+
+import numpy as np
+from numpy.typing import ArrayLike
+
 from iminuit import util as mutil
-from iminuit.util import _replace_none as replace_none
 from iminuit._core import (
     FCN,
+    FunctionMinimum,
     MnContours,
     MnHesse,
     MnMachinePrecision,
@@ -36,19 +46,11 @@ from iminuit._core import (
     MnSimplex,
     MnStrategy,
     MnUserParameterState,
-    FunctionMinimum,
 )
-from iminuit.warnings import ErrordefAlreadySetWarning
-import numpy as np
-from typing import (
-    Any,
-    cast,
-    SupportsIndex,
-)
-from collections.abc import Callable, Iterable, Collection
-from iminuit.typing import Cost, CostVector
 from iminuit._optional_dependencies import optional_module_for
-from numpy.typing import ArrayLike
+from iminuit.typing import Cost, CostVector
+from iminuit.util import _replace_none as replace_none
+from iminuit.warnings import ErrordefAlreadySetWarning
 
 __all__ = ["Minuit"]
 
@@ -1084,10 +1086,10 @@ class Minuit:
         """
         try:
             from scipy.optimize import (
-                minimize,
                 Bounds,
-                NonlinearConstraint,
                 LinearConstraint,
+                NonlinearConstraint,
+                minimize,
             )
         except ModuleNotFoundError as exc:
             exc.msg += "\n\nPlease install scipy to use scipy minimizers in iminuit."
@@ -2312,8 +2314,8 @@ class Minuit:
         mncontour, draw_contour, draw_mnmatrix, draw_profile
         """
         from matplotlib import pyplot as plt
-        from matplotlib.path import Path
         from matplotlib.contour import ContourSet
+        from matplotlib.path import Path
 
         ix, xname = self._normalize_key(x)
         iy, yname = self._normalize_key(y)
@@ -2654,8 +2656,9 @@ class Minuit:
         s = "".join(x._repr_html_() for x in self._repr_parts())
         if self.fmin is not None:
             try:
-                import matplotlib.pyplot as plt
                 import io
+
+                import matplotlib.pyplot as plt
 
                 with _TemporaryFigure(5, 4):
                     self.visualize()

@@ -23,18 +23,20 @@
 
 # test: pytest --doctest-modules coverage report: pytest --cov --cov-report html
 
+import math
+
 import pytest
+
 from iminuit.pdg_format import (
     _find_smallest_nonzero_abs_value,
     _is_asym,
-    _unpack,
     _strip,
+    _unpack,
     _unpacked_index,
+    latex,
     pdg_format,
     term,
-    latex,
 )
-import math
 
 
 def test_find_smallest_nonzero_abs_value():

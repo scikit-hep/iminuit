@@ -50,7 +50,6 @@ __lazy_modules__ = {"math"}
 
 import math
 
-
 term = (" %s", " +%s", " ± %s", " (%s)", "(%s)E%+03i", True, None)
 latex = (
     " {}_{%s}",

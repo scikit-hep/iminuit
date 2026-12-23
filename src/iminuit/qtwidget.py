@@ -9,13 +9,15 @@ __lazy_modules__ = {
     "warnings",
 }
 
-from .minuit import _TemporaryPrintLevel
-from .util import _widget_guess_initial_step, _make_finite
 import warnings
-import numpy as np
-from typing import Any
 from collections.abc import Callable
 from contextlib import contextmanager
+from typing import Any
+
+import numpy as np
+
+from .minuit import _TemporaryPrintLevel
+from .util import _make_finite, _widget_guess_initial_step
 
 try:
     from matplotlib import pyplot as plt
@@ -24,7 +26,7 @@ try:
     # backend_qt5agg first makes matplotlib.backends.qt_compat only look for
     # PyQt5/PySide2, so it fails to find an already-installed PySide6.
     from PySide6 import QtCore, QtGui, QtWidgets
-    from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+    from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg  # isort: skip
 except ImportError as e:
     # Not only ModuleNotFoundError: matplotlib.backends.qt_compat can also
     # raise a plain ImportError, e.g. if PySide6 fails to load for other

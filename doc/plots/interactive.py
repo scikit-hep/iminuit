@@ -1,6 +1,7 @@
-from iminuit import Minuit, cost
 import numpy as np
 from matplotlib import pyplot as plt
+
+from iminuit import Minuit, cost
 
 
 # custom visualization; x, y, model are taken from outer scope

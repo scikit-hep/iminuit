@@ -1,5 +1,6 @@
-from iminuit import Minuit
 import pytest
+
+from iminuit import Minuit
 
 tab = pytest.importorskip("tabulate")
 

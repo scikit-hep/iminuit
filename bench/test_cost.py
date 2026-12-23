@@ -1,10 +1,11 @@
-from iminuit.cost import UnbinnedNLL
-from iminuit import Minuit
-import numpy as np
 import numba as nb
-from numba_stats import norm, truncexpon
+import numpy as np
 import pytest
+from numba_stats import norm, truncexpon
 from numpy.testing import assert_allclose
+
+from iminuit import Minuit
+from iminuit.cost import UnbinnedNLL
 
 N = [int(x) for x in np.geomspace(10, 1e6, 11)]
 # N = N[:-5]
@@ -72,7 +73,7 @@ def test_nll(benchmark, n, lib):
     x = make_data(size=n)
 
     if lib == "scipy.stats":
-        from scipy.stats import truncexpon, norm
+        from scipy.stats import norm, truncexpon
 
         def fn(x, z, mu, sigma, slope):
             b = truncexpon.pdf(x, 1.0, 0.0, slope)

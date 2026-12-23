@@ -6,16 +6,17 @@ These are used by mypy and similar tools.
 
 __lazy_modules__ = {"numpy", "numpy.typing"}
 
+import dataclasses
 from typing import (
+    Annotated,
     Any,
+    NamedTuple,
     Protocol,
     runtime_checkable,
-    NamedTuple,
-    Annotated,
 )
-from numpy.typing import NDArray
+
 import numpy as np
-import dataclasses
+from numpy.typing import NDArray
 
 # Key for ValueView, ErrorView, etc.
 Key = int | str | slice | list[int] | list[str] | list[int | str]

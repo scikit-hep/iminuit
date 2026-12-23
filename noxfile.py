@@ -4,8 +4,9 @@ Noxfile for iminuit.
 Pass extra arguments to pytest after --
 """
 
-import nox  # type:ignore
 import sys
+
+import nox  # type:ignore
 
 sys.path.append(".")
 import python_releases

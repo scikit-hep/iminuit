@@ -10,18 +10,20 @@ __lazy_modules__ = {
     "warnings",
 }
 
-from .minuit import _TemporaryPrintLevel
-from .util import _widget_guess_initial_step, _make_finite
 import warnings
-import numpy as np
-from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
-from typing import Any
 from collections.abc import Callable
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+from typing import Any
+
+import numpy as np
+
+from .minuit import _TemporaryPrintLevel
+from .util import _make_finite, _widget_guess_initial_step
 
 try:
     import ipywidgets as widgets
-    from ipywidgets.widgets.interaction import show_inline_matplotlib_plots
     from IPython.display import clear_output
+    from ipywidgets.widgets.interaction import show_inline_matplotlib_plots
     from matplotlib import pyplot as plt
 except ModuleNotFoundError as e:
     e.msg += (

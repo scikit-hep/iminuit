@@ -1,8 +1,9 @@
+import numpy as np
 import pytest
 from numpy.testing import assert_allclose
+
 from iminuit import Minuit, cost
 from iminuit.testing import rosenbrock, rosenbrock_grad
-import numpy as np
 
 scopt = pytest.importorskip("scipy.optimize")
 

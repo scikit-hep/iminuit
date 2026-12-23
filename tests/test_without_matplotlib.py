@@ -1,5 +1,6 @@
-from iminuit import cost
 import pytest
+
+from iminuit import cost
 
 pytest.importorskip("matplotlib.pyplot")
 

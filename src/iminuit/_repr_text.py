@@ -5,10 +5,13 @@ __lazy_modules__ = {
     "re",
 }
 
-from .pdg_format import _round, _strip
-from iminuit._optional_dependencies import optional_module_for
 import re
+
 import numpy as np
+
+from iminuit._optional_dependencies import optional_module_for
+
+from .pdg_format import _round, _strip
 
 
 def pdg_format(value, *errors):

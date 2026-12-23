@@ -1,15 +1,17 @@
 # type:ignore
-from iminuit import util
-import pytest
-from argparse import Namespace
-from numpy.testing import assert_equal, assert_allclose
-import numpy as np
-from iminuit._core import MnUserParameterState
-from iminuit._optional_dependencies import optional_module_for
 import pickle
 import warnings
-from iminuit.util import is_module_available
+from argparse import Namespace
+
+import numpy as np
+import pytest
+from numpy.testing import assert_allclose, assert_equal
+
+from iminuit import util
+from iminuit._core import MnUserParameterState
+from iminuit._optional_dependencies import optional_module_for
 from iminuit.typing import Annotated, Gt, Lt
+from iminuit.util import is_module_available
 
 
 def test_ndim():
@@ -599,7 +601,7 @@ def test_address_of_cfunc():
             r += (x[i] - i) ** 2
         return r
 
-    from ctypes import cast, c_void_p, CFUNCTYPE, POINTER, c_double, c_uint32
+    from ctypes import CFUNCTYPE, POINTER, c_double, c_uint32, c_void_p, cast
 
     address = cast(fcn.ctypes, c_void_p).value
     assert util._address_of_cfunc(fcn) == address

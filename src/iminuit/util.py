@@ -20,31 +20,33 @@ __lazy_modules__ = {
     "warnings",
 }
 
+import abc
+import importlib.util
 import inspect
 import itertools
 import operator
-import importlib.util
+import sys
+import warnings
+from collections.abc import Callable, Generator, Iterable, Sequence
+from dataclasses import asdict, dataclass
 from functools import partial
-from iminuit import _repr_html, _repr_text
-from iminuit.typing import Key, UserBound, Cost, CostVector
-from iminuit.warnings import IMinuitWarning, HesseFailedWarning, PerformanceWarning
-import numpy as np
-from numpy.typing import NDArray, ArrayLike
+from time import perf_counter
 from typing import (
-    overload,
-    Any,
-    TypeVar,
     Annotated,
+    Any,
     SupportsIndex,
+    TypeVar,
     get_args,
     get_origin,
+    overload,
 )
-from collections.abc import Iterable, Generator, Callable, Sequence
-import abc
-from time import perf_counter
-import warnings
-import sys
-from dataclasses import dataclass, asdict
+
+import numpy as np
+from numpy.typing import ArrayLike, NDArray
+
+from iminuit import _repr_html, _repr_text
+from iminuit.typing import Cost, CostVector, Key, UserBound
+from iminuit.warnings import HesseFailedWarning, IMinuitWarning, PerformanceWarning
 
 T = TypeVar("T")
 
@@ -1499,11 +1501,13 @@ def _key2index(
 
 def _address_of_cfunc(fcn: Any) -> int:
     from ctypes import (
-        c_void_p,
+        CFUNCTYPE,
+        POINTER,
         c_double,
         c_uint32,
-        POINTER,
-        CFUNCTYPE,
+        c_void_p,
+    )
+    from ctypes import (
         cast as ctypes_cast,
     )
 
@@ -1570,7 +1574,7 @@ class ProgressBar:
                 from ipykernel.iostream import OutStream
 
             if isinstance(self._out, OutStream):
-                from IPython.display import display, HTML
+                from IPython.display import HTML, display
 
                 self._update = lambda v: display(
                     HTML(

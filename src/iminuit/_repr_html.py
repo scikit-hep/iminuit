@@ -1,7 +1,8 @@
 __lazy_modules__ = {"html", "iminuit._repr_text"}
 
 from html import escape
-from ._repr_text import pdg_format, matrix_format, fmin_fields, _parse_latex
+
+from ._repr_text import _parse_latex, fmin_fields, matrix_format, pdg_format
 
 good_style = "background-color:#92CCA6;color:black"
 bad_style = "background-color:#c15ef7;color:black"

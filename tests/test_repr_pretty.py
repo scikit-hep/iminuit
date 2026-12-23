@@ -1,7 +1,9 @@
-from contextlib import contextmanager
-from iminuit.testing import sphere_np
-from iminuit import util, _repr_text as tx, Minuit
 from argparse import Namespace
+from contextlib import contextmanager
+
+from iminuit import Minuit, util
+from iminuit import _repr_text as tx
+from iminuit.testing import sphere_np
 
 
 class PrintAssert:
