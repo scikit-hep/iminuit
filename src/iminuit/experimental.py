@@ -28,7 +28,7 @@ def expanded(*callables) -> Any:
 
         def g(x, p): ...
 
-        f2, g2 = expand_functions(f, g)
+        f2, g2 = expanded(f, g)
 
         # f2 is the equivalent of: def f2(x, y, z, p): return f(x, y, z)
         # g2 is the equivalent of: def g2(x, y, z, p): return g(x, p)
