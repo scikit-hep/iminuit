@@ -340,6 +340,10 @@ class Matrix(np.ndarray):
             # iterable returns square matrix
             key = list(key)
             if key and all(isinstance(k, (bool, np.bool_)) for k in key):
+                if len(key) != len(self):
+                    raise IndexError(
+                        "boolean mask length does not match matrix dimension"
+                    )
                 positions = [i for i, k in enumerate(key) if k]
             else:
                 positions = [trafo(k) for k in key]
