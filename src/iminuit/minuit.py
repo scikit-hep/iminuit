@@ -23,7 +23,8 @@ import copy
 import itertools
 import operator
 import warnings
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Collection, Generator, Iterable
+from contextlib import contextmanager
 from typing import (
     Any,
     Self,
@@ -2864,45 +2865,37 @@ def _get_params(mps: MnUserParameterState, merrors: mutil.MErrors) -> mutil.Para
     )
 
 
-class _TemporaryErrordef:
-    def __init__(self, fcn: FCN, factor: float):
-        self.saved = fcn._errordef
-        self.fcn = fcn
-        self.fcn._errordef *= factor
-
-    def __enter__(self) -> None:
-        pass
-
-    def __exit__(self, *args: object) -> None:
-        self.fcn._errordef = self.saved
+@contextmanager
+def _TemporaryErrordef(fcn: FCN, factor: float) -> Generator[None]:
+    saved = fcn._errordef
+    fcn._errordef *= factor
+    try:
+        yield
+    finally:
+        fcn._errordef = saved
 
 
-class _TemporaryPrintLevel:
+@contextmanager
+def _TemporaryPrintLevel(level: int) -> Generator[None]:
     # The C++ print level is thread-local, so set it in the thread that runs the
     # algorithm. C++ objects read it when they are constructed.
-    def __init__(self, level: int):
-        self.level = level
-
-    def __enter__(self) -> None:
-        self.saved = MnPrint.global_level
-        MnPrint.global_level = self.level
-
-    def __exit__(self, *args: object) -> None:
-        MnPrint.global_level = self.saved
+    saved = MnPrint.global_level
+    MnPrint.global_level = level
+    try:
+        yield
+    finally:
+        MnPrint.global_level = saved
 
 
-class _TemporaryFigure:
-    def __init__(self, w, h):
-        from matplotlib import pyplot as plt
+@contextmanager
+def _TemporaryFigure(w, h):
+    from matplotlib import pyplot as plt
 
-        self.plt = plt
-        self.fig = self.plt.figure(figsize=(w, h), constrained_layout=True)
-
-    def __enter__(self) -> None:
-        pass
-
-    def __exit__(self, *args: object) -> None:
-        self.plt.close(self.fig)
+    fig = plt.figure(figsize=(w, h), constrained_layout=True)
+    try:
+        yield
+    finally:
+        plt.close(fig)
 
 
 def _cl_to_errordef(cl, npar, default):

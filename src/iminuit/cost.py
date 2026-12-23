@@ -119,6 +119,7 @@ from .typing import (
 from .util import (
     PerformanceWarning,
     _detect_log_spacing,
+    _replace_none,
     _smart_sampling,
     describe,
     is_positive_definite,
@@ -186,12 +187,6 @@ def _unbinned_nll(x):
 def _z_squared(y, ye, ym):
     z = (y - ym) / ye
     return z * z
-
-
-def _replace_none(x, replacement):
-    if x is None:
-        return replacement
-    return x
 
 
 def _exclusion_from_mask(mask: NDArray, n: int) -> NDArray:

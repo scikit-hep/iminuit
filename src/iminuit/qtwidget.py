@@ -6,10 +6,8 @@ __lazy_modules__ = {
     "iminuit.util",
     "numpy",
     "typing",
-    "warnings",
 }
 
-import warnings
 from collections.abc import Callable
 from contextlib import contextmanager
 from typing import Any
@@ -310,10 +308,9 @@ def make_widget(
         def plot_with_frame(self, from_fit, report_success):
             trans = plt.gca().transAxes
             try:
-                with warnings.catch_warnings():
-                    fig_size = plt.gcf().get_size_inches()
-                    minuit.visualize(plot, **kwargs)
-                    plt.gcf().set_size_inches(*fig_size)
+                fig_size = plt.gcf().get_size_inches()
+                minuit.visualize(plot, **kwargs)
+                plt.gcf().set_size_inches(*fig_size)
             except Exception:
                 if raise_on_exception:
                     raise

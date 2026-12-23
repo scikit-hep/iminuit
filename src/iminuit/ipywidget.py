@@ -51,8 +51,7 @@ def make_widget(
         figure = plt.figure(f"iminuit-{out.model_id}", clear=True)
         trans = plt.gca().transAxes
         try:
-            with warnings.catch_warnings():
-                minuit.visualize(plot, **kwargs)
+            minuit.visualize(plot, **kwargs)
         except Exception:
             if raise_on_exception:
                 plt.close(figure)
