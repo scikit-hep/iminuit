@@ -490,7 +490,7 @@ class FMin:
         self._src = fmin
         self._algorithm = algorithm
         self._has_parameters_at_limit = False
-        for mp in fmin.state:
+        for mp in _state_parameters(fmin.state):
             if mp.is_fixed or not mp.has_limits:
                 continue
             v = mp.value
@@ -1523,6 +1523,12 @@ def _iterate(x):
         yield x
     else:
         yield from x
+
+
+def _state_parameters(state: Any) -> list[Any]:
+    # Do not iterate over the state directly. The C++ iterator ends with a C++
+    # exception, which is slow compared to a small fit.
+    return [state[i] for i in range(len(state))]
 
 
 def _replace_none(x: T | None, v: T) -> T:

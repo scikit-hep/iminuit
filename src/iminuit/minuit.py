@@ -2536,7 +2536,11 @@ class Minuit:
         return make_widget(self, plot, kwargs, raise_on_exception)
 
     def _free_parameters(self) -> set[str]:
-        return {mp.name for mp in self._last_state if not mp.is_fixed}
+        return {
+            mp.name
+            for mp in mutil._state_parameters(self._last_state)
+            if not mp.is_fixed
+        }
 
     def _mnprecision(self) -> MnMachinePrecision:
         pr = MnMachinePrecision()
@@ -2593,7 +2597,11 @@ class Minuit:
             m = mutil.Matrix(self._var2pos)
             if len(cov) < self.npar:
                 # Minuit2 leaves out fixed parameters
-                free = [mp.number for mp in self._last_state if not mp.is_fixed]
+                free = [
+                    mp.number
+                    for mp in mutil._state_parameters(self._last_state)
+                    if not mp.is_fixed
+                ]
                 m.fill(0)
                 m[np.ix_(free, free)] = cov
             else:
@@ -2859,7 +2867,7 @@ def _get_params(mps: MnUserParameterState, merrors: mutil.MErrors) -> mutil.Para
                 mp.lower_limit if mp.has_lower_limit else None,
                 mp.upper_limit if mp.has_upper_limit else None,
             )
-            for mp in mps
+            for mp in mutil._state_parameters(mps)
         ),
     )
 
