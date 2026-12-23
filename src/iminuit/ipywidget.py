@@ -95,15 +95,16 @@ def make_widget(
             )
 
     def fit():
-        if algo_choice.value == "Migrad":
-            minuit.migrad()
-        elif algo_choice.value == "Scipy":
-            minuit.scipy()
-        elif algo_choice.value == "Simplex":
-            minuit.simplex()
-            return False
-        else:
-            raise AssertionError  # pragma: no cover, should never happen
+        match algo_choice.value:
+            case "Migrad":
+                minuit.migrad()
+            case "Scipy":
+                minuit.scipy()
+            case "Simplex":
+                minuit.simplex()
+                return False
+            case _:
+                raise AssertionError  # pragma: no cover, should never happen
         return True
 
     class OnParameterChange:

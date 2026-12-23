@@ -17,6 +17,7 @@ __lazy_modules__ = {
     "itertools",
     "numpy.typing",
     "operator",
+    "types",
     "warnings",
 }
 
@@ -27,10 +28,11 @@ import itertools
 import operator
 import sys
 import warnings
-from collections.abc import Callable, Generator, Iterable, Sequence
+from collections.abc import Callable, Generator, Iterable
 from dataclasses import asdict, dataclass
 from functools import partial
 from time import perf_counter
+from types import EllipsisType
 from typing import (
     Annotated,
     Any,
@@ -285,12 +287,13 @@ class Matrix(np.ndarray):
 
     def __new__(cls, parameters: dict | tuple) -> Any:  # noqa D102
         # Users should not call __new__, instances are created by the library
-        if isinstance(parameters, dict):
-            var2pos = parameters
-        elif isinstance(parameters, tuple):
-            var2pos = {x: i for i, x in enumerate(parameters)}
-        else:
-            raise TypeError("parameters must be tuple or dict")
+        match parameters:
+            case dict():
+                var2pos = parameters
+            case tuple():
+                var2pos = {x: i for i, x in enumerate(parameters)}
+            case _:
+                raise TypeError("parameters must be tuple or dict")
         n = len(parameters)
         obj = super().__new__(cls, (n, n))
         obj._var2pos = var2pos
@@ -321,13 +324,15 @@ class Matrix(np.ndarray):
         var2pos = self._var2pos
 
         def trafo(key):
-            if isinstance(key, str):
-                return var2pos[key]
-            if isinstance(key, slice):
-                return slice(trafo(key.start), trafo(key.stop), key.step)
-            if isinstance(key, tuple):
-                return tuple(trafo(k) for k in key)
-            return key
+            match key:
+                case str():
+                    return var2pos[key]
+                case slice(start=start, stop=stop, step=step):
+                    return slice(trafo(start), trafo(stop), step)
+                case tuple():
+                    return tuple(trafo(k) for k in key)
+                case _:
+                    return key
 
         if isinstance(key, slice):
             # slice returns square matrix
@@ -869,16 +874,16 @@ class Params(tuple):
 
     def __getitem__(self, key: str | SupportsIndex | slice) -> Param | Params:
         """Get item at key, which can be an index, a slice or a parameter name."""
-        if isinstance(key, slice):
-            return Params(super().__getitem__(key))
-        if isinstance(key, str):
-            for i, p in enumerate(self):
-                if p.name == key:
-                    key = i
-                    break
-            else:
+        match key:
+            case slice():
+                return Params(super().__getitem__(key))
+            case str():
+                for i, p in enumerate(self):
+                    if p.name == key:
+                        return super().__getitem__(i)
                 raise KeyError(key)
-        return super().__getitem__(key)
+            case _:
+                return super().__getitem__(key)
 
     def __str__(self) -> str:
         """Get user-friendly text representation."""
@@ -1421,15 +1426,17 @@ def _get_limit(
     lower = -np.inf
     upper = np.inf
     for c in constraints:
-        if isinstance(c, slice):
-            if c.start is not None:
-                lower = c.start
-            if c.stop is not None:
-                upper = c.stop
-            continue
-        if isinstance(c, Sequence) and not isinstance(c, (str, bytes)):
-            lower, upper = c
-            continue
+        match c:
+            case slice(start=start, stop=stop):
+                if start is not None:
+                    lower = start
+                if stop is not None:
+                    upper = stop
+                continue
+            # a sequence pattern does not match str or bytes
+            case [*bounds]:
+                lower, upper = bounds
+                continue
 
         # Minuit does not distinguish between closed and open intervals.
         # We use a chain of ifs so that the code also works with the
@@ -1476,26 +1483,30 @@ def _key2index(
     var2pos: dict[str, int],
     key: Key,
 ) -> int | list[int]:
-    if key is ...:
-        return list(range(len(var2pos)))
-    if isinstance(key, slice):
-        return _key2index_from_slice(var2pos, key)
-    if not isinstance(key, str) and isinstance(key, Iterable):
-        # convert into a list so we can index it and check for emptiness;
-        # this also materializes generators and numpy arrays
-        key = list(key)
-        # convert boolean masks into list of indices; np.bool_ is not a
-        # subclass of bool, so we must check for it explicitly, otherwise
-        # numpy booleans would be silently interpreted as integer indices
-        if key and isinstance(key[0], (bool, np.bool_)):
-            if len(key) != len(var2pos):
-                raise IndexError(
-                    "boolean index did not match number of parameters; size is "
-                    f"{len(var2pos)} but corresponding boolean size is {len(key)}"
-                )
-            key = [k for k in range(len(var2pos)) if key[k]]
-        return [_key2index_item(var2pos, k) for k in key]
-    return _key2index_item(var2pos, key)
+    match key:
+        case EllipsisType():
+            return list(range(len(var2pos)))
+        case slice():
+            return _key2index_from_slice(var2pos, key)
+        case str():
+            return _key2index_item(var2pos, key)
+        case Iterable():
+            # convert into a list so we can index it and check for emptiness;
+            # this also materializes generators and numpy arrays
+            key = list(key)
+            # convert boolean masks into list of indices; np.bool_ is not a
+            # subclass of bool, so we must check for it explicitly, otherwise
+            # numpy booleans would be silently interpreted as integer indices
+            if key and isinstance(key[0], (bool, np.bool_)):
+                if len(key) != len(var2pos):
+                    raise IndexError(
+                        "boolean index did not match number of parameters; size is "
+                        f"{len(var2pos)} but corresponding boolean size is {len(key)}"
+                    )
+                key = [k for k in range(len(var2pos)) if key[k]]
+            return [_key2index_item(var2pos, k) for k in key]
+        case _:
+            return _key2index_item(var2pos, key)
 
 
 def _address_of_cfunc(fcn: Any) -> int:

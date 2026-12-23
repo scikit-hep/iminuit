@@ -353,14 +353,15 @@ def make_widget(
                 self.results_text.clear()
 
         def fit(self):
-            if self.algo_choice.currentText() == "Migrad":
-                minuit.migrad()
-            elif self.algo_choice.currentText() == "Scipy":
-                minuit.scipy()
-            elif self.algo_choice.currentText() == "Simplex":
-                minuit.simplex()
-            else:
-                raise AssertionError  # pragma: no cover, should never happen
+            match self.algo_choice.currentText():
+                case "Migrad":
+                    minuit.migrad()
+                case "Scipy":
+                    minuit.scipy()
+                case "Simplex":
+                    minuit.simplex()
+                case _:
+                    raise AssertionError  # pragma: no cover, should never happen
             return True
 
         def on_parameter_change(self, from_fit=False, report_success=False):

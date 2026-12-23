@@ -133,12 +133,13 @@ def minimize(
         m.strategy = options.get("stra", 1)
         m.print_level = 2 if options.get("disp", False) else 0
 
-    if method == "migrad":
-        m.migrad(ncall=ncall)
-    elif method == "simplex":
-        m.simplex(ncall=ncall)
-    else:
-        raise ValueError(f"keyword method={method} not understood")
+    match method:
+        case "migrad":
+            m.migrad(ncall=ncall)
+        case "simplex":
+            m.simplex(ncall=ncall)
+        case _:
+            raise ValueError(f"keyword method={method} not understood")
 
     if m.valid:
         message = "Optimization terminated successfully"
