@@ -2224,6 +2224,15 @@ def test_NormalConstraint_visualize():
     c.visualize((1, 2))
 
 
+@pytest.mark.parametrize("args", [(1,), (1, 2, 3)])
+def test_NormalConstraint_visualize_wrong_number_of_args(args):
+    pytest.importorskip("matplotlib")
+
+    c = NormalConstraint(("a", "b"), (1, 2), (3, 4))
+    with pytest.raises(ValueError, match="zip"):
+        c.visualize(args)
+
+
 def test_NormalConstraint_pickle():
     c = NormalConstraint(("a", "b"), (1, 2), (3, 4))
     b = pickle.dumps(c)

@@ -2439,7 +2439,7 @@ class Minuit:
                 plt.plot(x, y, "k")
                 a, b = prange[par1]
                 extremes = []
-                for k, (xk, yk) in enumerate(zip(x, y, strict=False)):
+                for k, (xk, yk) in enumerate(zip(x, y, strict=True)):
                     if k == 0:
                         # y[k - 1] would wrap around to the last point
                         continue

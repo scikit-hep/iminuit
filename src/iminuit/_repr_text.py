@@ -42,7 +42,7 @@ def format_row(widths, *args) -> str:
     return (
         "".join(
             (f"│{a:^{w}}" if w > 0 else f"│ {a:{-w - 1}}")
-            for (w, a) in zip(widths, args, strict=False)
+            for (w, a) in zip(widths, args, strict=True)
         )
         + "│"
     )
@@ -50,7 +50,7 @@ def format_row(widths, *args) -> str:
 
 def format_line(widths, edges):
     s = edges[0]
-    for w, e in zip(widths, edges[1:], strict=False):
+    for w, e in zip(widths, edges[1:], strict=True):
         s += "─" * abs(w)
         s += e
     return s

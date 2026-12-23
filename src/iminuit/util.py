@@ -135,7 +135,7 @@ class BasicView(abc.ABC):
             else:
                 if len(value) != len(index):
                     raise ValueError("length of argument does not match slice")
-                for i, v in zip(index, value, strict=False):
+                for i, v in zip(index, value, strict=True):
                     self._set(i, v)
         else:
             self._set(index, value)
@@ -148,7 +148,7 @@ class BasicView(abc.ABC):
     def __repr__(self) -> str:
         """Get detailed text representation."""
         s = f"<{self.__class__.__name__}"
-        for k, v in zip(self._minuit._pos2var, self, strict=False):
+        for k, v in zip(self._minuit._pos2var, self, strict=True):
             s += f" {k}={v}"
         s += ">"
         return s
@@ -1059,7 +1059,7 @@ def make_with_signature(
                 )
             i = args.index(old)
             args[i] = new
-        pars = {new: pars[old] for (new, old) in zip(args, pars, strict=False)}
+        pars = {new: pars[old] for (new, old) in zip(args, pars, strict=True)}
 
     class Caller:
         def __init__(self, parameters):
@@ -1122,7 +1122,7 @@ def merge_signatures(
         mapping.append(amap)
 
     if annotations:
-        return {k: a for (k, a) in zip(args, anns, strict=False)}, mapping
+        return {k: a for (k, a) in zip(args, anns, strict=True)}, mapping
     return args, mapping
 
 
@@ -1610,7 +1610,7 @@ def _smart_sampling(f, xmin, xmax, start=20, tol=5e-3, maxiter=20, maxtime=10):
     ynew = f(x)
     ymin = np.min(ynew)
     ymax = np.max(ynew)
-    y = {xi: yi for (xi, yi) in zip(x, ynew, strict=False)}
+    y = {xi: yi for (xi, yi) in zip(x, ynew, strict=True)}
     a = x[:-1]
     b = x[1:]
     niter = 0
@@ -1634,7 +1634,7 @@ def _smart_sampling(f, xmin, xmax, start=20, tol=5e-3, maxiter=20, maxtime=10):
         ynew = f(xnew)
         ymin = min(ymin, np.min(ynew))
         ymax = max(ymax, np.max(ynew))
-        for xi, yi in zip(xnew, ynew, strict=False):
+        for xi, yi in zip(xnew, ynew, strict=True):
             y[xi] = yi
         yint = 0.5 * (
             np.fromiter((y[ai] for ai in a), float)
@@ -1791,7 +1791,7 @@ def is_jupyter() -> bool:
         if ip is None:
             return False
         return ip.has_trait("kernel")
-    except (ModuleNotFoundError, ImportError):
+    except ImportError:
         return False
 
 
