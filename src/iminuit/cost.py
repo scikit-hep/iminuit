@@ -101,9 +101,6 @@ from collections.abc import (
     Iterable,
     Sequence,
 )
-from collections.abc import (
-    Sequence as ABCSequence,
-)
 from typing import (
     Any,
     cast,
@@ -735,7 +732,7 @@ class Constant(Cost):
         return True
 
 
-class CostSum(Cost, ABCSequence):
+class CostSum(Cost, Sequence):
     """
     Sum of cost functions.
 
@@ -785,7 +782,7 @@ class CostSum(Cost, ABCSequence):
         super().__init__(signatures, max(c.verbose for c in self._items))
 
     def _split(self, args: Sequence[float]):
-        for component, cmap in zip(self._items, self._maps, strict=False):
+        for component, cmap in zip(self._items, self._maps, strict=True):
             component_args = tuple(args[i] for i in cmap)
             yield component, component_args
 
@@ -797,7 +794,7 @@ class CostSum(Cost, ABCSequence):
 
     def _grad(self, args: Sequence[float]) -> NDArray:
         r = np.zeros(self.npar)
-        for component, indices in zip(self._items, self._maps, strict=False):
+        for component, indices in zip(self._items, self._maps, strict=True):
             component_args = tuple(args[i] for i in indices)
             r[indices] += component._grad(component_args) / component.errordef
         return r
@@ -1698,8 +1695,7 @@ class BinnedCostWithModel(BinnedCost):
             if use_pdf == "approximate":
                 dx = [np.diff(xe) for xe in self.xe]
                 xm = [
-                    xei[:-1] + 0.5 * dxi
-                    for (xei, dxi) in zip(self.xe, dx, strict=False)
+                    xei[:-1] + 0.5 * dxi for (xei, dxi) in zip(self.xe, dx, strict=True)
                 ]
                 xm = np.meshgrid(*xm, indexing="ij")
                 dx = np.meshgrid(*dx, indexing="ij")
@@ -1916,7 +1912,7 @@ class Template(BinnedCost):
                     "model parameters"
                 )
             annotated = {
-                new: annotated[old] for (old, new) in zip(annotated, name, strict=False)
+                new: annotated[old] for (old, new) in zip(annotated, name, strict=True)
             }
 
         known_methods = {
@@ -2698,7 +2694,7 @@ class NormalConstraint(Cost):
         n = len(par)
 
         max_pull = 0
-        for i, (v, e, a) in enumerate(zip(val, err, args, strict=False)):
+        for i, (v, e, a) in enumerate(zip(val, err, args, strict=True)):
             pull = (a - v) / e
             max_pull = max(abs(pull), max_pull)
             plt.errorbar(pull, -i, 0, 1, fmt="o", color="C0")
@@ -2769,7 +2765,7 @@ def _model_parameters(
     params: dict[str, tuple[float, float] | None] = {k: ann[k] for k in args}
     if name:
         if len(params) == len(name):
-            params = {n: att for (n, att) in zip(name, params.values(), strict=False)}
+            params = {n: att for (n, att) in zip(name, params.values(), strict=True)}
         elif len(params) > 0:
             raise ValueError("length of name does not match number of model parameters")
         else:
