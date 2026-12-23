@@ -8,7 +8,7 @@ description = "Jupyter-friendly Python frontend for MINUIT2 in C++"
 version = "2.34.0"
 maintainers = [{ name = "Hans Dembinski", email = "hans.dembinski@gmail.com" }]
 readme = "README.rst"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT AND LGPL-2.1-or-later"
 license-files = ["LICENSE", "extern/Minuit2/LICENSE", "extern/Minuit2/LGPL2_1.txt"]
 classifiers = [
@@ -19,7 +19,6 @@ classifiers = [
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -35,14 +34,14 @@ classifiers = [
     "Operating System :: Unix",
     "Operating System :: MacOS",
 ]
-dependencies = ["numpy >=1.21.3"]
+dependencies = ["numpy >=1.23.2"]
 
 [project.optional-dependencies]
-scipy = ["scipy >=1.9"]
-plot = ["matplotlib >=3.5"]
-numba = ["numba >=0.55"]
-ipywidgets = ["ipywidgets >=7.7.4", "matplotlib >=3.5"]
-qt = ["PySide6 >=6.2", "matplotlib >=3.5"]
+scipy = ["scipy >=1.9.2"]
+plot = ["matplotlib >=3.7"]
+numba = ["numba >=0.57"]
+ipywidgets = ["ipywidgets >=7.7.4", "matplotlib >=3.7"]
+qt = ["PySide6 >=6.4", "matplotlib >=3.7"]
 interactive = ["iminuit[ipywidgets,qt]"]
 unicode = ["unicodeitplus >=0.1"]
 all = ["iminuit[scipy,plot,numba,ipywidgets,qt,unicode]"]
@@ -265,8 +264,3 @@ PIP_ONLY_BINARY = ":all:"
 CMAKE_ARGS = "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON"
 # beeware hosts the iOS wheels for numpy
 PIP_EXTRA_INDEX_URL = "https://pypi.anaconda.org/beeware/simple/"
-
-[[tool.cibuildwheel.overrides]]
-# to match numpy, we use manylinux2014 for cp310
-select = "cp310-manylinux*"
-manylinux-x86_64-image = "manylinux2014"
