@@ -5,6 +5,14 @@
 Changelog
 =========
 
+Unreleased
+----------
+Python 3.11 or later is required.
+
+Removed and deprecated
+~~~~~~~~~~~~~~~~~~~~~~
+- Remove support for Python 3.10, which reached its end of life in October 2026. The lowest supported versions of the dependencies are now NumPy 1.23.2, SciPy 1.9.2, matplotlib 3.7, Numba 0.57 and PySide6 6.4. NumPy 1.x remains supported (`#1261 <https://github.com/scikit-hep/iminuit/pull/1261>`_)
+
 2.34.0 (December 23, 2026)
 --------------------------
 This release brings a new Minuit2, faster unbinned fits, complete type information for

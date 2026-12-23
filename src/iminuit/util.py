@@ -1190,10 +1190,9 @@ def describe(callable, *, annotations=False):
                 def __call__(self, a, b):
                     ...
 
-        Limits are supported via annotations, using the Annotated type that was
-        introduced in Python-3.9 and can be obtained from the external package
-        typing_extensions in Python-3.8. In the following example, the second parameter
-        has a lower limit at 0, because it must be positive::
+        Limits are supported via annotations, using the Annotated type. In the
+        following example, the second parameter has a lower limit at 0, because it must
+        be positive::
 
             from typing import Annotated
 

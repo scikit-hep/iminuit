@@ -26,6 +26,7 @@ import warnings
 from collections.abc import Callable, Collection, Iterable
 from typing import (
     Any,
+    Self,
     SupportsIndex,
     cast,
 )
@@ -744,7 +745,7 @@ class Minuit:
             if lim is not None:
                 self.limits[k] = lim
 
-    def fixto(self, key: mutil.Key, value: float | Iterable[float]) -> Minuit:
+    def fixto(self, key: mutil.Key, value: float | Iterable[float]) -> Self:
         """
         Fix parameter and set it to value.
 
@@ -779,7 +780,7 @@ class Minuit:
             self._last_state.set_value(index, cast(float, value))
         return self  # return self for method chaining
 
-    def reset(self) -> Minuit:
+    def reset(self) -> Self:
         """
         Reset minimization state to initial state.
 
@@ -801,7 +802,7 @@ class Minuit:
         ncall: int | None = None,
         iterate: int = 5,
         use_simplex: bool = True,
-    ) -> Minuit:
+    ) -> Self:
         """
         Run Migrad minimization.
 
@@ -868,7 +869,7 @@ class Minuit:
 
         return self  # return self for method chaining and to autodisplay current state
 
-    def simplex(self, ncall: int | None = None) -> Minuit:
+    def simplex(self, ncall: int | None = None) -> Self:
         """
         Run Simplex minimization.
 
@@ -927,7 +928,7 @@ class Minuit:
 
         return self  # return self for method chaining and to autodisplay current state
 
-    def scan(self, ncall: int | None = None) -> Minuit:
+    def scan(self, ncall: int | None = None) -> Self:
         """
         Brute-force minimization.
 
@@ -1029,7 +1030,7 @@ class Minuit:
         hessp: Any = None,
         constraints: Iterable | None = None,
         options: dict[str, Any] | None = None,
-    ) -> Minuit:
+    ) -> Self:
         """
         Minimize with SciPy algorithms.
 
@@ -1468,7 +1469,7 @@ class Minuit:
         """
         return self._visualize(plot)(self.values, **kwargs)
 
-    def hesse(self, ncall: int | None = None) -> Minuit:
+    def hesse(self, ncall: int | None = None) -> Self:
         """
         Run Hesse algorithm to compute asymptotic errors.
 
@@ -1595,7 +1596,7 @@ class Minuit:
         *parameters: int | str,
         cl: float | None = None,
         ncall: int | None = None,
-    ) -> Minuit:
+    ) -> Self:
         """
         Run Minos algorithm to compute confidence intervals.
 
