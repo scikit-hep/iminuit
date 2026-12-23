@@ -1877,7 +1877,7 @@ class Minuit:
 
         A 1D scan of the cost function around the minimum, useful to inspect the
         minimum. For a fit with several free parameters this is not the same as the
-        Minos profile computed by :meth:`mncontour`.
+        Minos profile computed by :meth:`mnprofile`.
 
         Parameters
         ----------
@@ -1949,7 +1949,7 @@ class Minuit:
 
         See Also
         --------
-        profile, draw_mnprofile, draw_contour, draw_mncontourprofile
+        profile, draw_mnprofile, draw_contour, draw_mncontour
         """
         ipar, _pname = self._normalize_key(vname)
         del vname

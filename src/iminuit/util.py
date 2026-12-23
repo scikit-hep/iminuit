@@ -684,7 +684,7 @@ class FMin:
     @property
     def is_above_max_edm(self) -> bool:
         """
-        Return whether the EDM value is below the convergence threshold.
+        Return whether the EDM value is above the convergence threshold.
 
         Returns True, if the fit did not converge; otherwise returns False.
         """
@@ -1083,9 +1083,9 @@ def merge_signatures(
 
         def g(x, p): ...
 
-        parameters, mapping = merge_signatures(f, g)
-        # parameters is ('x', 'y', 'z', 'p')
-        # mapping is ([0, 1, 2], [0, 3])
+        parameters, mapping = merge_signatures([f, g])
+        # parameters is ['x', 'y', 'z', 'p']
+        # mapping is [[0, 1, 2], [0, 3]]
 
     Parameters
     ----------
@@ -1098,7 +1098,7 @@ def merge_signatures(
     Returns
     -------
     tuple(parameters, mapping)
-        parameters is the tuple of the merged parameter names.
+        parameters is the list of the merged parameter names.
         mapping contains the mapping of parameters indices from the merged signature to
         the original signatures.
     """
@@ -1733,8 +1733,8 @@ def hessian(fcn: Cost) -> CostVector | None:
     -----
     This function checks whether the following attributes exist: `fcn.hessian` and
     `fcn.has_hessian`. If `fcn.hessian` exists and satisfies the
-    :class:`iminuit.typing.CostVector` protocol, it is returned unless `fcn.has_grad`
-    exists and is False. If no useable gradient is detected, None is returned.
+    :class:`iminuit.typing.CostVector` protocol, it is returned unless
+    `fcn.has_hessian` exists and is False. If no useable gradient is detected, None is returned.
 
     Returns
     -------
