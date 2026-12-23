@@ -1103,114 +1103,45 @@ class Minuit:
         cpar = np.array(self.values[:])
         no_fixed_parameters = np.all(cfree)
 
-        if no_fixed_parameters:
+        array_call = self._fcn._array_call
 
-            class Wrapped:
-                __slots__ = ("fcn",)
+        # SciPy sees only the free parameters, fcn expects all of them
+        def wrap(fcn, take_free=None):
+            if no_fixed_parameters:
+                return lambda par: fcn(par) if array_call else fcn(*par)
 
-                def __init__(self, fcn):
-                    self.fcn = fcn
+            def wrapped(par):
+                cpar[cfree] = par
+                r = fcn(cpar) if array_call else fcn(*cpar)
+                return take_free(r) if take_free else r
 
-                if self.fcn._array_call:
+            return wrapped
 
-                    def __call__(self, par):
-                        return self.fcn(par)
+        def wrap_hessp(fcn):
+            if no_fixed_parameters:
+                return lambda par, v: fcn(par, v) if array_call else fcn(*par, v)
 
-                else:
+            cvec = np.zeros_like(cpar)
 
-                    def __call__(self, par):
-                        return self.fcn(*par)
+            def wrapped(par, v):
+                cpar[cfree] = par
+                cvec[cfree] = v
+                return (fcn(cpar, cvec) if array_call else fcn(*cpar, cvec))[cfree]
 
-            WrappedGrad = Wrapped
-            WrappedHess = Wrapped
+            return wrapped
 
-            class WrappedHessp:
-                __slots__ = ("fcn",)
-
-                def __init__(self, fcn):
-                    self.fcn = fcn
-
-                if self.fcn._array_call:
-
-                    def __call__(self, par, v):
-                        return self.fcn(par, v)
-
-                else:
-
-                    def __call__(self, par, v):
-                        return self.fcn(*par, v)
-
-        else:
-
-            class Wrapped:  # type: ignore[no-redef]
-                __slots__ = ("fcn", "free", "par")
-
-                def __init__(self, fcn):
-                    self.fcn = fcn
-                    self.free = cfree
-                    self.par = cpar
-
-                if self.fcn._array_call:
-
-                    def __call__(self, par):
-                        self.par[self.free] = par
-                        return self.fcn(self.par)
-
-                else:
-
-                    def __call__(self, par):
-                        self.par[self.free] = par
-                        return self.fcn(*self.par)
-
-            class WrappedGrad(Wrapped):  # type: ignore[no-redef]
-                def __call__(self, par):
-                    g = super().__call__(par)
-                    return np.atleast_1d(g)[self.free]
-
-            class WrappedHess(Wrapped):  # type: ignore[no-redef]
-                def __init__(self, fcn):
-                    super().__init__(fcn)
-                    self.freem = np.outer(self.free, self.free)
-                    n = np.sum(self.free)
-                    self.shape = n, n
-
-                def __call__(self, par):
-                    h = super().__call__(par)
-                    return np.atleast_2d(h)[self.freem].reshape(self.shape)
-
-            class WrappedHessp:  # type: ignore[no-redef]
-                __slots__ = ("fcn", "free", "par", "vec")
-
-                def __init__(self, fcn):
-                    self.fcn = fcn
-                    self.free = cfree
-                    self.par = cpar
-                    self.vec = np.zeros_like(self.par)
-
-                if self.fcn._array_call:
-
-                    def __call__(self, par, v):
-                        self.par[self.free] = par
-                        self.vec[self.free] = v
-                        return self.fcn(self.par, self.vec)[self.free]
-
-                else:
-
-                    def __call__(self, par, v):
-                        self.par[self.free] = par
-                        self.vec[self.free] = v
-                        return self.fcn(*self.par, self.vec)[self.free]
-
-        fcn = Wrapped(self._fcn._fcn)
+        fcn = wrap(self._fcn._fcn)
 
         grad = self._fcn._grad
-        grad = WrappedGrad(grad) if grad else None
+        grad = wrap(grad, lambda g: np.atleast_1d(g)[cfree]) if grad else None
 
         if hess:
-            hess = WrappedHess(hess)
+            mask = np.outer(cfree, cfree)
+            shape = self.nfit, self.nfit
+            hess = wrap(hess, lambda h: np.atleast_2d(h)[mask].reshape(shape))
 
         if hessp:
-            hessp = WrappedHessp(hessp)
+            hessp = wrap_hessp(hessp)
 
         if constraints is not None:
             if isinstance(constraints, dict):
@@ -1229,7 +1160,7 @@ class Minuit:
                     # copy instead of mutating the user's object, which would
                     # double-wrap fun on a second call
                     c = copy.copy(c)
-                    c.fun = Wrapped(c.fun)
+                    c.fun = wrap(c.fun)
                     constraints[i] = c
                 elif isinstance(c, LinearConstraint):
                     if not no_fixed_parameters:
