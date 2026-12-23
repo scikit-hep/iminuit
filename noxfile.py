@@ -4,12 +4,7 @@ Noxfile for iminuit.
 Pass extra arguments to pytest after --
 """
 
-import sys
-
 import nox  # type:ignore
-
-sys.path.append(".")
-import python_releases
 
 nox.needs_version = ">=2025.2.9"
 nox.options.default_venv_backend = "uv|virtualenv"
@@ -20,12 +15,9 @@ ENV = {
 }
 
 PYPROJECT = nox.project.load_toml("pyproject.toml")
-MINIMUM_PYTHON = PYPROJECT["project"]["requires-python"].strip(">=")
-try:
-    LATEST_PYTHON = python_releases.latest_str()
-except OSError:
-    # offline or python.org does not answer: use the Python that runs nox
-    LATEST_PYTHON = f"{sys.version_info.major}.{sys.version_info.minor}"
+PYTHON_VERSIONS = nox.project.python_versions(PYPROJECT)
+MINIMUM_PYTHON = PYTHON_VERSIONS[0]
+LATEST_PYTHON = PYTHON_VERSIONS[-1]
 DEPS = {g: nox.project.dependency_groups(PYPROJECT, g) for g in ("test", "dev")}
 DOC_DEPS = nox.project.dependency_groups(PYPROJECT, "doc", "notebook")
 
