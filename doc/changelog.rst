@@ -40,6 +40,7 @@ Changed behavior
 - ``LeastSquares``, ``BinnedNLL``, ``ExtendedBinnedNLL`` and ``Template`` reject new instance attributes with ``AttributeError`` (`#1288 <https://github.com/scikit-hep/iminuit/pull/1288>`_)
 - ``describe`` raises ``ValueError`` if a keyword bound with ``functools.partial`` hides later positional parameters (`#1251 <https://github.com/scikit-hep/iminuit/pull/1251>`_)
 - ``hesse()`` emits an ``IMinuitWarning`` if it invalidates a previously valid, unchanged minimum (`#1280 <https://github.com/scikit-hep/iminuit/pull/1280>`_)
+- ``Minuit.print_level`` applies only to the object on which it is set. Before, it changed the level of all ``Minuit`` objects and was lost when a fit ran in another thread (`#1353 <https://github.com/scikit-hep/iminuit/pull/1353>`_)
 
 Type hints
 ~~~~~~~~~~
@@ -56,8 +57,9 @@ Minuit and minimization
 - When all parameters are fixed, ``minos()`` warns and returns. Refresh ``ng2`` and ``nhessian`` after MINOS and name the parameter in errors about nonnumeric starting values (`#1302 <https://github.com/scikit-hep/iminuit/pull/1302>`_)
 - Fix the gradient transformation used to compute EDM and fit validity for bounded parameters in ``Minuit.scipy()`` (`#1240 <https://github.com/scikit-hep/iminuit/pull/1240>`_)
 - In ``Minuit.scipy()``, keep the gradient estimate for the EDM inside the parameter limits and count its function calls (`#1313 <https://github.com/scikit-hep/iminuit/pull/1313>`_)
-- Restore the global print level after ``iminuit.minimize``, reject unsupported ``jac`` values with ``ValueError`` and return NaNs in ``hess_inv`` when the covariance is unavailable (`#1262 <https://github.com/scikit-hep/iminuit/pull/1262>`_, `#1299 <https://github.com/scikit-hep/iminuit/pull/1299>`_)
+- Keep the print level of other fits in ``iminuit.minimize``, reject unsupported ``jac`` values with ``ValueError`` and return NaNs in ``hess_inv`` when the covariance is unavailable (`#1262 <https://github.com/scikit-hep/iminuit/pull/1262>`_, `#1299 <https://github.com/scikit-hep/iminuit/pull/1299>`_)
 - Preserve correlations for very small covariance matrices (`#1259 <https://github.com/scikit-hep/iminuit/pull/1259>`_)
+- Get the covariance matrix faster for fits with many parameters, and allow integer and boolean matrices in ``Matrix.correlation`` (`#1354 <https://github.com/scikit-hep/iminuit/pull/1354>`_)
 - Keep the second derivatives when pickling a ``FunctionMinimum`` (`#1291 <https://github.com/scikit-hep/iminuit/pull/1291>`_)
 - Allow ``m.limits = None`` to remove all limits. Use the parameter value to replace a nonpositive error estimate (`#1284 <https://github.com/scikit-hep/iminuit/pull/1284>`_, `#1285 <https://github.com/scikit-hep/iminuit/pull/1285>`_)
 - Keep the old limits of a parameter if a new limit is rejected, for example ``(3, 1)`` (`#1349 <https://github.com/scikit-hep/iminuit/pull/1349>`_)
@@ -71,6 +73,7 @@ Cost functions
 ~~~~~~~~~~~~~~
 - Speed up unbinned likelihoods by skipping the sort before summation for ``log=False``. Large fits had become slower with 2.29.0. The change in summation order can affect rounding (`#1175 <https://github.com/scikit-hep/iminuit/pull/1175>`_)
 - Add analytic yield gradients to ``Template`` when all components are histograms, so MIGRAD needs fewer function calls (`#1307 <https://github.com/scikit-hep/iminuit/pull/1307>`_, `#1342 <https://github.com/scikit-hep/iminuit/pull/1342>`_, `#1343 <https://github.com/scikit-hep/iminuit/pull/1343>`_)
+- Evaluate a ``Template`` with many histograms faster, about 3 times with 30 of them (`#1361 <https://github.com/scikit-hep/iminuit/pull/1361>`_)
 - Accept models without a readable signature, such as ``def model(*args)``, if ``name`` is given, and raise a clear ``ValueError`` otherwise (`#1345 <https://github.com/scikit-hep/iminuit/pull/1345>`_)
 - Apply unbinned masks along the last data axis, preserve memory layout and respect the mask in ``visualize`` (`#1224 <https://github.com/scikit-hep/iminuit/pull/1224>`_, `#1276 <https://github.com/scikit-hep/iminuit/pull/1276>`_, `#1301 <https://github.com/scikit-hep/iminuit/pull/1301>`_)
 - Fix the ``ExtendedUnbinnedNLL`` gradient when the mask selects no events (`#1277 <https://github.com/scikit-hep/iminuit/pull/1277>`_)
@@ -111,6 +114,7 @@ Documentation and development
 - Show how to use an own integration rule in a binned fit and how to fit the parameters of a JAX pytree (`#1283 <https://github.com/scikit-hep/iminuit/pull/1283>`_, `#1309 <https://github.com/scikit-hep/iminuit/pull/1309>`_)
 - Group the projects using iminuit by field and remove outdated information (`#1310 <https://github.com/scikit-hep/iminuit/pull/1310>`_, `#1330 <https://github.com/scikit-hep/iminuit/pull/1330>`_)
 - Show how to set up an editable build so that editors find the C++ headers, and allow ``nox`` to start offline (`#1298 <https://github.com/scikit-hep/iminuit/pull/1298>`_, `#1294 <https://github.com/scikit-hep/iminuit/pull/1294>`_)
+- Explain the Minuit2 submodule in the contributor guide. ``uv sync`` and ``uv run`` rebuild iminuit when the C++ code has changed (`#1357 <https://github.com/scikit-hep/iminuit/pull/1357>`_)
 - Require 100% Python statement coverage in CI, and check types with mypy, ty and Pyrefly (`#1306 <https://github.com/scikit-hep/iminuit/pull/1306>`_, `#1326 <https://github.com/scikit-hep/iminuit/pull/1326>`_)
 
 2.33.0 (September 16, 2026)
