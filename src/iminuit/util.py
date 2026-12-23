@@ -1707,14 +1707,14 @@ def g2(fcn: Cost) -> CostVector | None:
     Notes
     -----
     This function checks whether the following attributes exist: `fcn.g2` and
-    `fcn.has_g2`. If `fcn.g2` exists and and satisfies the
+    `fcn.has_g2`. If `fcn.g2` exists and satisfies the
     :class:`iminuit.typing.CostVector` protocol, it is returned unless `fcn.has_g2` exists
-    and is False. If no useable gradient is detected, None is returned.
+    and is False. If no useable g2 function is detected, None is returned.
 
     Returns
     -------
     callable or None
-        The gradient function or None
+        The g2 function or None
     """
     return _cost_extra_impl(fcn, "g2")
 
@@ -1734,12 +1734,13 @@ def hessian(fcn: Cost) -> CostVector | None:
     This function checks whether the following attributes exist: `fcn.hessian` and
     `fcn.has_hessian`. If `fcn.hessian` exists and satisfies the
     :class:`iminuit.typing.CostVector` protocol, it is returned unless
-    `fcn.has_hessian` exists and is False. If no useable gradient is detected, None is returned.
+    `fcn.has_hessian` exists and is False. If no useable Hessian is detected, None is
+    returned.
 
     Returns
     -------
     callable or None
-        The gradient function or None
+        The Hessian function or None
     """
     return _cost_extra_impl(fcn, "hessian")
 
