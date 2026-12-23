@@ -1225,26 +1225,29 @@ class Minuit:
             )
 
             for i, c in enumerate(constraints):
-                if isinstance(c, NonlinearConstraint):
-                    # copy instead of mutating the user's object, which would
-                    # double-wrap fun on a second call
-                    c = copy.copy(c)
-                    c.fun = Wrapped(c.fun)
-                    constraints[i] = c
-                elif isinstance(c, LinearConstraint):
-                    if not no_fixed_parameters:
-                        x = cpar.copy()
-                        x[cfree] = 0
-                        shift = np.dot(c.A, x)
-                        lb = c.lb - shift
-                        ub = c.ub - shift
-                        A = np.atleast_2d(c.A)[:, cfree]
-                        constraints[i] = LinearConstraint(A, lb, ub, c.keep_feasible)
-                else:
-                    raise ValueError(
-                        "setting constraints with dicts is not supported, use "
-                        "LinearConstraint or NonlinearConstraint from scipy.optimize."
-                    )
+                match c:
+                    case NonlinearConstraint():
+                        # copy instead of mutating the user's object, which would
+                        # double-wrap fun on a second call
+                        c = copy.copy(c)
+                        c.fun = Wrapped(c.fun)
+                        constraints[i] = c
+                    case LinearConstraint():
+                        if not no_fixed_parameters:
+                            x = cpar.copy()
+                            x[cfree] = 0
+                            shift = np.dot(c.A, x)
+                            lb = c.lb - shift
+                            ub = c.ub - shift
+                            A = np.atleast_2d(c.A)[:, cfree]
+                            constraints[i] = LinearConstraint(
+                                A, lb, ub, c.keep_feasible
+                            )
+                    case _:
+                        raise ValueError(
+                            "setting constraints with dicts is not supported, use "
+                            "LinearConstraint or NonlinearConstraint from scipy.optimize."
+                        )
 
         pr = self._mnprecision()
 

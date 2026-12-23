@@ -771,13 +771,14 @@ class CostSum(Cost, Sequence):
         """
         self._items: list[Cost] = []
         for item in items:
-            if isinstance(item, CostSum):
-                self._items += item._items
-            elif isinstance(item, (int, float)):
-                if item != 0:
-                    self._items.append(Constant(item))
-            else:
-                self._items.append(item)
+            match item:
+                case CostSum():
+                    self._items += item._items
+                case int() | float():
+                    if item != 0:
+                        self._items.append(Constant(item))
+                case _:
+                    self._items.append(item)
         signatures, self._maps = merge_signatures(self._items, annotations=True)
         super().__init__(signatures, max(c.verbose for c in self._items))
 
@@ -1671,18 +1672,19 @@ class BinnedCostWithModel(BinnedCost):
         if use_pdf and grad:
             raise ValueError("keywords use_pdf and grad cannot be used together")
 
-        if use_pdf == "approximate":
-            self._pred_impl = self._pred_approximate
-        elif use_pdf == "numerical":
-            self._pred_impl = self._pred_numerical
-        elif use_pdf == "":
-            self._pred_impl = self._pred_cdf
-        else:
-            msg = (
-                f"use_pdf={use_pdf} is not understood, "
-                "allowed values are '', 'approximate', or 'numerical'"
-            )
-            raise ValueError(msg)
+        match use_pdf:
+            case "approximate":
+                self._pred_impl = self._pred_approximate
+            case "numerical":
+                self._pred_impl = self._pred_numerical
+            case "":
+                self._pred_impl = self._pred_cdf
+            case _:
+                msg = (
+                    f"use_pdf={use_pdf} is not understood, "
+                    "allowed values are '', 'approximate', or 'numerical'"
+                )
+                raise ValueError(msg)
 
         super().__init__(_model_parameters(model, name), n, xe, verbose)
 
@@ -1867,38 +1869,39 @@ class Template(BinnedCost):
         yield_index = []
         self._models = []
         for i, t in enumerate(model_or_template):
-            if isinstance(t, Collection):
-                tt = _norm(t)
-                if tt.ndim > ndim:
-                    # template is weighted
-                    if tt.ndim != ndim + 1 or tt.shape[:-1] != shape:
-                        raise ValueError("shapes of n and templates do not match")
-                    t1 = tt[..., 0].copy()
-                    t2 = tt[..., 1].copy()
-                else:
-                    if tt.ndim != ndim or tt.shape != shape:
-                        raise ValueError("shapes of n and templates do not match")
-                    t1 = tt.copy()
-                    t2 = tt.copy()
-                # normalize to unity
-                f = 1 / np.sum(t1)
-                t1 *= f
-                t2 *= f**2
-                yield_index.append(len(annotated))
-                templates.append(t1.reshape(-1))
-                templates_var.append(t2.reshape(-1))
-                annotated[f"x{i}"] = (0.0, np.inf)
-            elif isinstance(t, Model):
-                ann = _model_parameters(t, None)
-                npar = len(ann)
-                self._models.append((t, len(annotated), npar))
-                for k in ann:
-                    annotated[f"x{i}_{k}"] = ann[k]
-            else:
-                raise ValueError(
-                    "model_or_template must be a collection of array-likes "
-                    "and/or Model types"
-                )
+            match t:
+                case Collection():
+                    tt = _norm(t)
+                    if tt.ndim > ndim:
+                        # template is weighted
+                        if tt.ndim != ndim + 1 or tt.shape[:-1] != shape:
+                            raise ValueError("shapes of n and templates do not match")
+                        t1 = tt[..., 0].copy()
+                        t2 = tt[..., 1].copy()
+                    else:
+                        if tt.ndim != ndim or tt.shape != shape:
+                            raise ValueError("shapes of n and templates do not match")
+                        t1 = tt.copy()
+                        t2 = tt.copy()
+                    # normalize to unity
+                    f = 1 / np.sum(t1)
+                    t1 *= f
+                    t2 *= f**2
+                    yield_index.append(len(annotated))
+                    templates.append(t1.reshape(-1))
+                    templates_var.append(t2.reshape(-1))
+                    annotated[f"x{i}"] = (0.0, np.inf)
+                case Model():
+                    ann = _model_parameters(t, None)
+                    npar = len(ann)
+                    self._models.append((t, len(annotated), npar))
+                    for k in ann:
+                        annotated[f"x{i}_{k}"] = ann[k]
+                case _:
+                    raise ValueError(
+                        "model_or_template must be a collection of array-likes "
+                        "and/or Model types"
+                    )
 
         stack_shape = (len(templates), math.prod(shape))
         self._templates = np.array(templates, dtype=float).reshape(stack_shape)
@@ -2355,20 +2358,20 @@ class LeastSquares(MaskedCostWithPulls):
     @loss.setter
     def loss(self, loss: str | LossFunction):
         self._loss = loss
-        if isinstance(loss, str):
-            if loss == "linear":
+        match loss:
+            case "linear":
                 self._cost = chi2
                 self._cost_grad = _chi2_grad
-            elif loss == "soft_l1":
+            case "soft_l1":
                 self._cost = _soft_l1_cost  # type: ignore
                 self._cost_grad = _soft_l1_cost_grad
-            else:
+            case str():
                 raise ValueError(f"unknown loss {loss!r}")
-        elif isinstance(loss, LossFunction):
-            self._cost = lambda y, ye, ym: np.sum(loss(_z_squared(y, ye, ym)))
-            self._cost_grad = None
-        else:
-            raise ValueError("loss must be str or LossFunction")
+            case LossFunction():
+                self._cost = lambda y, ye, ym: np.sum(loss(_z_squared(y, ye, ym)))
+                self._cost_grad = None
+            case _:
+                raise ValueError("loss must be str or LossFunction")
 
     def __init__(
         self,
