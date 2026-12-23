@@ -1,26 +1,29 @@
 """Interactive fitting widget for Jupyter notebooks."""
 
 __lazy_modules__ = {
-    "collections",
     "collections.abc",
     "decimal",
+    "iminuit.minuit",
+    "iminuit.util",
     "numpy",
     "typing",
     "warnings",
-    f"{__spec__.parent}.util",
 }
 
-from .util import _widget_guess_initial_step, _make_finite
 import warnings
-import numpy as np
-from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
-from typing import Any
 from collections.abc import Callable
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+from typing import Any
+
+import numpy as np
+
+from .minuit import _TemporaryPrintLevel
+from .util import _make_finite, _widget_guess_initial_step
 
 try:
     import ipywidgets as widgets
-    from ipywidgets.widgets.interaction import show_inline_matplotlib_plots
     from IPython.display import clear_output
+    from ipywidgets.widgets.interaction import show_inline_matplotlib_plots
     from matplotlib import pyplot as plt
 except ModuleNotFoundError as e:
     e.msg += (
@@ -69,7 +72,11 @@ def make_widget(
             )
             return
 
-        fval = minuit.fmin.fval if from_fit else minuit._fcn(minuit.values)
+        if from_fit:
+            fval = minuit.fmin.fval
+        else:
+            with _TemporaryPrintLevel(minuit.print_level):
+                fval = minuit._fcn(minuit.values)
         plt.text(
             0.05,
             1.05,

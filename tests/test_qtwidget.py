@@ -1,8 +1,10 @@
-import pytest
-from iminuit import Minuit
-from numpy.testing import assert_allclose
 import subprocess
 import sys
+
+import pytest
+from numpy.testing import assert_allclose
+
+from iminuit import Minuit
 
 mpl = pytest.importorskip("matplotlib")
 plt = pytest.importorskip("matplotlib.pyplot")
@@ -105,6 +107,15 @@ def test_interactive_pyside6_raises(qtbot):
         qtinteractive(qtbot, m, raiser, raise_on_exception=True)
     # the figure of the failed widget must not stay open, see item 47 in #1192
     assert plt.get_fignums() == fignums
+
+
+def test_interactive_pyside6_print_level(qtbot, capfd):
+    m = Minuit(lambda x: float("nan"), 1)
+    qtinteractive(qtbot, m, lambda args: None, raise_on_exception=True)
+    assert "result is NaN" not in capfd.readouterr().out
+    m.print_level = 1
+    qtinteractive(qtbot, m, lambda args: None, raise_on_exception=True)
+    assert "result is NaN" in capfd.readouterr().out
 
 
 def test_interactive_pyside6_with_array_func(qtbot, trace_args):
@@ -222,6 +233,7 @@ def test_interactive_pyside6_reset_fixed(qtbot):
 def test_block_signals_restores_previous_state():
     # see item 48 in #1192
     from PySide6.QtCore import QObject
+
     from iminuit.qtwidget import _block_signals
 
     a = QObject()

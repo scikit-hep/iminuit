@@ -43,10 +43,10 @@ repos:
 
   # Lazy import declarations
   - repo: https://github.com/henryiii/flake8-lazy
-    rev: v0.9.0
+    rev: v1.0.0
     hooks:
       - id: flake8-lazy
-        args: [--apply=set]
+        args: [--apply=set, --prefer-absolute]
         files: "^src/"
 
   # C++ formatting

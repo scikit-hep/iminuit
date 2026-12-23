@@ -1,4 +1,4 @@
-from iminuit import util, experimental
+from iminuit import experimental, util
 
 
 def test_expanded():

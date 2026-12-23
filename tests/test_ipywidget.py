@@ -1,9 +1,11 @@
 import os
-import pytest
 import subprocess
 import sys
-from iminuit import Minuit
+
+import pytest
 from numpy.testing import assert_allclose
+
+from iminuit import Minuit
 
 mpl = pytest.importorskip("matplotlib")
 plt = pytest.importorskip("matplotlib.pyplot")
@@ -126,6 +128,15 @@ def test_interactive_ipywidgets_raises(mock_ipython):
 
     with pytest.raises(ValueError):
         m.interactive(raiser, raise_on_exception=True)
+
+
+def test_interactive_ipywidgets_print_level(mock_ipython, capfd):
+    m = Minuit(lambda x: float("nan"), 1)
+    m.interactive(lambda args: None, raise_on_exception=True)
+    assert "result is NaN" not in capfd.readouterr().out
+    m.print_level = 1
+    m.interactive(lambda args: None, raise_on_exception=True)
+    assert "result is NaN" in capfd.readouterr().out
 
 
 def test_interactive_ipywidgets_with_array_func(mock_ipython, trace_args):

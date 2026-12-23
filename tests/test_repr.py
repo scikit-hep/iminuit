@@ -1,10 +1,11 @@
-from iminuit import Minuit
-from iminuit.util import Param, Matrix, FMin, MError
-from iminuit import _repr_html, _repr_text
-import pytest
 from argparse import Namespace
 from pathlib import Path
+
 import numpy as np
+import pytest
+
+from iminuit import Minuit, _repr_html, _repr_text
+from iminuit.util import FMin, Matrix, MError, Param
 
 nan = float("nan")
 inf = float("infinity")
@@ -231,6 +232,12 @@ def test_html_correlation_matrix():
     matrix = Matrix(("x", "y"))
     matrix[:] = ((1.0, 0.707), (0.707, 1.0))
     assert matrix._repr_html_() == ref("matrix_2.html")
+
+
+def test_html_bool_matrix():
+    matrix = Matrix(("x", "y"))
+    matrix[:] = ((1.0, 0.0), (0.0, 0.25))
+    assert (matrix > 0)._repr_html_() == (matrix > 0).astype(float)._repr_html_()
 
 
 def test_html_minuit():

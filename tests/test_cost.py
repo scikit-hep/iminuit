@@ -1,28 +1,31 @@
 from __future__ import annotations
-import pytest
-import numpy as np
-from numpy.typing import NDArray
+
+import pickle
+from collections.abc import Sequence
 from typing import NamedTuple
+
+import numpy as np
+import pytest
 from numpy.testing import assert_allclose, assert_equal
+from numpy.typing import NDArray
+
 from iminuit import Minuit
 from iminuit.cost import (
-    CostSum,
-    UnbinnedNLL,
     BinnedNLL,
-    ExtendedUnbinnedNLL,
-    ExtendedBinnedNLL,
-    LeastSquares,
     Constant,
+    CostSum,
+    ExtendedBinnedNLL,
+    ExtendedUnbinnedNLL,
+    LeastSquares,
     NormalConstraint,
+    PerformanceWarning,
     Template,
+    UnbinnedNLL,
     multinomial_chi2,
     poisson_chi2,
-    PerformanceWarning,
 )
-from iminuit.util import describe
 from iminuit.typing import Annotated, Gt, Lt
-from collections.abc import Sequence
-import pickle
+from iminuit.util import describe
 
 
 def norm_logpdf(x, mu, sigma):
@@ -2756,6 +2759,21 @@ def test_Template_with_model():
     m.limits["d"] = (0.1, None)
     m.migrad()
     assert m.valid
+
+
+def test_Template_interleaved_models_and_templates():
+    xe = np.array([0.0, 1.0, 2.0])
+    t1 = np.array([[1.0, 2.0], [3.0, 4.0]])
+    t2 = np.array([[4.0, 1.0], [1.0, 3.0]])
+
+    def cdf(x, a, b):
+        return a * x + b * x**2
+
+    c = Template([10, 20], xe, (cdf, t1, cdf, t2))
+    mu, err = c.prediction((1, 2, 8, 3, 4, 10))
+    # cdf differences are a + b and a + 3 * b
+    assert_allclose(mu, [3 + 2 + 7 + 8, 7 + 6 + 15 + 2])
+    assert_allclose(err**2, [4 * 2 + 4 * 1, 4 * 4 + 4 * 3])
 
 
 def test_Template_asy_with_only_model():

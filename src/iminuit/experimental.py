@@ -7,10 +7,11 @@ warning.
 Use at your own risk.
 """
 
-__lazy_modules__ = {"typing", f"{__spec__.parent}.util"}
+__lazy_modules__ = {"iminuit.util", "typing"}
+
+from typing import Any
 
 from .util import merge_signatures
-from typing import Any
 
 
 def expanded(*callables) -> Any:

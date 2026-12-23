@@ -1,6 +1,5 @@
 #include "fcn.hpp"
 #include "pybind11.hpp"
-#include <Minuit2/FCNGradientBase.h>
 #include <Minuit2/MnPrint.h>
 #include <cmath>
 #include <cstdint>

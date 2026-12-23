@@ -1,15 +1,16 @@
+import numpy as np
+import pytest
+from numpy.testing import assert_allclose
+
 from iminuit import Minuit
 from iminuit.testing import (
-    rosenbrock,
-    rosenbrock_grad,
     ackley,
     beale,
     matyas,
+    rosenbrock,
+    rosenbrock_grad,
     sphere_np,
 )
-import numpy as np
-from numpy.testing import assert_allclose
-import pytest
 
 
 @pytest.mark.parametrize("grad", (None, rosenbrock_grad))

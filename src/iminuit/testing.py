@@ -29,7 +29,7 @@ def ackley(x, y) -> float:
 
     https://en.wikipedia.org/wiki/Ackley_function
     """
-    from math import sqrt, exp, cos, pi, e
+    from math import cos, e, exp, pi, sqrt
 
     term1 = -20 * exp(-0.2 * sqrt(0.5 * (x**2 + y**2)))
     term2 = -exp(0.5 * (cos(2 * pi * x) + cos(2 * pi * y)))

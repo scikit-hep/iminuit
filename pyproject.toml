@@ -122,6 +122,15 @@ template = '''
 version = "${version}"
 '''
 
+[tool.uv]
+# Rebuild when the C++ code changes
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "CMakeLists.txt" },
+    { file = "src/**/*.{cpp,hpp,h}" },
+    { file = "extern/Minuit2/**/*.{cxx,h,txt,cmake}" },
+]
+
 [tool.pytest]
 minversion = "9.0"
 addopts = ["-q", "-ra", "--ff"]
@@ -147,13 +156,13 @@ show-fixes = true
 extend-exclude = ["extern/*"]
 lint.extend-select = [
     "B", # flake8-bugbear
+    "I", # isort
     "D", # pydocstyle
     "ANN201", # return types of public functions
     "ANN205", # return types of static methods
     "ANN206", # return types of class methods
 ]
 lint.ignore = [
-    "I", # TODO
     "TRY004", # ValueError to TypeError would break code that catches ValueError
 ]
 lint.pydocstyle.convention = "numpy"
@@ -192,6 +201,8 @@ ignore-missing-imports = [
     "scipy.*",
     "unicodeitplus.*",
 ]
+# editors report this if scipy is installed, because scipy has no type hints
+errors = { untyped-import = false }
 
 [tool.ty.src]
 include = ["src/iminuit", "tests/test_typing.py"]

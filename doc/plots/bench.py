@@ -1,10 +1,11 @@
-import numpy as np
-from numpy.random import default_rng
-from matplotlib import pyplot as plt
-import matplotlib as mpl
-from matplotlib.ticker import LogLocator
 import os
 import pickle
+
+import matplotlib as mpl
+import numpy as np
+from matplotlib import pyplot as plt
+from matplotlib.ticker import LogLocator
+from numpy.random import default_rng
 
 mpl.rcParams.update(mpl.rcParamsDefault)
 
@@ -28,9 +29,10 @@ class Runner:
         self.npars = npars
 
     def __call__(self, seed):
-        from iminuit import Minuit
         import nlopt
         from scipy.optimize import minimize
+
+        from iminuit import Minuit
 
         data = []
 
@@ -81,8 +83,9 @@ if os.path.exists("bench.pkl"):
 else:
     npars = (1, 2, 3, 4, 6, 10, 20, 30, 40, 60, 100)
 
-    from numpy.random import SeedSequence
     from concurrent.futures import ProcessPoolExecutor as Pool
+
+    from numpy.random import SeedSequence
 
     sg = SeedSequence(1)
     with Pool() as p:

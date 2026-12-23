@@ -1,15 +1,17 @@
 # type:ignore
-from iminuit import util
-import pytest
-from argparse import Namespace
-from numpy.testing import assert_equal, assert_allclose
-import numpy as np
-from iminuit._core import MnUserParameterState
-from iminuit._optional_dependencies import optional_module_for
 import pickle
 import warnings
-from iminuit.util import is_module_available
+from argparse import Namespace
+
+import numpy as np
+import pytest
+from numpy.testing import assert_allclose, assert_equal
+
+from iminuit import util
+from iminuit._core import MnUserParameterState
+from iminuit._optional_dependencies import optional_module_for
 from iminuit.typing import Annotated, Gt, Lt
+from iminuit.util import is_module_available
 
 
 def test_ndim():
@@ -194,6 +196,21 @@ def test_Matrix_correlation_small_variances():
         c = m.correlation()
     assert_allclose(c, [[1, -0.5, 0], [-0.5, 1, 0], [0, 0, 0]])
     assert m["x", "y"] == -1e-120
+
+
+@pytest.mark.parametrize("dtype", (bool, int))
+def test_Matrix_correlation_non_float(dtype):
+    m = util.Matrix(("x", "y", "fixed"))
+    m[:] = [[4, 1, 0], [1, 9, 0], [0, 0, 0]]
+    m = m.astype(dtype)
+    original = m.copy()
+    with np.errstate(divide="raise", invalid="raise"):
+        c = m.correlation()
+    rho = 1 if dtype is bool else 1 / 6
+    assert_allclose(c, [[1, rho, 0], [rho, 1, 0], [0, 0, 0]])
+    assert isinstance(c, util.Matrix)
+    assert c["x", "y"] == c[0, 1]
+    assert_equal(m, original)
 
 
 def test_Matrix():
@@ -584,7 +601,7 @@ def test_address_of_cfunc():
             r += (x[i] - i) ** 2
         return r
 
-    from ctypes import cast, c_void_p, CFUNCTYPE, POINTER, c_double, c_uint32
+    from ctypes import CFUNCTYPE, POINTER, c_double, c_uint32, c_void_p, cast
 
     address = cast(fcn.ctypes, c_void_p).value
     assert util._address_of_cfunc(fcn) == address

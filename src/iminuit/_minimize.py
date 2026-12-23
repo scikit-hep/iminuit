@@ -1,10 +1,12 @@
 """Scipy interface for Minuit."""
 
-__lazy_modules__ = {"numpy", "warnings", f"{__spec__.parent}.minuit"}
+__lazy_modules__ = {"iminuit.minuit", "numpy", "warnings"}
+
+import warnings
+
+import numpy as np
 
 from .minuit import Minuit
-import warnings
-import numpy as np
 
 
 def minimize(
@@ -67,7 +69,7 @@ def minimize(
         *minuit* (Minuit): Minuit object internally used to do the minimization.
         Use this to extract more information about the parameter errors.
     """
-    from scipy.optimize import OptimizeResult, Bounds
+    from scipy.optimize import Bounds, OptimizeResult
 
     x0 = np.atleast_1d(x0)
 
@@ -129,20 +131,14 @@ def minimize(
         if errors is not None:
             m.errors = errors
         m.strategy = options.get("stra", 1)
-
-    # The print level is global, so restore it, also when the cost function raises
-    print_level = m.print_level
-    if options:
         m.print_level = 2 if options.get("disp", False) else 0
-    try:
-        if method == "migrad":
-            m.migrad(ncall=ncall)
-        elif method == "simplex":
-            m.simplex(ncall=ncall)
-        else:
-            raise ValueError(f"keyword method={method} not understood")
-    finally:
-        m.print_level = print_level
+
+    if method == "migrad":
+        m.migrad(ncall=ncall)
+    elif method == "simplex":
+        m.simplex(ncall=ncall)
+    else:
+        raise ValueError(f"keyword method={method} not understood")
 
     if m.valid:
         message = "Optimization terminated successfully"

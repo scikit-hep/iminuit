@@ -1,7 +1,8 @@
-__lazy_modules__ = {"html", f"{__spec__.parent}._repr_text"}
+__lazy_modules__ = {"html", "iminuit._repr_text"}
 
 from html import escape
-from ._repr_text import pdg_format, matrix_format, fmin_fields, _parse_latex
+
+from ._repr_text import _parse_latex, fmin_fields, matrix_format, pdg_format
 
 good_style = "background-color:#92CCA6;color:black"
 bad_style = "background-color:#c15ef7;color:black"
@@ -300,6 +301,8 @@ def matrix(arr):
     n = len(names)
 
     nums = matrix_format(arr)
+    vals = arr.tolist()
+    corrs = arr.correlation().tolist()
 
     grad = ColorGradient(
         (-1.0, 120.0, 120.0, 250.0),
@@ -310,14 +313,10 @@ def matrix(arr):
     rows = []
     for i, v in enumerate(names):
         cols = [th(v)]
-        di = arr[i, i] ** 0.5
-        for j in range(len(names)):
-            val = arr[i, j]
-            dj = arr[j, j] ** 0.5
+        for j, (val, corr) in enumerate(zip(vals[i], corrs[i], strict=True)):
             if i == j:
                 t = td(nums[n * i + j])
             else:
-                corr = val / (di * dj + 1e-100)
                 color = grad.rgb(corr)
                 t = td(
                     nums[n * i + j]

@@ -1,5 +1,6 @@
-import numpy as np
 import warnings
+
+import numpy as np
 import pytest
 
 
@@ -21,6 +22,7 @@ def test_issue_424():
 
 def test_issue_544():
     import pytest
+
     from iminuit import Minuit
     from iminuit.util import IMinuitWarning
 
@@ -106,7 +108,9 @@ def grad(par):
 
 def test_issue_687():
     import pickle
+
     import numpy as np
+
     from iminuit import Minuit
 
     start = np.zeros(3)
@@ -123,8 +127,9 @@ def test_issue_687():
 
 
 def test_issue_694():
-    import pytest
     import numpy as np
+    import pytest
+
     from iminuit import Minuit
     from iminuit.cost import ExtendedUnbinnedNLL
 
@@ -167,10 +172,11 @@ def test_issue_694():
 
 
 def test_issue_923():
-    from iminuit import Minuit
-    from iminuit.cost import LeastSquares
     import numpy as np
     import pytest
+
+    from iminuit import Minuit
+    from iminuit.cost import LeastSquares
 
     # implicitly needed by visualize
     pytest.importorskip("matplotlib")
@@ -200,6 +206,7 @@ def test_jax_hessian(debug):
     import jax
     from jax import numpy as jnp
     from jax.scipy.special import erf
+
     from iminuit import Minuit
 
     jax.config.update(
@@ -237,6 +244,7 @@ def test_jax_hessian(debug):
     m.errordef = Minuit.LIKELIHOOD
     m.limits = limits
     m.strategy = 0  # do not explicitly compute hessian after minimisation
+    m.print_level = 3
     m.migrad()
     assert m.ngrad > 0
     assert m.nhessian > 0

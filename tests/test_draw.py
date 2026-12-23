@@ -1,7 +1,9 @@
-import pytest
-from iminuit import Minuit
 from pathlib import Path
+
 import numpy as np
+import pytest
+
+from iminuit import Minuit
 
 mpl = pytest.importorskip("matplotlib")
 plt = pytest.importorskip("matplotlib.pyplot")
