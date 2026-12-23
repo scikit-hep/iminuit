@@ -100,6 +100,8 @@ from collections.abc import (
     Collection,
     Iterable,
     Sequence,
+)
+from collections.abc import (
     Sequence as ABCSequence,
 )
 from typing import (
@@ -463,7 +465,8 @@ def template_nll_asy(n: ArrayLike, mu: ArrayLike, mu_var: ArrayLike) -> float:
     float
         Negative log-likelihood function value.
     """
-    from scipy.special import loggamma as lg, xlogy
+    from scipy.special import loggamma as lg
+    from scipy.special import xlogy
 
     n, mu, mu_var = np.atleast_1d(n, mu, mu_var)
     poisson = 0.0

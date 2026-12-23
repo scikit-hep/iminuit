@@ -1507,6 +1507,8 @@ def _address_of_cfunc(fcn: Any) -> int:
         c_double,
         c_uint32,
         c_void_p,
+    )
+    from ctypes import (
         cast as ctypes_cast,
     )
 

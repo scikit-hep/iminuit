@@ -1,7 +1,8 @@
 from argparse import Namespace
 from contextlib import contextmanager
 
-from iminuit import Minuit, _repr_text as tx, util
+from iminuit import Minuit, util
+from iminuit import _repr_text as tx
 from iminuit.testing import sphere_np
 
 
