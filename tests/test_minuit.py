@@ -1,4 +1,5 @@
 # type:ignore
+import sys
 import warnings
 from argparse import Namespace
 
@@ -1511,7 +1512,18 @@ PRINT_LEVEL_METHODS = {
 
 
 @pytest.mark.parametrize("method", PRINT_LEVEL_METHODS)
-@pytest.mark.parametrize("in_thread", (False, True))
+@pytest.mark.parametrize(
+    "in_thread",
+    (
+        False,
+        pytest.param(
+            True,
+            marks=pytest.mark.skipif(
+                sys.platform == "emscripten", reason="no threads in Pyodide"
+            ),
+        ),
+    ),
+)
 def test_print_level_output(method, in_thread, capfd):
     from concurrent.futures import ThreadPoolExecutor
 
