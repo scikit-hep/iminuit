@@ -1,6 +1,13 @@
 """Interactive fitting widget using PySide6."""
 
-__lazy_modules__ = {"collections.abc", "iminuit.util", "numpy", "typing", "warnings"}
+__lazy_modules__ = {
+    "collections.abc",
+    "iminuit.minuit",
+    "iminuit.util",
+    "numpy",
+    "typing",
+    "warnings",
+}
 
 import warnings
 from collections.abc import Callable
@@ -9,6 +16,7 @@ from typing import Any
 
 import numpy as np
 
+from .minuit import _TemporaryPrintLevel
 from .util import _make_finite, _widget_guess_initial_step
 
 try:
@@ -324,7 +332,11 @@ def make_widget(
                 )
                 return
 
-            fval = minuit.fmin.fval if from_fit else minuit._fcn(minuit.values)
+            if from_fit:
+                fval = minuit.fmin.fval
+            else:
+                with _TemporaryPrintLevel(minuit.print_level):
+                    fval = minuit._fcn(minuit.values)
             plt.text(
                 0.05,
                 1.05,

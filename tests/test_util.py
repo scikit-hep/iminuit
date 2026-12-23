@@ -198,6 +198,21 @@ def test_Matrix_correlation_small_variances():
     assert m["x", "y"] == -1e-120
 
 
+@pytest.mark.parametrize("dtype", (bool, int))
+def test_Matrix_correlation_non_float(dtype):
+    m = util.Matrix(("x", "y", "fixed"))
+    m[:] = [[4, 1, 0], [1, 9, 0], [0, 0, 0]]
+    m = m.astype(dtype)
+    original = m.copy()
+    with np.errstate(divide="raise", invalid="raise"):
+        c = m.correlation()
+    rho = 1 if dtype is bool else 1 / 6
+    assert_allclose(c, [[1, rho, 0], [rho, 1, 0], [0, 0, 0]])
+    assert isinstance(c, util.Matrix)
+    assert c["x", "y"] == c[0, 1]
+    assert_equal(m, original)
+
+
 def test_Matrix():
     m = util.Matrix(("a", "b"))
     m[:] = [[1, 2], [2, 8]]

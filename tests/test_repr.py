@@ -234,6 +234,12 @@ def test_html_correlation_matrix():
     assert matrix._repr_html_() == ref("matrix_2.html")
 
 
+def test_html_bool_matrix():
+    matrix = Matrix(("x", "y"))
+    matrix[:] = ((1.0, 0.0), (0.0, 0.25))
+    assert (matrix > 0)._repr_html_() == (matrix > 0).astype(float)._repr_html_()
+
+
 def test_html_minuit():
     m = Minuit(lambda x, y: x**2 + 4 * y**2, x=0, y=0)
     assert m._repr_html_() == m.params._repr_html_()

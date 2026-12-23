@@ -130,6 +130,15 @@ def test_interactive_ipywidgets_raises(mock_ipython):
         m.interactive(raiser, raise_on_exception=True)
 
 
+def test_interactive_ipywidgets_print_level(mock_ipython, capfd):
+    m = Minuit(lambda x: float("nan"), 1)
+    m.interactive(lambda args: None, raise_on_exception=True)
+    assert "result is NaN" not in capfd.readouterr().out
+    m.print_level = 1
+    m.interactive(lambda args: None, raise_on_exception=True)
+    assert "result is NaN" in capfd.readouterr().out
+
+
 def test_interactive_ipywidgets_with_array_func(mock_ipython, trace_args):
     def cost(par):
         return par[0] ** 2 + (par[1] / 2) ** 2

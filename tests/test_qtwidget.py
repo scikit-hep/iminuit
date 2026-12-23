@@ -109,6 +109,15 @@ def test_interactive_pyside6_raises(qtbot):
     assert plt.get_fignums() == fignums
 
 
+def test_interactive_pyside6_print_level(qtbot, capfd):
+    m = Minuit(lambda x: float("nan"), 1)
+    qtinteractive(qtbot, m, lambda args: None, raise_on_exception=True)
+    assert "result is NaN" not in capfd.readouterr().out
+    m.print_level = 1
+    qtinteractive(qtbot, m, lambda args: None, raise_on_exception=True)
+    assert "result is NaN" in capfd.readouterr().out
+
+
 def test_interactive_pyside6_with_array_func(qtbot, trace_args):
     def cost(par):
         return par[0] ** 2 + (par[1] / 2) ** 2

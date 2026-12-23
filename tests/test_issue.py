@@ -244,6 +244,7 @@ def test_jax_hessian(debug):
     m.errordef = Minuit.LIKELIHOOD
     m.limits = limits
     m.strategy = 0  # do not explicitly compute hessian after minimisation
+    m.print_level = 3
     m.migrad()
     assert m.ngrad > 0
     assert m.nhessian > 0

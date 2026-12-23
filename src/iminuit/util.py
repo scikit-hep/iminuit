@@ -360,12 +360,12 @@ class Matrix(np.ndarray):
         matrix.
         """
         names = self._names()
-        d = {}
-        for i, pi in enumerate(names):
-            for j in range(i, len(names)):
-                pj = names[j]
-                d[pi, pj] = float(self[i, j])
-        return d
+        rows = np.asarray(self, dtype=float).tolist()
+        return {
+            (pi, pj): rows[i][j]
+            for i, pi in enumerate(names)
+            for j, pj in enumerate(names[i:], i)
+        }
 
     def to_table(self) -> tuple[list[list[str]], tuple[str, ...]]:
         """
@@ -400,12 +400,11 @@ class Matrix(np.ndarray):
         If the matrix is already a correlation matrix, this effectively returns a copy
         of the original matrix.
         """
-        a = self.copy()
-        d = np.diag(a) ** 0.5
+        d = np.diag(self) ** 0.5
         # Leave fixed parameters at zero without perturbing small variances.
         d[d == 0] = 1
-        a /= np.outer(d, d)
-        return a
+        corr: Any = self / np.outer(d, d)
+        return corr
 
     def __repr__(self):
         """Get detailed text representation."""
