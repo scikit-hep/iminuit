@@ -1596,7 +1596,7 @@ class ProgressBar:
         """Clean up the bar."""
         self._finish()
 
-    def __add__(self, v):
+    def __iadd__(self, v):
         """Increment progress."""
         self.value += v
         self._update(self.value / self.max_value)
