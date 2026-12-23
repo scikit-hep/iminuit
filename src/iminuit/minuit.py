@@ -2586,24 +2586,15 @@ class Minuit:
 
     def _make_covariance(self) -> None:
         if self._last_state.has_covariance:
-            cov = self._last_state.covariance
+            cov = self._last_state.covariance.to_numpy()
             m = mutil.Matrix(self._var2pos)
-            if cov.nrow < self.npar:
-                ext2int = {}
-                k = 0
-                for mp in self._last_state:
-                    if not mp.is_fixed:
-                        ext2int[mp.number] = k
-                        k += 1
+            if len(cov) < self.npar:
+                # Minuit2 leaves out fixed parameters
+                free = [mp.number for mp in self._last_state if not mp.is_fixed]
                 m.fill(0)
-                for e, i in ext2int.items():
-                    for f, j in ext2int.items():
-                        m[e, f] = cov[i, j]
+                m[np.ix_(free, free)] = cov
             else:
-                n = len(m)
-                for i in range(n):
-                    for j in range(n):
-                        m[i, j] = cov[i, j]
+                m[:] = cov
             self._covariance = m
         else:
             self._covariance = None

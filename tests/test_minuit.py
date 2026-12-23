@@ -381,6 +381,28 @@ def test_covariance():
     assert c["x", "x"] == approx(1.0)
 
 
+@pytest.mark.parametrize("fixed", (None, "x", "y", "z"))
+def test_covariance_correlated_with_fixed(fixed):
+    hess = np.array([[4.0, 1.0, 0.5], [1.0, 3.0, -1.0], [0.5, -1.0, 2.0]])
+
+    def fcn(x, y, z):
+        v = np.array([x, y, z])
+        return 0.5 * v @ hess @ v
+
+    m = Minuit(fcn, x=0.1, y=0.2, z=0.3)
+    free = [i for i, name in enumerate(m.parameters) if name != fixed]
+    if fixed:
+        m.fixed[fixed] = True
+    m.migrad()
+    m.hesse()
+
+    expected = np.zeros((3, 3))
+    ix = np.ix_(free, free)
+    expected[ix] = 2 * np.linalg.inv(hess[ix])
+    assert_allclose(m.covariance, expected, atol=1e-4)
+    assert m.covariance["x", "z"] == m.covariance[0, 2]
+
+
 def test_array_func_1():
     m = Minuit(func_np, (2, 1))
     m.errors = (1, 1)
