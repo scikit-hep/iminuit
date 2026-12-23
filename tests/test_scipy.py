@@ -264,6 +264,15 @@ def test_scipy_constraints_1(lb, fixed):
     assert m.accurate
 
 
+@pytest.mark.parametrize("fixed", (False, True))
+def test_scipy_nonlinear_constraint_array_call(fixed):
+    m = Minuit(lambda par: np.sum(par**2), (1, 2))
+    m.fixed[0] = fixed
+    con = scopt.NonlinearConstraint(lambda par: par[0] + par[1], 3, np.inf)
+    m.scipy(constraints=con)
+    assert_allclose(m.values, [1, 2] if fixed else [1.5, 1.5], atol=1e-3)
+
+
 def test_scipy_nonlinear_constraint_not_mutated():
     def fcn(a, x, y):
         return a + x**2 + y**2
