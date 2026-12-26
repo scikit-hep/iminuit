@@ -2651,14 +2651,20 @@ class NormalConstraint(Cost):
     def value(self, value: ArrayLike):
         self._expected[:] = value
 
-    def _value(self, args: Sequence[float]) -> float:
+    def _delta(self, args: Sequence[float]) -> NDArray:
         delta = args - self._expected
+        if delta.shape == (1, self._expected.size):
+            return delta[0]
+        return delta
+
+    def _value(self, args: Sequence[float]) -> float:
+        delta = self._delta(args)
         if self._covinv.ndim < 2:
             return np.sum(delta**2 * self._covinv)
         return np.einsum("i,ij,j", delta, self._covinv, delta)
 
     def _grad(self, args: Sequence[float]) -> NDArray:
-        delta = args - self._expected
+        delta = self._delta(args)
         if self._covinv.ndim < 2:
             return 2 * delta * self._covinv
         return 2 * self._covinv @ delta
