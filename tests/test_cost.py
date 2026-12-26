@@ -626,6 +626,22 @@ def test_ExtendedUnbinnedNLL(unbinned, verbose, model, use_grad):
         assert m.ngrad == 0
 
 
+@pytest.mark.parametrize("log", (False, True))
+def test_ExtendedUnbinnedNLL_poisson_information(log):
+    # Uniform density on [0, 1] with expected count n.
+    def model(x, n):
+        return n, np.full_like(x, np.log(n) if log else n)
+
+    def grad(x, n):
+        return np.array([1.0]), np.full((1, len(x)), 1 / n if log else 1)
+
+    c = ExtendedUnbinnedNLL([0.1, 0.3, 0.7, 0.9], model, grad=grad, log=log)
+    assert_allclose(c.fisher_information(4), [[0.25]])
+    assert_allclose(c.covariance(4), [[4]])
+    assert_allclose(c.grad(4), [0])
+    assert_allclose(c.grad(8), [1])
+
+
 def test_ExtendedUnbinnedNLL_name(unbinned):
 
     cost = ExtendedUnbinnedNLL(
