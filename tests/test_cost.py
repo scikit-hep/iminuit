@@ -1592,6 +1592,27 @@ def test_LeastSquares_input_types(x):
 
 
 @pytest.mark.parametrize(
+    "dtype, exponent",
+    [(np.float32, -80), (np.float32, 80), (np.float64, -600), (np.float64, 600)],
+)
+def test_LeastSquares_grad_rescaling(dtype, exponent):
+    def model(x, a):
+        return a * x
+
+    def grad(x, a):
+        return x[np.newaxis, :]
+
+    scale = dtype(2.0**exponent)
+    x = scale * np.array([1, 2], dtype=dtype)
+    y = scale * np.array([3, 5], dtype=dtype)
+    cost = LeastSquares(x, y, scale, model, grad=grad)
+
+    # The cost is (3 - a)**2 + (5 - 2*a)**2 at every scale.
+    assert_allclose(cost(2.0), 2.0)
+    assert_allclose(cost.grad(2.0), [-6.0])
+
+
+@pytest.mark.parametrize(
     "residual, expected, derivative",
     [(1e-10, 1e-20, -2e-10), (-1e160, 2e160, 2.0)],
 )
