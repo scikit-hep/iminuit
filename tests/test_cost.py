@@ -764,7 +764,7 @@ def test_BinnedNLL(binned, verbose, use_grad):
     cost = BinnedNLL(
         binned.n, binned.xe, cdf, verbose=verbose, grad=numerical_model_gradient(cdf)
     )
-    assert cost.ndata == len(binned.n)
+    assert cost.ndata == len(binned.n) - 1
 
     if use_grad:
         ref = numerical_cost_gradient(cost)
@@ -778,7 +778,7 @@ def test_BinnedNLL(binned, verbose, use_grad):
     # binning loses information compared to unbinned case
     assert_allclose(m.values, (mle.mu, mle.sigma), rtol=0.15)
     assert m.errors["mu"] == pytest.approx(1000**-0.5, rel=0.05)
-    assert m.ndof == len(binned.n) - 2
+    assert m.ndof == len(binned.n) - 3
 
     assert_allclose(m.fmin.reduced_chi2, 1, atol=0.15)
 
@@ -918,7 +918,7 @@ def test_BinnedNLL_grad_with_zero_prediction():
 
 def test_BinnedNLL_name(binned):
     cost = BinnedNLL(binned.n, binned.xe, cdf_nosig, name=("mu", "sigma"))
-    assert cost.ndata == len(binned.n)
+    assert cost.ndata == len(binned.n) - 1
 
     m = Minuit(cost, mu=0, sigma=1)
     m.limits["sigma"] = (0, None)
@@ -972,11 +972,48 @@ def test_BinnedNLL_bad_input_8():
 
 
 def test_BinnedNLL_ndof_zero():
-    c = BinnedNLL([1], [0, 1], lambda x, scale: expon_cdf(x, scale))
+    c = BinnedNLL([2, 1], [0, 1, 2], lambda x, scale: expon_cdf(x, scale))
     m = Minuit(c, scale=1)
     m.migrad()
     assert c.ndata == m.nfit
     assert np.isnan(m.fmin.reduced_chi2)
+
+
+@pytest.mark.parametrize("weighted", (False, True))
+@pytest.mark.parametrize("masked", (False, True))
+def test_BinnedNLL_ndof_matches_ExtendedBinnedNLL(weighted, masked):
+    # A fit of the shape and a fit of shape and yield have the same minimum, so they
+    # must also have the same number of degrees of freedom.
+    n = np.array([55.0, 24.0, 15.0, 4.0, 3.0])
+    xe = np.arange(6.0)
+    data = np.stack([n, 0.5 * n], axis=-1) if weighted else n
+
+    def shape(x, tau):
+        return expon_cdf(x, tau) / expon_cdf(xe[-1], tau)
+
+    def density(x, s, tau):
+        return s * shape(x, tau)
+
+    c1 = BinnedNLL(data, xe, shape)
+    c2 = ExtendedBinnedNLL(data, xe, density)
+    if masked:
+        c1.mask = c2.mask = np.arange(5) != 1
+
+    m1 = Minuit(c1, tau=1)
+    m2 = Minuit(c2, s=100, tau=1)
+    m1.limits["tau"] = m2.limits["tau"] = (0.1, 10)
+    m2.limits["s"] = (0, None)
+    # converge tightly, so that the two minima can be compared
+    m1.tol = m2.tol = 1e-3
+    m1.migrad()
+    m2.migrad()
+    assert m1.valid
+    assert m2.valid
+
+    assert_allclose(m1.values["tau"], m2.values["tau"], rtol=1e-3)
+    assert_allclose(m1.fval, m2.fval, atol=1e-3)
+    assert m1.ndof == m2.ndof == (2 if masked else 3)
+    assert_allclose(m1.fmin.reduced_chi2, m2.fmin.reduced_chi2, atol=1e-3)
 
 
 @pytest.mark.parametrize("use_grad", (False, True))
@@ -999,7 +1036,7 @@ def test_BinnedNLL_2D(use_grad):
         return np.array([dx, dy, zx * dx, zy * dy])
 
     cost = BinnedNLL(w, (xe, ye), model, grad=model_grad)
-    assert cost.ndata == np.prod(w.shape)
+    assert cost.ndata == np.prod(w.shape) - 1
 
     if use_grad:
         ref = numerical_cost_gradient(cost)
@@ -1016,7 +1053,7 @@ def test_BinnedNLL_2D(use_grad):
     else:
         assert m.ngrad == 0
 
-    assert cost.ndata == np.prod(w.shape)
+    assert cost.ndata == np.prod(w.shape) - 1
     w2 = w.copy()
     w2[1, 1] += 1
     cost.n = w2
@@ -1045,7 +1082,7 @@ def test_BinnedNLL_mask():
     c = BinnedNLL(
         [5, 1000, 1], [0, 1, 2, 3], expon_cdf, grad=numerical_model_gradient(expon_cdf)
     )
-    assert c.ndata == 3
+    assert c.ndata == 2
 
     ref = numerical_cost_gradient(c)
     assert_allclose(c.grad(2), ref(2))
@@ -1053,7 +1090,7 @@ def test_BinnedNLL_mask():
     c_unmasked = c(1)
     c.mask = np.arange(3) != 1
     assert c(1) < c_unmasked
-    assert c.ndata == 2
+    assert c.ndata == 1
 
     ref = numerical_cost_gradient(c)
     assert_allclose(c.grad(2), ref(2))
