@@ -642,6 +642,23 @@ def test_ExtendedUnbinnedNLL_poisson_information(log):
     assert_allclose(c.grad(8), [1])
 
 
+@pytest.mark.parametrize("dtype", (np.int8, np.float32))
+def test_ExtendedUnbinnedNLL_score_precision(dtype):
+    # Two constant intensities on (-1, 0) and (0, 1), with opposite log slopes.
+    def model(x, t):
+        return 200 * np.cosh(t), np.log(100) + t * np.sign(x)
+
+    def grad(x, t):
+        return np.array([200 * np.sinh(t)]), np.array([np.sign(x)], dtype=dtype)
+
+    x = np.linspace(-0.995, 0.995, 200)
+    c = ExtendedUnbinnedNLL(x, model, grad=grad, log=True)
+    info = c.fisher_information(0.0)
+    assert_equal(info, [[200]])
+    assert info.dtype == np.float64
+    assert_allclose(c.covariance(0.0), [[1 / 200]])
+
+
 def test_ExtendedUnbinnedNLL_name(unbinned):
 
     cost = ExtendedUnbinnedNLL(

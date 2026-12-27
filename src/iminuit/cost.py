@@ -1340,7 +1340,9 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
         if not self._log and self._npoints():
             _, f = self._eval_model(args)
             g = g / f
-        return gint, g
+        # Accumulate scores in the common floating-point type of both gradients.
+        dtype = np.result_type(gint, g, 1.0)
+        return gint, g.astype(dtype, copy=False)
 
     def _eval_model(self, args: Sequence[float]) -> tuple[float, float]:
         data = self._masked
