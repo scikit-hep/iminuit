@@ -412,25 +412,47 @@ def template_chi2_da(n: ArrayLike, mu: ArrayLike, mu_var: ArrayLike) -> float:
         Asymptotically chi-square-distributed test statistic.
     """
     n, mu, mu_var = np.atleast_1d(n, mu, mu_var)
-    beta, k = _da_beta(n, mu, mu_var)
-    return poisson_chi2(n, mu * beta) + poisson_chi2(k, k * beta)
+    beta, penalty = _da_profile(n, mu, mu_var)
+    return poisson_chi2(n, mu * beta) + np.sum(penalty)
 
 
-def _da_beta(n, mu, mu_var):
+def _da_profile(n, mu, mu_var):
+    # Cast before subtracting unsigned counts or squaring integer predictions.
+    dtype = np.result_type(n, mu, mu_var, np.float64)
+    n, mu = np.asarray(n, dtype=dtype), np.asarray(mu, dtype=dtype)
     k = mu**2 / mu_var
-    return (n + k) / (mu + k + _TINY_FLOAT), k
+    n, mu, k = np.broadcast_arrays(n, mu, k)
+    denominator = mu + k + _TINY_FLOAT
+    beta = (n + k) / denominator
+    # The Poisson penalty is 2 k (beta - 1 - log(beta)). Near unity,
+    # compute beta - 1 directly and expand to avoid cancellation.
+    delta = (n - mu) / denominator
+    small = np.abs(delta) < 1e-4
+    penalty = np.zeros_like(beta)
+    d = delta[small]
+    penalty[small] = k[small] * d * d * (1 - d * (2 / 3 - d / 2))
+    other = ~small & (k > 0)
+    b = beta[other]
+    penalty[other] = 2 * k[other] * (b - 1 - np.log(b))
+    return beta, penalty
 
 
 def _template_chi2_grad(n, mu, mu_var, method):
+    # Zero-variance bins are Poisson. Their variance has zero yield derivative.
+    dmu = 2 * (1 - n / mu)
+    dvar = np.zeros_like(mu)
+    ma = mu_var != 0
+    n, mu, mu_var = n[ma], mu[ma], mu_var[ma]
     # At the profiled minimum the derivative with respect to beta vanishes.
     # Both penalties are proportional to k = mu**2 / mu_var at fixed beta.
     if method is template_chi2_jsc:
         beta, beta_var = _jsc_beta(n, mu, mu_var)
         penalty = (beta - 1) ** 2 / beta_var
     else:
-        beta, k = _da_beta(n, mu, mu_var)
-        penalty = 2 * k * (beta - 1 - np.log(beta))
-    return 2 * (beta + (penalty - n) / mu), -penalty / mu_var
+        beta, penalty = _da_profile(n, mu, mu_var)
+    dmu[ma] = 2 * (beta + (penalty - n) / mu)
+    dvar[ma] = -penalty / mu_var
+    return dmu, dvar
 
 
 def template_nll_asy(n: ArrayLike, mu: ArrayLike, mu_var: ArrayLike) -> float:
@@ -1936,16 +1958,20 @@ class Template(BinnedCost):
         mu_var = (a**2 @ self._templates_var).reshape(shape)
         for model, start, npar in self._models:
             mu += self._integrate_cdf(model, args[start : start + npar])
-            if self._impl is not template_nll_asy:
-                # The profiled methods require positive template variances.
-                mu_var += 1e-300
         return mu, mu_var
 
     def _value(self, args: Sequence[float]) -> float:
         mu, mu_var = self._pred(args)
         n, mu, mu_var = self._transformed2(mu, mu_var)
         ma = mu > 0
-        return self._impl(n[ma].reshape(-1), mu[ma].reshape(-1), mu_var[ma].reshape(-1))
+        # With no template uncertainty the profile factor is fixed at one.
+        poisson = 0.0
+        if self._impl is not template_nll_asy:
+            fixed = ma & (mu_var == 0)
+            if np.any(fixed):
+                poisson = poisson_chi2(n[fixed], mu[fixed])
+                ma &= ~fixed
+        return poisson + self._impl(n[ma], mu[ma], mu_var[ma])
 
     def _grad(self, args: Sequence[float]) -> NDArray:
         if not self._has_grad():
