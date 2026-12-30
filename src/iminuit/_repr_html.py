@@ -67,11 +67,13 @@ def tag(name, *args, **kwargs):
             head += f' {k}="{v}"'
     head += ">"
     tail = f"</{name}>"
-    if len(args) == 0:
-        return [head + tail]
-    if len(args) == 1 and isinstance(args[0], str):
-        return [f"{head} {args[0]} {tail}"]
-    return [head, *args, tail]
+    match args:
+        case ():
+            return [head + tail]
+        case (str(text),):
+            return [f"{head} {text} {tail}"]
+        case _:
+            return [head, *args, tail]
 
 
 def _name(name):

@@ -57,15 +57,12 @@ def get_root_version_from_conf() -> str:
 
     for node in ast.walk(tree):
         # Look for: root_version = "something"
-        if isinstance(node, ast.Assign):
-            for target in node.targets:
-                if (
-                    isinstance(target, ast.Name)
-                    and target.id == "root_version"
-                    and isinstance(node.value, ast.Constant)
-                    and isinstance(node.value.value, str)
-                ):
-                    return node.value.value
+        match node:
+            case ast.Assign(
+                targets=[ast.Name(id="root_version")],
+                value=ast.Constant(value=str(version)),
+            ):
+                return version
 
     return "UNKNOWN"
 
