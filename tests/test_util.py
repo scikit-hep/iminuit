@@ -213,6 +213,14 @@ def test_Matrix_correlation_non_float(dtype):
     assert_equal(m, original)
 
 
+@pytest.mark.parametrize("mask", [[True, False], [True, False, True, False]])
+def test_Matrix_rejects_wrong_length_boolean_mask(mask):
+    m = util.Matrix(("a", "b", "c"))
+    m[:] = np.eye(3)
+    with pytest.raises(IndexError):
+        m[mask]
+
+
 def test_Matrix():
     m = util.Matrix(("a", "b"))
     m[:] = [[1, 2], [2, 8]]

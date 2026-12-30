@@ -142,7 +142,7 @@ class BasicView(abc.ABC):
 
     def __eq__(self, other: object) -> bool:
         """Return true if all values are equal."""
-        a, b = np.broadcast_arrays(self, other)  # type: ignore[arg-type]
+        a, b = np.broadcast_arrays(np.asarray(self), np.asarray(other))
         return bool(np.all(a == b))
 
     def __repr__(self) -> str:
@@ -292,7 +292,7 @@ class Matrix(np.ndarray):
         else:
             raise TypeError("parameters must be tuple or dict")
         n = len(parameters)
-        obj = super().__new__(cls, (n, n))
+        obj: Any = super().__new__(cls, (n, n))
         obj._var2pos = var2pos
         return obj
 
@@ -340,6 +340,10 @@ class Matrix(np.ndarray):
             # iterable returns square matrix
             key = list(key)
             if key and all(isinstance(k, (bool, np.bool_)) for k in key):
+                if len(key) != len(self):
+                    raise IndexError(
+                        "boolean mask length does not match matrix dimension"
+                    )
                 positions = [i for i, k in enumerate(key) if k]
             else:
                 positions = [trafo(k) for k in key]
@@ -684,7 +688,7 @@ class FMin:
     @property
     def is_above_max_edm(self) -> bool:
         """
-        Return whether the EDM value is below the convergence threshold.
+        Return whether the EDM value is above the convergence threshold.
 
         Returns True, if the fit did not converge; otherwise returns False.
         """
@@ -719,7 +723,7 @@ class FMin:
             a = getattr(a, k)
             b = getattr(b, k)
             if isinstance(a, float) and np.isnan(a):
-                return isinstance(b, float) and np.isnan(b)
+                return isinstance(b, float) and bool(np.isnan(b))
             return a == b
 
         return all(relaxed_equal(k, self, other) for k in self.__slots__)
@@ -1083,9 +1087,9 @@ def merge_signatures(
 
         def g(x, p): ...
 
-        parameters, mapping = merge_signatures(f, g)
-        # parameters is ('x', 'y', 'z', 'p')
-        # mapping is ([0, 1, 2], [0, 3])
+        parameters, mapping = merge_signatures([f, g])
+        # parameters is ['x', 'y', 'z', 'p']
+        # mapping is [[0, 1, 2], [0, 3]]
 
     Parameters
     ----------
@@ -1098,7 +1102,7 @@ def merge_signatures(
     Returns
     -------
     tuple(parameters, mapping)
-        parameters is the tuple of the merged parameter names.
+        parameters is the list of the merged parameter names.
         mapping contains the mapping of parameters indices from the merged signature to
         the original signatures.
     """
@@ -1596,7 +1600,7 @@ class ProgressBar:
         """Clean up the bar."""
         self._finish()
 
-    def __add__(self, v):
+    def __iadd__(self, v):
         """Increment progress."""
         self.value += v
         self._update(self.value / self.max_value)
@@ -1707,14 +1711,14 @@ def g2(fcn: Cost) -> CostVector | None:
     Notes
     -----
     This function checks whether the following attributes exist: `fcn.g2` and
-    `fcn.has_g2`. If `fcn.g2` exists and and satisfies the
+    `fcn.has_g2`. If `fcn.g2` exists and satisfies the
     :class:`iminuit.typing.CostVector` protocol, it is returned unless `fcn.has_g2` exists
-    and is False. If no useable gradient is detected, None is returned.
+    and is False. If no useable g2 function is detected, None is returned.
 
     Returns
     -------
     callable or None
-        The gradient function or None
+        The g2 function or None
     """
     return _cost_extra_impl(fcn, "g2")
 
@@ -1733,13 +1737,14 @@ def hessian(fcn: Cost) -> CostVector | None:
     -----
     This function checks whether the following attributes exist: `fcn.hessian` and
     `fcn.has_hessian`. If `fcn.hessian` exists and satisfies the
-    :class:`iminuit.typing.CostVector` protocol, it is returned unless `fcn.has_grad`
-    exists and is False. If no useable gradient is detected, None is returned.
+    :class:`iminuit.typing.CostVector` protocol, it is returned unless
+    `fcn.has_hessian` exists and is False. If no useable Hessian is detected, None is
+    returned.
 
     Returns
     -------
     callable or None
-        The gradient function or None
+        The Hessian function or None
     """
     return _cost_extra_impl(fcn, "hessian")
 
