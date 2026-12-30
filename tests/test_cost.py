@@ -23,6 +23,7 @@ from iminuit.cost import (
     UnbinnedNLL,
     multinomial_chi2,
     poisson_chi2,
+    template_chi2_da,
 )
 from iminuit.typing import Annotated, Gt, Lt
 from iminuit.util import describe
@@ -2683,6 +2684,20 @@ def test_Template_negative_data_mask_change():
     assert m.valid
 
 
+def test_Template_negative_data_below_template_count():
+    # a bin can be more negative than the effective count of the template in it
+    assert_allclose(template_chi2_da([-5.0], [2.0], [1.0]), 11.090354888959125)
+    c = Template(
+        [[10, 10], [-2, 2], [12, 12], [8, 8]],
+        np.arange(5),
+        [[1, 1, 3, 4], [4, 0, 2, 1]],
+    )
+    assert np.isfinite(c(10, 10))
+    m = Minuit(c, 10, 10)
+    m.migrad()
+    assert m.valid
+
+
 def test_Template_bad_input():
     with pytest.raises(ValueError):
         Template([1, 2], [1, 2, 3], [])
@@ -2888,7 +2903,8 @@ def test_Template_with_model_2D():
 
     cost = Template(w, (xe, ye), (model, template))
     assert cost.ndata == np.prod(w.shape)
-    m = Minuit(cost, *truth1, 1)
+    # start the template yield near its value, from 1 the fit can end in a side minimum
+    m = Minuit(cost, *truth1, 1000)
     m.limits["x0_n", "x0_sx", "x0_sy", "x1"] = (0, None)
     m.limits["x0_mux", "x0_muy"] = (xe[0], xe[-1]), (ye[0], ye[-1])
     m.migrad()
@@ -2980,8 +2996,6 @@ def test_mask_rejected_keeps_previous_mask():
 @pytest.mark.parametrize("variance", [1e-12, 1e-14])
 @pytest.mark.parametrize("dtype", [float, np.uint32])
 def test_Template_profiled_small_variance(variance, dtype):
-    from iminuit.cost import template_chi2_da
-
     n = np.array([50, 3], dtype=dtype)
     mu = np.array([40, 4], dtype=dtype)
     assert template_chi2_da(n, mu, variance) == pytest.approx(

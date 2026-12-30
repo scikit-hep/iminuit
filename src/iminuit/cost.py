@@ -418,20 +418,11 @@ def _da_profile(n, mu, mu_var):
     dtype = np.result_type(n, mu, mu_var, np.float64)
     n, mu = np.asarray(n, dtype=dtype), np.asarray(mu, dtype=dtype)
     k = mu**2 / mu_var
-    n, mu, k = np.broadcast_arrays(n, mu, k)
-    denominator = mu + k + _TINY_FLOAT
-    beta = (n + k) / denominator
-    # The Poisson penalty is 2 k (beta - 1 - log(beta)). Near unity,
-    # compute beta - 1 directly and expand to avoid cancellation.
-    delta = (n - mu) / denominator
-    small = np.abs(delta) < 1e-4
-    penalty = np.zeros_like(beta)
-    d = delta[small]
-    penalty[small] = k[small] * d * d * (1 - d * (2 / 3 - d / 2))
-    other = ~small & (k > 0)
-    b = beta[other]
-    penalty[other] = 2 * k[other] * (b - 1 - np.log(b))
-    return beta, penalty
+    beta = (n + k) / (mu + k + _TINY_FLOAT)
+    # Poisson penalty 2 k (beta - 1 - log(beta)). Negative counts can give beta <= 0,
+    # where the logarithm is replaced as in poisson_chi2 to keep the cost finite.
+    log_beta = np.where(beta > 0, log_or_zero(beta), -log_or_zero(k))
+    return beta, 2 * k * (beta - 1 - log_beta)
 
 
 def _template_chi2_grad(n, mu, mu_var, method):
