@@ -1100,11 +1100,12 @@ class UnbinnedCost(MaskedCost):
 
     def covariance(self, *args: float) -> NDArray:
         """
-        Estimate covariance of the parameters with the sandwich estimator.
+        Estimate covariance of the parameters from the Fisher information.
 
+        This returns the inverse of :meth:`fisher_information`, which estimates the
+        Fisher information with the sum of outer products of the pointwise scores.
         This requires that the model gradient is provided, and that the arguments are
-        the maximum-likelihood estimates. The sandwich estimator is only asymptotically
-        correct.
+        the maximum-likelihood estimates. The estimate is only asymptotically correct.
 
         Parameters
         ----------
@@ -1194,8 +1195,8 @@ class UnbinnedNLL(UnbinnedCost):
             number of data points and K is the number of parameters. If `log` is True,
             the function must return the gradient of the logpdf instead of the pdf. The
             gradient can be used by Minuit to improve or speed up convergence and to
-            compute the sandwich estimator for the variance of the parameter estimates.
-            Default is None.
+            estimate the covariance of the parameter estimates from the Fisher
+            information. Default is None.
         name : sequence of str or None, optional
             Optional names for each parameter of the model (in order). Must have the
             same length as there are model parameters. Default is None.
@@ -1311,8 +1312,8 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
             the gradient of the integrated density. The second array is the gradient of
             the density itself. If `log` is True, the second array must be the gradient
             of the log-density instead. The gradient can be used by Minuit to improve or
-            speed up convergence and to compute the sandwich estimator for the variance
-            of the parameter estimates. Default is None.
+            speed up convergence and to estimate the covariance of the parameter
+            estimates from the Fisher information. Default is None.
         name : sequence of str or None, optional
             Optional names for each parameter of the model (in order). Must have the
             same length as there are model parameters. Default is None.
