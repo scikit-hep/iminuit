@@ -625,6 +625,12 @@ def test_ExtendedUnbinnedNLL(unbinned, verbose, model, use_grad):
     else:
         assert m.ngrad == 0
 
+    if use_grad and verbose == 0:
+        fi = cost.fisher_information(*m.values)
+        cov = cost.covariance(*m.values)
+        assert_allclose(cov, np.linalg.inv(fi))
+        assert_allclose(np.diag(cov) ** 0.5, m.errors, rtol=5e-2)
+
 
 @pytest.mark.parametrize("log", (False, True))
 def test_ExtendedUnbinnedNLL_poisson_information(log):
