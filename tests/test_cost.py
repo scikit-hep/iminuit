@@ -23,6 +23,7 @@ from iminuit.cost import (
     UnbinnedNLL,
     multinomial_chi2,
     poisson_chi2,
+    template_chi2_da,
 )
 from iminuit.typing import Annotated, Gt, Lt
 from iminuit.util import describe
@@ -2774,6 +2775,20 @@ def test_Template_negative_data_mask_change():
     assert m.valid
 
 
+def test_Template_negative_data_below_template_count():
+    # a bin can be more negative than the effective count of the template in it
+    assert_allclose(template_chi2_da([-5.0], [2.0], [1.0]), 11.090354888959125)
+    c = Template(
+        [[10, 10], [-2, 2], [12, 12], [8, 8]],
+        np.arange(5),
+        [[1, 1, 3, 4], [4, 0, 2, 1]],
+    )
+    assert np.isfinite(c(10, 10))
+    m = Minuit(c, 10, 10)
+    m.migrad()
+    assert m.valid
+
+
 def test_Template_bad_input():
     with pytest.raises(ValueError):
         Template([1, 2], [1, 2, 3], [])
@@ -2897,6 +2912,32 @@ def test_Template_interleaved_models_and_templates():
     assert_allclose(err**2, [4 * 2 + 4 * 1, 4 * 4 + 4 * 3])
 
 
+@pytest.mark.parametrize("method", ("da", "jsc"))
+def test_Template_profiled_mixed_variance(method):
+    def model(x, amplitude):
+        return amplitude * x
+
+    # Only the model contributes to the first bin. The second is at its
+    # observed count, so both its Poisson and profile penalties vanish.
+    c = Template([24500, 24800], [0, 1, 2], ([0, 100], model), method=method)
+    with np.errstate(over="raise", invalid="raise", divide="raise"):
+        assert c(800, 24000) == pytest.approx(poisson_chi2(24500, 24000))
+    _, err = c.prediction((800, 24000))
+    assert_equal(err, [0, 80])
+
+
+@pytest.mark.parametrize("method", ("da", "jsc"))
+def test_Template_profiled_zero_variance_grad(method):
+    c = Template([5, 3], [0, 1, 2], [[[2, 0], [4, 3]]], method=method)
+    h = 1e-5
+    with np.errstate(divide="raise", invalid="raise"):
+        ref = (c(8 + h) - c(8 - h)) / (2 * h)
+        assert_allclose(c.grad(8), [ref], rtol=1e-6)
+        c.mask = [True, False]
+        assert c(8) == pytest.approx(poisson_chi2(5, 8 / 3))
+        assert_allclose(c.grad(8), [2 * (1 / 3 - 5 / 8)])
+
+
 def test_Template_asy_with_only_model():
     stats = pytest.importorskip("scipy.stats")
     n = np.array([3, 0, 6])
@@ -2953,7 +2994,8 @@ def test_Template_with_model_2D():
 
     cost = Template(w, (xe, ye), (model, template))
     assert cost.ndata == np.prod(w.shape)
-    m = Minuit(cost, *truth1, 1)
+    # start the template yield near its value, from 1 the fit can end in a side minimum
+    m = Minuit(cost, *truth1, 1000)
     m.limits["x0_n", "x0_sx", "x0_sy", "x1"] = (0, None)
     m.limits["x0_mux", "x0_muy"] = (xe[0], xe[-1]), (ye[0], ye[-1])
     m.migrad()
@@ -3040,3 +3082,13 @@ def test_mask_rejected_keeps_previous_mask():
         c.mask = [True, False]
     assert_equal(c.mask, [True, False, True])
     assert c(2.0) == expected
+
+
+@pytest.mark.parametrize("variance", [1e-12, 1e-14])
+@pytest.mark.parametrize("dtype", [float, np.uint32])
+def test_Template_profiled_small_variance(variance, dtype):
+    n = np.array([50, 3], dtype=dtype)
+    mu = np.array([40, 4], dtype=dtype)
+    assert template_chi2_da(n, mu, variance) == pytest.approx(
+        poisson_chi2(n, mu), rel=1e-11
+    )
