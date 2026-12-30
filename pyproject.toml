@@ -140,6 +140,8 @@ filterwarnings = [
     "error::PendingDeprecationWarning",
     "error::DeprecationWarning",
     "error::FutureWarning",
+    # SciPy < 2.0 with NumPy >= 2.6
+    "ignore:numpy.isfortran is deprecated:DeprecationWarning",
 ]
 
 [tool.coverage.run]
@@ -172,7 +174,6 @@ lint.pydocstyle.convention = "numpy"
 "bench/*" = ["ANN", "D"]
 "doc/*.py" = ["ANN", "D"]
 "*.ipynb" = ["ANN", "B", "D"]
-"python_releases.py" = ["ANN"]
 # names defined by cell magics
 "automatic_differentiation.ipynb" = ["F821"]
 "cython.ipynb" = ["F821"]
@@ -244,7 +245,7 @@ test-command = "python -m pytest {package}/tests"
 
 [tool.cibuildwheel.environment]
 # this makes sure that we build only on platforms that have a corresponding numpy wheel
-UV_ONLY_BINARY = ":all:"
+UV_NO_BUILD = "1"
 PIP_ONLY_BINARY = ":all:"
 # CI and release builds treat compiler warnings as errors
 CMAKE_ARGS = "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON"
@@ -259,7 +260,7 @@ test-sources = ["tests"]
 test-command = "python -m pytest tests"
 
 [tool.cibuildwheel.ios.environment]
-UV_ONLY_BINARY = ":all:"
+UV_NO_BUILD = "1"
 PIP_ONLY_BINARY = ":all:"
 CMAKE_ARGS = "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON"
 # beeware hosts the iOS wheels for numpy
