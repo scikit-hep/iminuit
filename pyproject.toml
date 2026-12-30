@@ -172,7 +172,6 @@ lint.pydocstyle.convention = "numpy"
 "bench/*" = ["ANN", "D"]
 "doc/*.py" = ["ANN", "D"]
 "*.ipynb" = ["ANN", "B", "D"]
-"python_releases.py" = ["ANN"]
 # names defined by cell magics
 "automatic_differentiation.ipynb" = ["F821"]
 "cython.ipynb" = ["F821"]
