@@ -2270,10 +2270,12 @@ def test_NormalConstraint_covariance_representation(initial_full, target_full, d
 @pytest.mark.parametrize("error", [(1.0, 2.0), [[1.0, 0.5], [0.5, 4.0]]])
 def test_NormalConstraint_vector_argument(error):
     cost = NormalConstraint("par", (1.0, 2.0), error)
-    point = (1.5, 2.5)
-    assert_allclose(cost(point), cost(*point))
+    ref = NormalConstraint(("a", "b"), (1.0, 2.0), error)
+    # the two components are at different distances, so swapped ones would show
+    point = (1.5, 3.0)
+    assert_allclose(cost(point), ref(*point))
     assert cost.grad(point).shape == (2,)
-    assert_allclose(cost.grad(point), cost.grad(*point))
+    assert_allclose(cost.grad(point), ref.grad(*point))
 
 
 def test_NormalConstraint_covariance_broadcast_and_failed_assignment():
