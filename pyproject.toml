@@ -140,6 +140,8 @@ filterwarnings = [
     "error::PendingDeprecationWarning",
     "error::DeprecationWarning",
     "error::FutureWarning",
+    # SciPy < 2.0 with NumPy >= 2.6
+    "ignore:numpy.isfortran is deprecated:DeprecationWarning",
 ]
 
 [tool.coverage.run]
