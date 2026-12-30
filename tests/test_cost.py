@@ -978,6 +978,10 @@ def test_BinnedNLL_ndof_zero():
     assert c.ndata == m.nfit
     assert np.isnan(m.fmin.reduced_chi2)
 
+    # without any bin, the number does not become negative
+    c.mask = [False, False]
+    assert c.ndata == 0
+
 
 @pytest.mark.parametrize("weighted", (False, True))
 @pytest.mark.parametrize("masked", (False, True))

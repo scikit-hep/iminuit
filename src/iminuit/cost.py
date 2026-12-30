@@ -2062,6 +2062,11 @@ class BinnedNLL(BinnedCostWithModel):
     constructed from the log-likelihood assuming a multivariate-normal distribution and
     using the saturated model as a reference, see :func:`multinomial_chi2` for details.
 
+    The minimum has one degree of freedom less than the number of bins, because the
+    prediction is scaled to the observed total. For weighted histograms this number is
+    exact only if the ratio of the sum of weights to the sum of squared weights is the
+    same in all bins, and approximate otherwise.
+
     When this class is used with weighted data, we use the Bohm-Zech transform for
     Poisson-distributed data and the :func:`poisson_chi2` cost function, because
     :func:`multinomial_chi2` yields biased results for weighted data. The
