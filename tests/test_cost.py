@@ -625,6 +625,45 @@ def test_ExtendedUnbinnedNLL(unbinned, verbose, model, use_grad):
     else:
         assert m.ngrad == 0
 
+    if use_grad and verbose == 0:
+        fi = cost.fisher_information(*m.values)
+        cov = cost.covariance(*m.values)
+        assert_allclose(cov, np.linalg.inv(fi))
+        assert_allclose(np.diag(cov) ** 0.5, m.errors, rtol=5e-2)
+
+
+@pytest.mark.parametrize("log", (False, True))
+def test_ExtendedUnbinnedNLL_poisson_information(log):
+    # Uniform density on [0, 1] with expected count n.
+    def model(x, n):
+        return n, np.full_like(x, np.log(n) if log else n)
+
+    def grad(x, n):
+        return np.array([1.0]), np.full((1, len(x)), 1 / n if log else 1)
+
+    c = ExtendedUnbinnedNLL([0.1, 0.3, 0.7, 0.9], model, grad=grad, log=log)
+    assert_allclose(c.fisher_information(4), [[0.25]])
+    assert_allclose(c.covariance(4), [[4]])
+    assert_allclose(c.grad(4), [0])
+    assert_allclose(c.grad(8), [1])
+
+
+@pytest.mark.parametrize("dtype", (np.int8, np.float32))
+def test_ExtendedUnbinnedNLL_score_precision(dtype):
+    # Two constant intensities on (-1, 0) and (0, 1), with opposite log slopes.
+    def model(x, t):
+        return 200 * np.cosh(t), np.log(100) + t * np.sign(x)
+
+    def grad(x, t):
+        return np.array([200 * np.sinh(t)]), np.array([np.sign(x)], dtype=dtype)
+
+    x = np.linspace(-0.995, 0.995, 200)
+    c = ExtendedUnbinnedNLL(x, model, grad=grad, log=True)
+    info = c.fisher_information(0.0)
+    assert_equal(info, [[200]])
+    assert info.dtype == np.float64
+    assert_allclose(c.covariance(0.0), [[1 / 200]])
+
 
 def test_ExtendedUnbinnedNLL_name(unbinned):
 
