@@ -2402,8 +2402,8 @@ class Minuit:
                             plt.plot(y, x, color=f"C{k}")
                             for r, p in ((x, par1), (y, par2)):
                                 a, b = prange[p]
-                                a = min(np.min(r), a)
-                                b = max(np.max(r), b)
+                                a = min(float(np.min(r)), a)
+                                b = max(float(np.max(r)), b)
                                 prange[p] = (a, b)
                     ax[j, i].set_visible(False)
 
