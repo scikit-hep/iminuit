@@ -119,6 +119,7 @@ from .typing import (
 from .util import (
     PerformanceWarning,
     _detect_log_spacing,
+    _replace_none,
     _smart_sampling,
     describe,
     is_positive_definite,
@@ -188,12 +189,6 @@ def _z_squared(y, ye, ym):
     return z * z
 
 
-def _replace_none(x, replacement):
-    if x is None:
-        return replacement
-    return x
-
-
 def _exclusion_from_mask(mask: NDArray, n: int) -> NDArray:
     # Return a boolean array of length n that is True for excluded entries.
     # mask may be a boolean array or an array of indices of selected entries.
@@ -255,7 +250,9 @@ def _chi2_grad(y: ArrayLike, ye: ArrayLike, ym: ArrayLike, gym: ArrayLike) -> ND
     y, ye, ym, gym = np.atleast_1d(y, ye, ym, gym)
     assert y.ndim == 1
     assert gym.ndim == 2
-    return -2 * np.sum((y - ym) * gym * ye**-2, axis=1)
+    # Scale both factors before multiplying to avoid overflow or underflow.
+    z = (y - ym) / ye
+    return -2 * np.sum(z * (gym / ye), axis=1)
 
 
 def _soft_l1_cost(y: NDArray, ye: NDArray, ym: NDArray) -> float:
@@ -1101,11 +1098,12 @@ class UnbinnedCost(MaskedCost):
 
     def covariance(self, *args: float) -> NDArray:
         """
-        Estimate covariance of the parameters with the sandwich estimator.
+        Estimate covariance of the parameters from the Fisher information.
 
+        This returns the inverse of :meth:`fisher_information`, which estimates the
+        Fisher information with the sum of outer products of the pointwise scores.
         This requires that the model gradient is provided, and that the arguments are
-        the maximum-likelihood estimates. The sandwich estimator is only asymptotically
-        correct.
+        the maximum-likelihood estimates. The estimate is only asymptotically correct.
 
         Parameters
         ----------
@@ -1195,8 +1193,8 @@ class UnbinnedNLL(UnbinnedCost):
             number of data points and K is the number of parameters. If `log` is True,
             the function must return the gradient of the logpdf instead of the pdf. The
             gradient can be used by Minuit to improve or speed up convergence and to
-            compute the sandwich estimator for the variance of the parameter estimates.
-            Default is None.
+            estimate the covariance of the parameter estimates from the Fisher
+            information. Default is None.
         name : sequence of str or None, optional
             Optional names for each parameter of the model (in order). Must have the
             same length as there are model parameters. Default is None.
@@ -1312,8 +1310,8 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
             the gradient of the integrated density. The second array is the gradient of
             the density itself. If `log` is True, the second array must be the gradient
             of the log-density instead. The gradient can be used by Minuit to improve or
-            speed up convergence and to compute the sandwich estimator for the variance
-            of the parameter estimates. Default is None.
+            speed up convergence and to estimate the covariance of the parameter
+            estimates from the Fisher information. Default is None.
         name : sequence of str or None, optional
             Optional names for each parameter of the model (in order). Must have the
             same length as there are model parameters. Default is None.
