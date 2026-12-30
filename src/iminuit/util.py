@@ -28,7 +28,7 @@ import itertools
 import operator
 import sys
 import warnings
-from collections.abc import Callable, Generator, Iterable
+from collections.abc import Callable, Generator, Iterable, Sequence
 from dataclasses import asdict, dataclass
 from functools import partial
 from time import perf_counter
@@ -1433,9 +1433,8 @@ def _get_limit(
                 if stop is not None:
                     upper = stop
                 continue
-            # a sequence pattern does not match str or bytes
-            case [*bounds]:
-                lower, upper = bounds
+            case Sequence() if not isinstance(c, (str, bytes)):
+                lower, upper = c
                 continue
 
         # Minuit does not distinguish between closed and open intervals.

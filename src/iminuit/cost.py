@@ -2359,10 +2359,10 @@ class LeastSquares(MaskedCostWithPulls):
     def loss(self, loss: str | LossFunction):
         self._loss = loss
         match loss:
-            case "linear":
+            case str("linear"):
                 self._cost = chi2
                 self._cost_grad = _chi2_grad
-            case "soft_l1":
+            case str("soft_l1"):
                 self._cost = _soft_l1_cost  # type: ignore
                 self._cost_grad = _soft_l1_cost_grad
             case str():
