@@ -596,6 +596,9 @@ class Cost(abc.ABC):
         """
         Return number of points in least-squares fits or bins in a binned fit.
 
+        :class:`BinnedNLL` returns one less than the number of bins, because the total
+        count is not fitted and only the remaining bins are independent.
+
         Infinity is returned if the cost function is unbinned. This is used by Minuit to
         compute the reduced chi2, a goodness-of-fit estimate.
         """
@@ -2057,6 +2060,11 @@ class BinnedNLL(BinnedCostWithModel):
     constructed from the log-likelihood assuming a multivariate-normal distribution and
     using the saturated model as a reference, see :func:`multinomial_chi2` for details.
 
+    The minimum has one degree of freedom less than the number of bins, because the
+    prediction is scaled to the observed total. For weighted histograms this number is
+    exact only if the ratio of the sum of weights to the sum of squared weights is the
+    same in all bins, and approximate otherwise.
+
     When this class is used with weighted data, we use the Bohm-Zech transform for
     Poisson-distributed data and the :func:`poisson_chi2` cost function, because
     :func:`multinomial_chi2` yields biased results for weighted data. The
@@ -2133,6 +2141,11 @@ class BinnedNLL(BinnedCostWithModel):
             self._chi2 = multinomial_chi2
         else:
             self._chi2 = poisson_chi2
+
+    def _ndata(self):
+        # the prediction is scaled to the observed total, which removes one degree of
+        # freedom compared to ExtendedBinnedNLL
+        return max(super()._ndata() - 1, 0)
 
     def _pred(self, args: Sequence[float]) -> NDArray:
         # must return array of full length, mask not applied yet
