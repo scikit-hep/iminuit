@@ -142,7 +142,7 @@ class BasicView(abc.ABC):
 
     def __eq__(self, other: object) -> bool:
         """Return true if all values are equal."""
-        a, b = np.broadcast_arrays(self, other)  # type: ignore[arg-type]
+        a, b = np.broadcast_arrays(np.asarray(self), np.asarray(other))
         return bool(np.all(a == b))
 
     def __repr__(self) -> str:
@@ -292,7 +292,7 @@ class Matrix(np.ndarray):
         else:
             raise TypeError("parameters must be tuple or dict")
         n = len(parameters)
-        obj = super().__new__(cls, (n, n))
+        obj: Any = super().__new__(cls, (n, n))
         obj._var2pos = var2pos
         return obj
 
@@ -723,7 +723,7 @@ class FMin:
             a = getattr(a, k)
             b = getattr(b, k)
             if isinstance(a, float) and np.isnan(a):
-                return isinstance(b, float) and np.isnan(b)
+                return isinstance(b, float) and bool(np.isnan(b))
             return a == b
 
         return all(relaxed_equal(k, self, other) for k in self.__slots__)
