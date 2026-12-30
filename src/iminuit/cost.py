@@ -255,7 +255,9 @@ def _chi2_grad(y: ArrayLike, ye: ArrayLike, ym: ArrayLike, gym: ArrayLike) -> ND
     y, ye, ym, gym = np.atleast_1d(y, ye, ym, gym)
     assert y.ndim == 1
     assert gym.ndim == 2
-    return -2 * np.sum((y - ym) * gym * ye**-2, axis=1)
+    # Scale both factors before multiplying to avoid overflow or underflow.
+    z = (y - ym) / ye
+    return -2 * np.sum(z * (gym / ye), axis=1)
 
 
 def _soft_l1_cost(y: NDArray, ye: NDArray, ym: NDArray) -> float:
