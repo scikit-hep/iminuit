@@ -49,9 +49,5 @@ jobs:
       with:
         python-version: "3.14"
         activate-environment: true
-    - run: uv pip install nox coverage
+    - run: uv pip install nox
     - run: nox -s cov
-    - run: coverage lcov -o coverage.lcov
-    - uses: coverallsapp/github-action@v2
-      with:
-        file: coverage.lcov

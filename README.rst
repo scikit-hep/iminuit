@@ -12,8 +12,6 @@
    :target: https://pypi.org/project/iminuit
 .. image:: https://img.shields.io/conda/vn/conda-forge/iminuit.svg
    :target: https://github.com/conda-forge/iminuit-feedstock
-.. image:: https://coveralls.io/repos/github/scikit-hep/iminuit/badge.svg?branch=develop
-   :target: https://coveralls.io/github/scikit-hep/iminuit?branch=develop
 .. image:: https://github.com/scikit-hep/iminuit/actions/workflows/docs.yml/badge.svg?branch=main
    :target: https://scikit-hep.org/iminuit
 .. image:: https://zenodo.org/badge/DOI/10.5281/zenodo.3949207.svg
