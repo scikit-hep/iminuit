@@ -41,9 +41,10 @@ const MinuitParameter& getitem(const MnUserParameterState& self, int i) {
   return self.Parameter(index(self, i));
 }
 
-auto iter(const MnUserParameterState& self) {
-  return py::make_iterator(self.MinuitParameters().begin(),
-                           self.MinuitParameters().end());
+// py::make_iterator ends a loop with a C++ exception, which is slow compared to a
+// small fit. Iterate over a list of copies instead.
+py::iterator iter(const MnUserParameterState& self) {
+  return py::iter(py::cast(self.MinuitParameters()));
 }
 
 py::object globalcc2py(const MnGlobalCorrelationCoeff& gcc) {
@@ -97,7 +98,7 @@ void bind_userparameterstate(py::module_& m) {
 
       .def("__len__", size)
       .def("__getitem__", getitem)
-      .def("__iter__", iter, py::keep_alive<0, 1>())
+      .def("__iter__", iter)
       .def(py::self == py::self)
 
       .def(py::pickle(
