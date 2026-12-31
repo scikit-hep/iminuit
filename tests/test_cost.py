@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pickle
 from collections.abc import Sequence
+from decimal import Decimal, localcontext
 from typing import NamedTuple
 
 import numpy as np
@@ -2512,8 +2513,6 @@ if hasattr(np, "float128"):  # not available on all platforms
 
 @pytest.mark.parametrize("direction", (0.0, np.inf))
 def test_poisson_chi2_nearly_equal(direction):
-    from decimal import Decimal, localcontext
-
     n = 1e16
     mu = np.nextafter(n, direction)
     with localcontext() as ctx:
