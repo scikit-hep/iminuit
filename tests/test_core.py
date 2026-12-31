@@ -253,7 +253,7 @@ def test_MnPrint_prefix():
         MnPrint.global_level = prev
 
 
-def test_MnPrint_out_of_order_destruction(capsys):
+def test_MnPrint_out_of_order_destruction(caplog):
     # MnPrint pushes the prefix on a thread-local stack; Python can destroy the
     # objects in any order, so each object must own its prefix
     prev = MnPrint.global_level
@@ -263,15 +263,12 @@ def test_MnPrint_out_of_order_destruction(capsys):
         b = MnPrint("BBB", 3)
         del a
         MnPrint.show_prefix_stack(True)
-        b.warn("hi")
+        b.error("hi")
     finally:
         MnPrint.show_prefix_stack(False)
         MnPrint.global_level = prev
 
-    captured = capsys.readouterr().out
-    assert "BBB" in captured
-    assert "hi" in captured
-    assert "AAA" not in captured
+    assert caplog.messages == ["BBB: hi"]
 
 
 def test_MnPrint_static_methods():

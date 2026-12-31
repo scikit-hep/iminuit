@@ -1,5 +1,6 @@
 # type:ignore
 import copy
+import logging
 import sys
 import warnings
 from argparse import Namespace
@@ -1666,6 +1667,98 @@ def test_print_fails_after_cost_function_raised(monkeypatch):
         assert sys.stdout.failed
 
 
+@pytest.mark.parametrize("method", PRINT_LEVEL_METHODS)
+def test_logging(method, caplog, capfd):
+    m = Minuit(lambda x, y: (x - 1) ** 2 + (y - 2) ** 2, x=0, y=0)
+    m.errors = 1
+    if method in ("minos", "mnprofile", "mncontour"):
+        m.migrad()
+    with caplog.at_level(1, logger="iminuit"):
+        PRINT_LEVEL_METHODS[method](m)
+    assert {r.name for r in caplog.records} == {"iminuit"}
+    levels = {r.levelno for r in caplog.records}
+    assert logging.DEBUG in levels
+    assert levels <= {5, logging.DEBUG, logging.INFO, logging.WARNING}
+    for r in caplog.records:
+        assert r.getMessage().startswith(r.funcName)
+    # logging does not depend on print_level, and does not print
+    assert capfd.readouterr() == ("", "")
+
+    caplog.clear()
+    with caplog.at_level(logging.ERROR, logger="iminuit"):
+        PRINT_LEVEL_METHODS[method](m)
+    assert caplog.records == []
+
+
+def test_logging_and_printing_are_independent(caplog, capfd):
+    m = Minuit(lambda x: np.nan if x > 1 else (x - 0.9) ** 2, x=1)
+    m.print_level = 2
+    with caplog.at_level(logging.WARNING, logger="iminuit"):
+        m.migrad()
+    out = capfd.readouterr().out
+    assert "I VariableMetricBuilder Start iterating" in out
+    assert "W FCN result is NaN" in out
+    assert "FCN" in {r.funcName for r in caplog.records}
+    assert {r.levelname for r in caplog.records} == {"WARNING"}
+
+
+def test_logging_default_level(caplog, monkeypatch, capfd):
+    from iminuit._core import MnPrint
+
+    levels = []
+
+    def cost(x):
+        levels.append(MnPrint.global_level)
+        MnPrint("Foo", 4).warn("bar")
+        MnPrint("Foo", 4).error("bar")
+        return x**2
+
+    m = Minuit(cost, x=1)
+    with caplog.at_level(logging.DEBUG):  # of the root logger
+        m.migrad()
+    assert {r.levelname for r in caplog.records} == {"ERROR"}
+    # C++ does not create messages that nobody wants
+    assert set(levels) == {0}
+
+    # without any handler, logging writes errors to stderr
+    monkeypatch.setattr(logging.root, "handlers", [])
+    capfd.readouterr()
+    m.hesse()
+    out, err = capfd.readouterr()
+    assert out == ""
+    assert set(err.splitlines()) == {"Foo bar"}
+
+
+@pytest.mark.parametrize("text", ("Start iterating", "Stop iterating after"))
+def test_logging_filter_raises(text, caplog, monkeypatch):
+    def cost(x):
+        return x**2
+
+    def fail(record):
+        if text in record.getMessage():
+            raise error
+        return True
+
+    logger = logging.getLogger("iminuit")
+    logger.addFilter(fail)
+    try:
+        with caplog.at_level(logging.INFO, logger="iminuit"):
+            m = Minuit(cost, x=1)
+            error = KeyboardInterrupt
+            with pytest.raises(KeyboardInterrupt):
+                m.migrad()
+
+            m.reset()
+            error = ValueError
+            unraisable = []
+            monkeypatch.setattr(sys, "unraisablehook", unraisable.append)
+            m.migrad()
+            assert m.valid
+            assert [u.exc_type for u in unraisable] == [ValueError]
+    finally:
+        logger.removeFilter(fail)
+
+
 PRINT_LEVEL_GRID_METHODS = {
     "profile": lambda m: m.profile("x", bound=(-1, 1), size=3),
     "contour": lambda m: m.contour("x", "y", bound=((-1, 1), (0, 1)), size=3),
@@ -1693,8 +1786,10 @@ def test_print_level_nan_warning(method, capfd):
 
 
 @pytest.mark.parametrize("method", PRINT_LEVEL_GRID_METHODS)
-def test_print_level_restored_if_grid_raises(method):
+def test_print_level_restored_if_grid_raises(method, monkeypatch):
     from iminuit._core import MnPrint
+
+    monkeypatch.setattr(logging.getLogger("iminuit"), "disabled", True)
 
     levels = []
 
@@ -1732,8 +1827,10 @@ def test_print_level_nan_warning_scipy_jacobian(capfd):
     assert run(0) == ""
 
 
-def test_print_level_nested_and_exception():
+def test_print_level_nested_and_exception(monkeypatch):
     from iminuit._core import MnPrint
+
+    monkeypatch.setattr(logging.getLogger("iminuit"), "disabled", True)
 
     levels = []
 

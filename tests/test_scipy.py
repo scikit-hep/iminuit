@@ -337,6 +337,13 @@ def test_bad_constraint():
         m.scipy(constraints=[{}])
 
 
+def test_logging(caplog):
+    m = Minuit(fcn, a=1, b=2)
+    with caplog.at_level("INFO", logger="iminuit"):
+        m.scipy()
+    assert "SciPy result:" in caplog.text
+
+
 def test_high_print_level(capsys):
     m = Minuit(fcn, a=1, b=2)
     m.scipy()

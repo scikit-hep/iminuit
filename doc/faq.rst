@@ -91,10 +91,26 @@ How do I get Hesse errors for sigma=2, 3, ...?
 
 For a least-squares function, you use ``errordef = sigma ** 2`` and for a negative log-likelihood function you use ``errordef = 0.5 * sigma ** 2``.
 
-Why do extra messages appear in the terminal when I use `print_level=2` or larger?
-------------------------------------------------------------------------------------
+.. _faq-logging:
 
-A `print_level=2` or higher activates internal debug messages directly from C++ MINUIT, which we cannot capture and print nicely in a Jupyter notebook, sorry.
+How do I see or filter the messages of Minuit?
+----------------------------------------------
+
+To print them, set :attr:`iminuit.Minuit.print_level`. This works for one ``Minuit`` object.
+
+To handle them in a program, use the logger ``"iminuit"`` of the :mod:`logging` module. It gets the messages of all fits, also of those that are made inside of other packages, and does not depend on ``print_level``. Its level is ``ERROR`` by default, so set a lower one to see more. For example, to write everything to a file:
+
+.. code-block:: python
+
+    import logging
+
+    logger = logging.getLogger("iminuit")
+    logger.setLevel(logging.DEBUG)
+    logger.addHandler(logging.FileHandler("fit.log"))
+
+``LogRecord.funcName`` is the part of Minuit that sent the message, for example ``MnHesse``. Use it in a filter or in the format of a handler. Changes of the level take effect when the next algorithm starts.
+
+The messages describe what the algorithms do. A good fit can have warnings among them. To find out whether a fit worked, use :attr:`iminuit.Minuit.valid` and :attr:`iminuit.Minuit.fmin`.
 
 Is it possible to stop iminuit by setting a tolerance for changes in the minimized function or the parameters?
 --------------------------------------------------------------------------------------------------------------------------

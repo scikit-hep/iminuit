@@ -7,6 +7,7 @@ __lazy_modules__ = {
     "copy",
     "iminuit",
     "iminuit._core",
+    "iminuit._logging",
     "iminuit._optional_dependencies",
     "iminuit.typing",
     "iminuit.util",
@@ -44,11 +45,11 @@ from iminuit._core import (
     MnMachinePrecision,
     MnMigrad,
     MnMinos,
-    MnPrint,
     MnSimplex,
     MnStrategy,
     MnUserParameterState,
 )
+from iminuit._logging import _TemporaryPrintLevel, logger
 from iminuit._optional_dependencies import optional_module_for
 from iminuit.typing import Cost, CostVector
 from iminuit.util import _replace_none as replace_none
@@ -271,11 +272,15 @@ class Minuit:
         You can assign an integer:
 
         - 0: quiet (default)
-        - 1: print minimal debug messages to terminal
-        - 2: print more debug messages to terminal
-        - 3: print even more debug messages to terminal
+        - 1: print warnings and errors
+        - 2: print also the progress of the algorithms
+        - 3: print also debug messages
 
-        The level applies only to this instance.
+        The level applies only to this instance. The messages are written to
+        ``sys.stdout``.
+
+        Independent of this level, all messages go to the logger ``"iminuit"`` of the
+        :mod:`logging` module, see :ref:`the FAQ <faq-logging>`.
         """
         return self._print_level
 
@@ -1278,6 +1283,7 @@ class Minuit:
                 )
         if self.print_level > 0:
             print(r)
+        logger.info("SciPy result:\n%s", r)
 
         self._fcn._nfcn += r["nfev"]
         if grad:
@@ -2842,18 +2848,6 @@ def _TemporaryErrordef(fcn: FCN, factor: float) -> Generator[None]:
         yield
     finally:
         fcn._errordef = saved
-
-
-@contextmanager
-def _TemporaryPrintLevel(level: int) -> Generator[None]:
-    # The C++ print level is thread-local, so set it in the thread that runs the
-    # algorithm. C++ objects read it when they are constructed.
-    saved = MnPrint.global_level
-    MnPrint.global_level = level
-    try:
-        yield
-    finally:
-        MnPrint.global_level = saved
 
 
 @contextmanager
