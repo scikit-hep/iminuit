@@ -192,7 +192,9 @@ def _unpack(values):
             result.append(math.copysign(v[0], -1))
             result.append(v[1])
         else:
-            result.append(v)
+            # The sign of NaN depends on how it was computed, so NaN is never the
+            # start of a pair given as two numbers.
+            result.append(abs(v) if math.isnan(v) else v)
     return result
 
 

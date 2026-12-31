@@ -65,6 +65,14 @@ def test_leader_after_zero_lower_error(errors):
     )
 
 
+def test_nan_error_is_not_the_start_of_a_pair():
+    # 0 / 0 and sqrt(-1) give NaN with the sign bit set on x86
+    nan = math.copysign(math.nan, -1)
+    assert pdg_format(2.3456, nan, 0.0123, leader=1) == "2.346 ± nan ± 0.012"
+    assert pdg_format(2.3456, nan, 0.0123) == "2.346 ± nan ± 0.012"
+    assert pdg_format(2.3456, nan, 0.0123, leader=0) == "2.3456 ± nan ± 0.0123"
+
+
 def test_strip():
     assert _strip(["123", "20"]) == ["123", "20"]
     assert _strip(["10", "20"]) == ["10", "20"]
