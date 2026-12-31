@@ -540,6 +540,10 @@ class FMin:
         Get EDM threshold value for stopping the minimization.
 
         The threshold is allowed to be violated by a factor of 10 in some situations.
+
+        This is the value that was used by the last algorithm. It does not change when
+        :attr:`iminuit.Minuit.errordef` or :attr:`iminuit.Minuit.tol` are set after the
+        fit.
         """
         return self._edm_goal
 
@@ -711,7 +715,7 @@ class FMin:
 
     @property
     def errordef(self) -> float:
-        """Equal to the value of :attr:`iminuit.Minuit.errordef` when Migrad ran."""
+        """Equal to the value of :attr:`iminuit.Minuit.errordef`."""
         return self._src.errordef
 
     @property
@@ -912,9 +916,11 @@ class MError:
     name : str
         Parameter name.
     lower : float
-        Lower error.
+        Lower error, a negative number. If lower_valid is False, this is not a result of
+        Minos but the negative error from Hesse.
     upper : float
-        Upper error.
+        Upper error. If upper_valid is False, this is not a result of Minos but the error
+        from Hesse.
     is_valid : bool
         Whether Minos computation was successful.
     lower_valid : bool
