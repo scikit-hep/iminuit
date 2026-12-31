@@ -2544,6 +2544,16 @@ def test_poisson_chi2_numba_matches_numpy():
     )
 
 
+def test_poisson_chi2_float32_counts():
+    # The two-dimensional input selects the NumPy implementation. Counts in
+    # single precision must give the same result on both sides of the switch
+    # to the series.
+    n = np.array([[1.2e7, 1.2e7]], dtype=np.float32)
+    mu = n * np.array([[1 + 0.9e-3, 1 + 1.1e-3]])
+    expected = poisson_chi2(n.astype(float), mu)
+    assert poisson_chi2(n, mu) == pytest.approx(expected, rel=1e-12)
+
+
 @pytest.mark.parametrize("use_grad", (False, True))
 def test_ExtendedBinnedNLL_large_count_hesse(use_grad):
     n = 10**14
