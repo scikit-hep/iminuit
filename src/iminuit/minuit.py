@@ -242,18 +242,20 @@ class Minuit:
 
         You can assign an integer:
 
-        - 0: Fast. Does not check a user-provided gradient. Does not improve Hesse
-          matrix at minimum. Extra call to :meth:`hesse` after :meth:`migrad` is always
-          needed for good error estimates. If you pass a user-provided gradient to
-          MINUIT, convergence is **faster**.
-        - 1: Default. Checks user-provided gradient against numerical gradient. Checks
-          and usually improves Hesse matrix at minimum. Extra call to :meth:`hesse`
-          after :meth:`migrad` is usually superfluous. If you pass a user-provided
-          gradient to MINUIT, convergence is **slower**.
+        - 0: Fast. Does not improve Hesse matrix at minimum. Extra call to
+          :meth:`hesse` after :meth:`migrad` is always needed for good error estimates.
+        - 1: Default. Checks and usually improves Hesse matrix at minimum. Extra call
+          to :meth:`hesse` after :meth:`migrad` is usually superfluous.
         - 2: Careful. Like 1, but does extra checks of intermediate Hessian matrix
           during minimization. The effect in benchmarks is a somewhat improved accuracy
           at the cost of more function evaluations. A similar effect can be achieved by
           reducing the tolerance :attr:`tol` for convergence at any strategy level.
+
+        A user-provided gradient is not compared with a numerical gradient at any level.
+        With a wrong gradient, :meth:`migrad` can report a valid minimum at a wrong
+        point. To check a gradient at the starting point, call
+        ``scipy.optimize.check_grad(m.fcn, m.grad, m.values)``. The result should be
+        small compared to the length of the gradient.
         """
         return self._strategy
 
