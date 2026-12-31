@@ -1258,7 +1258,7 @@ def _describe_impl_func_code(callable):
     return {}
 
 
-def _signature(callable):
+def _signature(callable: Callable[..., Any]) -> inspect.Signature:
     options: dict[str, Any] = {}
     if sys.version_info >= (3, 14):
         from annotationlib import Format
