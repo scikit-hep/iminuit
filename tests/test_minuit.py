@@ -203,6 +203,23 @@ def test_mncontour_interpolated_limits(bound):
     assert_equal(pts[0], pts[-1])
 
 
+def test_mncontour_interpolated_limit_rounding():
+    pytest.importorskip("scipy.interpolate")
+
+    # The upper-limit point can be reconstructed as -1 + (-0.1 - -1),
+    # which rounds outside the allowed interval.
+    m = Minuit(lambda x, y: (x + 1) ** 2 + y**2, -1, 0)
+    m.limits["x"] = (-1.9, -0.1)
+    m.migrad()
+    cl = -np.expm1(-0.5)
+
+    with pytest.warns(IMinuitWarning, match="linear interpolation"):
+        pts = m.mncontour("x", "y", cl=cl, size=10, interpolated=50)
+
+    assert pts.shape == (50, 2)
+    assert np.all((pts[:, 0] >= -1.9) & (pts[:, 0] <= -0.1))
+
+
 def test_mncontour_infeasible_points(monkeypatch):
     pytest.importorskip("scipy.interpolate")
     m = Minuit(lambda x, y: x**2 + y**2, 0, 0)
