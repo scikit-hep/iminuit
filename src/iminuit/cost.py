@@ -2195,8 +2195,9 @@ class BinnedNLL(BinnedCostWithModel):
             # sum over all bin axes; pg[:, ma] keeps the trailing axes of a
             # multi-dimensional histogram, so it needs a reshape to broadcast over p
             corr = np.sum(pg[:, ma].reshape(len(pg), -1), axis=1)
-            pg = pg / psum - p * corr.reshape((-1,) + (1,) * p.ndim) / psum**2
             p /= psum
+            # Apply the quotient rule without squaring a small probability sum.
+            pg = (pg - p * corr.reshape((-1,) + (1,) * p.ndim)) / psum
         # scale probabilities with total number of entries of unmasked bins in histogram
         n = self._counts()
         ntot = n.sum()
