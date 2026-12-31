@@ -84,8 +84,10 @@ class documentation for details.
 from __future__ import annotations
 
 __lazy_modules__ = {
+    "iminuit._logging",
     "iminuit.typing",
     "iminuit.util",
+    "logging",
     "math",
     "numpy.typing",
     "typing",
@@ -93,6 +95,7 @@ __lazy_modules__ = {
 }
 
 import abc
+import logging
 import math
 import warnings
 from collections.abc import (
@@ -109,6 +112,7 @@ from typing import (
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from ._logging import _log
 from .typing import (
     ExtendedModel,
     ExtendedModelGradient,
@@ -680,7 +684,8 @@ class Cost(abc.ABC):
         """
         r = self._value(args)
         if self.verbose >= 1:
-            print(args, "->", r)
+            text = f"{args} -> {r}"
+            _log(logging.DEBUG, text, type(self).__name__, f"{text}\n")
         return r
 
     def grad(self, *args: float) -> NDArray:

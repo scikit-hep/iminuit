@@ -4,6 +4,8 @@ import logging
 import sys
 import warnings
 from argparse import Namespace
+from contextlib import redirect_stdout
+from io import StringIO
 from math import erfc, log, sqrt
 from threading import Lock
 
@@ -1681,7 +1683,7 @@ def test_logging(method, caplog, capfd):
     assert levels <= {5, logging.DEBUG, logging.INFO, logging.WARNING}
     for r in caplog.records:
         assert r.getMessage().startswith(r.funcName)
-    # logging does not depend on print_level, and does not print
+    # print_level is 0
     assert capfd.readouterr() == ("", "")
 
     caplog.clear()
@@ -1690,19 +1692,34 @@ def test_logging(method, caplog, capfd):
     assert caplog.records == []
 
 
-def test_logging_and_printing_are_independent(caplog, capfd):
-    m = Minuit(lambda x: np.nan if x > 1 else (x - 0.9) ** 2, x=1)
-    m.print_level = 2
-    with caplog.at_level(logging.WARNING, logger="iminuit"):
-        m.migrad()
-    out = capfd.readouterr().out
-    assert "I VariableMetricBuilder Start iterating" in out
-    assert "W FCN result is NaN" in out
-    assert "FCN" in {r.funcName for r in caplog.records}
-    assert {r.levelname for r in caplog.records} == {"WARNING"}
+@pytest.mark.parametrize("level", ("DEBUG", "WARNING", "ERROR", "CRITICAL"))
+@pytest.mark.parametrize("print_level", (-1, 0, 1, 2))
+def test_logging_and_print_level(level, print_level, capfd, caplog):
+    from iminuit._core import MnPrint
+
+    def cost(x):
+        for method in ("error", "warn", "info", "debug"):
+            getattr(MnPrint("Foo", 4), method)("bar")
+        return x**2
+
+    m = Minuit(cost, x=1)
+    m.print_level = print_level
+    with caplog.at_level(level, logger="iminuit"):
+        m.hesse()
+
+    # print_level alone decides what is on stdout, and nothing is there twice
+    lines = [x for x in capfd.readouterr().out.splitlines() if "Foo" in x]
+    expected = [f"{label} Foo bar" for label in "EWI"[: print_level + 1]]
+    assert lines[: print_level + 1] == expected
+    assert set(lines) == set(expected)
+
+    # the level of the logger alone decides what other handlers get
+    levels = {r.levelno for r in caplog.records if r.funcName == "Foo"}
+    all_levels = (logging.ERROR, logging.WARNING, logging.INFO, logging.DEBUG)
+    assert levels == {x for x in all_levels if x >= getattr(logging, level)}
 
 
-def test_logging_default_level(caplog, monkeypatch, capfd):
+def test_logging_default_level(caplog):
     from iminuit._core import MnPrint
 
     levels = []
@@ -1710,23 +1727,42 @@ def test_logging_default_level(caplog, monkeypatch, capfd):
     def cost(x):
         levels.append(MnPrint.global_level)
         MnPrint("Foo", 4).warn("bar")
-        MnPrint("Foo", 4).error("bar")
         return x**2
 
     m = Minuit(cost, x=1)
     with caplog.at_level(logging.DEBUG):  # of the root logger
         m.migrad()
-    assert {r.levelname for r in caplog.records} == {"ERROR"}
+    assert caplog.records == []
     # C++ does not create messages that nobody wants
     assert set(levels) == {0}
 
-    # without any handler, logging writes errors to stderr
-    monkeypatch.setattr(logging.root, "handlers", [])
-    capfd.readouterr()
-    m.hesse()
-    out, err = capfd.readouterr()
-    assert out == ""
-    assert set(err.splitlines()) == {"Foo bar"}
+
+def test_print_level_without_stdout_handler(monkeypatch, capfd):
+    monkeypatch.setattr(logging.getLogger("iminuit"), "handlers", [])
+    m = Minuit(lambda x: x**2, x=1)
+    m.print_level = 2
+    m.migrad()
+    assert capfd.readouterr() == ("", "")
+
+
+def test_print_level_redirect():
+    m = Minuit(lambda x: x**2, x=1)
+    m.print_level = 2
+    with redirect_stdout(StringIO()) as out:
+        m.migrad()
+    assert out.getvalue().startswith("I MnSeedGenerator")
+
+
+def test_print_level_stdout_raises(monkeypatch):
+    m = Minuit(lambda x: x**2, x=1)
+    m.print_level = 2
+    unraisable = []
+    monkeypatch.setattr(sys, "unraisablehook", unraisable.append)
+    with monkeypatch.context() as ctx:
+        ctx.setattr(sys, "stdout", FailingStdout("Start iterating", ValueError))
+        m.migrad()
+    assert m.valid
+    assert [u.exc_type for u in unraisable] == [ValueError]
 
 
 @pytest.mark.parametrize("text", ("Start iterating", "Stop iterating after"))

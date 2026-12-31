@@ -13,6 +13,7 @@ __lazy_modules__ = {
     "iminuit.util",
     "iminuit.warnings",
     "itertools",
+    "logging",
     "numpy",
     "numpy.typing",
     "operator",
@@ -22,6 +23,7 @@ __lazy_modules__ = {
 
 import copy
 import itertools
+import logging
 import operator
 import warnings
 from collections.abc import Callable, Collection, Generator, Iterable
@@ -49,7 +51,7 @@ from iminuit._core import (
     MnStrategy,
     MnUserParameterState,
 )
-from iminuit._logging import _TemporaryPrintLevel, logger
+from iminuit._logging import _log, _TemporaryPrintLevel
 from iminuit._optional_dependencies import optional_module_for
 from iminuit.typing import Cost, CostVector
 from iminuit.util import _replace_none as replace_none
@@ -276,11 +278,10 @@ class Minuit:
         - 2: print also the progress of the algorithms
         - 3: print also debug messages
 
-        The level applies only to this instance. The messages are written to
-        ``sys.stdout``.
-
-        Independent of this level, all messages go to the logger ``"iminuit"`` of the
-        :mod:`logging` module, see :ref:`the FAQ <faq-logging>`.
+        The level applies only to this instance. The messages are records of the logger
+        ``"iminuit"`` of the :mod:`logging` module. A handler of this logger writes those
+        that this level asks for to ``sys.stdout``. To use the logger in a program, see
+        :ref:`the FAQ <faq-logging>`.
         """
         return self._print_level
 
@@ -1281,9 +1282,7 @@ class Minuit:
                     constraints=constraints,
                     options=options,
                 )
-        if self.print_level > 0:
-            print(r)
-        logger.info("SciPy result:\n%s", r)
+        _log(logging.INFO, r, "scipy", f"{r}\n" if self.print_level > 0 else None)
 
         self._fcn._nfcn += r["nfev"]
         if grad:
