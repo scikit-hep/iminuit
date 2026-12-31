@@ -1091,6 +1091,7 @@ class Minuit:
                 Bounds,
                 LinearConstraint,
                 NonlinearConstraint,
+                OptimizeResult,
                 minimize,
             )
         except ModuleNotFoundError as exc:
@@ -1252,21 +1253,27 @@ class Minuit:
 
         t = mutil._Timer(self._fmin)
         with t:
-            r = minimize(
-                fcn,
-                start,
-                method=method,
-                bounds=(
-                    Bounds(lower_bound, upper_bound, keep_feasible=True)
-                    if has_limits
-                    else None
-                ),
-                jac=grad,
-                hess=hess,
-                hessp=hessp,
-                constraints=constraints,
-                options=options,
-            )
+            if self.nfit == 0:
+                # Without free parameters most solvers raise an exception, L-BFGS-B
+                # returns a function value of zero, and SLSQP can terminate Python.
+                # Evaluate the function once instead, like Minuit.migrad.
+                r = OptimizeResult(x=np.empty(0), fun=fcn(np.empty(0)), nfev=1)
+            else:
+                r = minimize(
+                    fcn,
+                    start,
+                    method=method,
+                    bounds=(
+                        Bounds(lower_bound, upper_bound, keep_feasible=True)
+                        if has_limits
+                        else None
+                    ),
+                    jac=grad,
+                    hess=hess,
+                    hessp=hessp,
+                    constraints=constraints,
+                    options=options,
+                )
         if self.print_level > 0:
             print(r)
 
@@ -1370,7 +1377,7 @@ class Minuit:
 
         self._merrors = mutil.MErrors()
 
-        if not accurate_covar and self.strategy.strategy > 0:
+        if not accurate_covar and self.strategy.strategy > 0 and self.nfit > 0:
             with _TemporaryPrintLevel(self._print_level):
                 self._hesse(None)
         else:
