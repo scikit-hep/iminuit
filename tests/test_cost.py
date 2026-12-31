@@ -2554,6 +2554,12 @@ def test_poisson_chi2_float32_counts():
     assert poisson_chi2(n, mu) == pytest.approx(expected, rel=1e-12)
 
 
+def test_poisson_chi2_scalar_count():
+    mu = np.array([1e16 + 2, 1e16 - 2, 2e16])
+    expected = poisson_chi2(np.full(3, 1e16), mu)
+    assert poisson_chi2(1e16, mu) == pytest.approx(expected, rel=1e-12)
+
+
 @pytest.mark.parametrize("use_grad", (False, True))
 def test_ExtendedBinnedNLL_large_count_hesse(use_grad):
     n = 10**14
