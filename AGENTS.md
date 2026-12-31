@@ -8,3 +8,4 @@ This file lists what coding agents tend to get wrong in this repository. It is s
 - Run `uvx prek run -a` before you push. It runs ruff and the type checkers mypy, ty and Pyrefly, as CI does.
 - A fix needs a test that fails without it. CI requires 100 % line coverage; `uvx nox -s cov` shows the lines that are not covered.
 - The cost functions have a NumPy and a Numba implementation. Test a change to them with and without Numba installed.
+- Pickles only need to work within one version of iminuit. Do not add code or tests to read pickles that were written with an older version.
