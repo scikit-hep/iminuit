@@ -487,16 +487,35 @@ def template_nll_asy(n: ArrayLike, mu: ArrayLike, mu_var: ArrayLike) -> float:
 
     alpha = mu**2 / mu_var + 1
     beta = mu / mu_var
-    return poisson - np.sum(
-        alpha * np.log(beta)
-        + lg(n + alpha)
-        - (lg(n + 1) + (n + alpha) * np.log(1 + beta) + lg(alpha))
+    # The log gamma functions of alpha are huge for templates with many entries, but
+    # their difference is not. Cancel the leading terms of the Stirling series.
+    return poisson + np.sum(
+        lg(n + 1)
+        + _loggamma_rest(alpha)
+        - _loggamma_rest(n + alpha)
+        + alpha * np.log1p(1 / beta)
+        - (alpha - 0.5) * np.log1p(n / alpha)
+        + n * (1 + np.log((1 + beta) / (n + alpha)))
     )
 
 
-def _template_nll_asy_grad(n, mu, mu_var):
+def _loggamma_rest(x):
+    # loggamma(x) - (x - 0.5) * log(x) + x, from the Stirling series for large x
+    from scipy.special import loggamma
+
+    large = 0.5 * np.log(2 * np.pi) + (1 - (1 / x) ** 2 / 30) / (12 * x)
+    return np.where(x > 1e3, large, loggamma(x) - (x - 0.5) * np.log(x) + x)
+
+
+def _digamma_rest(x):
+    # digamma(x) - log(x), from the asymptotic series for large x
     from scipy.special import digamma
 
+    large = -(1 + 1 / (6 * x)) / (2 * x)
+    return np.where(x > 1e3, large, digamma(x) - np.log(x))
+
+
+def _template_nll_asy_grad(n, mu, mu_var):
     # Zero-variance bins are Poisson. Their variance has zero yield derivative.
     dmu = 1 - n / mu
     dvar = np.zeros_like(mu)
@@ -504,7 +523,12 @@ def _template_nll_asy_grad(n, mu, mu_var):
     n, mu, mu_var = n[ma], mu[ma], mu_var[ma]
     alpha = mu**2 / mu_var + 1
     beta = mu / mu_var
-    dalpha = digamma(alpha) - digamma(n + alpha) + np.log1p(1 / beta)
+    dalpha = (
+        _digamma_rest(alpha)
+        - _digamma_rest(n + alpha)
+        - np.log1p(n / alpha)
+        + np.log1p(1 / beta)
+    )
     dbeta = (n - alpha / beta) / (1 + beta)
     dmu[ma] = 2 * beta * dalpha + dbeta / mu_var
     dvar[ma] = -beta * (beta * dalpha + dbeta / mu_var)
