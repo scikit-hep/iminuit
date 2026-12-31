@@ -1591,6 +1591,81 @@ def test_print_level_output(method, in_thread, capfd):
     assert run(0) == ""
 
 
+def test_print_writes_whole_lines(monkeypatch):
+    # with free-threaded Python, other threads can print between two writes
+    writes = []
+    m = Minuit(lambda x: x**2, x=1)
+    m.print_level = 2
+    with monkeypatch.context() as ctx:
+        ctx.setattr(sys, "stdout", Namespace(write=writes.append))
+        m.migrad()
+    lines = [text for text in writes if text]
+    assert len(lines) > 0
+    for line in lines:
+        assert line[:2] in ("E ", "W ", "I ")
+        assert line[-1] == "\n"
+
+
+class FailingStdout:
+    """Raise when a certain text is written, like Ctrl-C or a closed pipe can do."""
+
+    def __init__(self, text, error):
+        self.text = text
+        self.error = error
+        self.failed = False
+
+    def write(self, s):
+        if self.text in s:
+            self.failed = True
+            raise self.error
+
+
+@pytest.mark.parametrize(
+    "text",
+    (
+        "Start iterating",
+        # logged from destructors in Minuit2, where an exception terminated Python
+        "Evaluated function and gradient",
+        "Done after",
+        "Stop iterating after",
+    ),
+)
+def test_print_fails(text, monkeypatch):
+    m = Minuit(lambda x, y: (x - 1) ** 2 + (y - 2) ** 2, x=0, y=0)
+    m.print_level = 2
+    with monkeypatch.context() as ctx:
+        ctx.setattr(sys, "stdout", FailingStdout(text, BrokenPipeError))
+        m.migrad()
+        assert sys.stdout.failed
+    assert m.valid
+
+    # Ctrl-C is not lost
+    m.reset()
+    with monkeypatch.context() as ctx:
+        ctx.setattr(sys, "stdout", FailingStdout(text, KeyboardInterrupt))
+        with pytest.raises(KeyboardInterrupt):
+            m.migrad()
+        assert sys.stdout.failed
+    m.print_level = 0
+    m.migrad()  # and not raised again
+    assert m.valid
+
+
+def test_print_fails_after_cost_function_raised(monkeypatch):
+    def cost(x):
+        if m.nfcn > 10:
+            raise ValueError("from cost")
+        return x**2
+
+    m = Minuit(cost, x=1)
+    m.print_level = 2
+    with monkeypatch.context() as ctx:
+        ctx.setattr(sys, "stdout", FailingStdout("Stop iterating", BrokenPipeError))
+        with pytest.raises(ValueError, match="from cost"):
+            m.migrad()
+        assert sys.stdout.failed
+
+
 PRINT_LEVEL_GRID_METHODS = {
     "profile": lambda m: m.profile("x", bound=(-1, 1), size=3),
     "contour": lambda m: m.contour("x", "y", bound=((-1, 1), (0, 1)), size=3),
