@@ -108,6 +108,27 @@ I am not sure if minimization or error estimation is reliable. What can I do?
 
 Plot the likelihood profile around the minimum as explained in the basic tutorial. Check that the parameter estimate is at the bottom. If the minimum is not parabolic, you may want to use MINOS to estimate the uncertainty interval instead of HESSE.
 
+If the fit has many parameters, call :meth:`Minuit.hesse` after :meth:`Minuit.migrad`, even if :attr:`Minuit.accurate` is true. MIGRAD approximates the covariance matrix from the steps that it took. With 30 or more parameters it can stop before it has explored all directions, and the errors can then be wrong by tens of percent.
+
+If parameters are strongly correlated, HESSE can fail to notice that its result is wrong, because the differences of the cost function are dominated by rounding errors. You can check this with two more function calls. Move all parameters by one standard deviation along the direction that is measured worst. The cost function should rise by ``errordef``.
+
+.. code-block:: python
+
+    import numpy as np
+
+
+    def relative_rise(m):
+        free = ~np.array(m.fixed)
+        cov = np.array(m.covariance)[np.ix_(free, free)]
+        sigma = np.sqrt(np.diag(cov))
+        eigenvalues, vectors = np.linalg.eigh(cov / np.outer(sigma, sigma))
+        x = np.array(m.values)
+        step = np.zeros_like(x)
+        step[free] = sigma * vectors[:, -1] * np.sqrt(eigenvalues[-1])
+        return (np.mean([m.fcn(x - step), m.fcn(x + step)]) - m.fval) / m.errordef
+
+The result is close to 1 if the cost function is parabolic in this range. If it is much smaller than 1, the errors are too small, and the fit may have stopped far from the minimum. Remove the correlation by a change of variables, for example, fit one of the parameters and the differences of the others to it. If it is much larger than 1, the errors are too large or the cost function is not parabolic, and you should look at the profile. The check does not work if the step leaves the parameter limits, and it does not find a better minimum elsewhere.
+
 How can I use my own integration rule for a binned fit?
 --------------------------------------------------------
 
