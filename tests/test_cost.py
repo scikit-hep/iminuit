@@ -967,6 +967,21 @@ def test_BinnedNLL_name(binned):
     assert m.parameters == ("mu", "sigma")
 
 
+@pytest.mark.parametrize("dtype", (">f4", "<f4", ">f8", "<f8", np.float16))
+def test_binned_costs_support_any_float_input(dtype):
+    # FITS files hold big-endian data, which numba does not support
+    n = np.array([5, 10, 4])
+    xe = np.arange(4)
+    template = [[1, 2, 1]]
+    for cls, args in (
+        (BinnedNLL, (expon_cdf,)),
+        (ExtendedBinnedNLL, (lambda x, a: 19 * expon_cdf(x, a),)),
+        (Template, (template,)),
+    ):
+        ref = cls(n, xe, *args)
+        assert_allclose(cls(n.astype(dtype), xe, *args)(1.5), ref(1.5), rtol=1e-6)
+
+
 def test_BinnedNLL_bad_input_1():
     with pytest.raises(ValueError):
         BinnedNLL([1], [1], lambda x, a: 0)
