@@ -1,7 +1,9 @@
 # type:ignore
+import copy
 import sys
 import warnings
 from argparse import Namespace
+from threading import Lock
 
 import numpy as np
 import pytest
@@ -2280,8 +2282,6 @@ def test_pickle_function_minimum_with_analytical_gradient(with_g2):
 
 @pytest.mark.parametrize("fitted", (False, True))
 def test_shallow_copy_owns_fit_state(fitted):
-    import copy
-
     class Cost:
         def __call__(self, x, y):
             return func_simple(x, y)
@@ -2324,9 +2324,6 @@ def test_shallow_copy_owns_fit_state(fitted):
 
 
 def test_shallow_copy_keeps_subclass_attributes():
-    import copy
-    from threading import Lock
-
     class Subclass(Minuit):
         __slots__ = ("__dict__", "lock")
 
@@ -2344,7 +2341,6 @@ def test_shallow_copy_keeps_subclass_attributes():
 
 @pytest.mark.parametrize("copy_fn", ("pickle", "deepcopy", "copy"))
 def test_pickle_reuses_minimum(copy_fn):
-    import copy
     import pickle
 
     m = Minuit(func_simple, x=0, y=0)
