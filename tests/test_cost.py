@@ -3073,6 +3073,21 @@ def test_binned_cost_with_model_shape_error_message_2D(cost):
         c(1)
 
 
+def test_mask_is_independent_of_the_input_array():
+    c = BinnedNLL([5, 10, 4], np.arange(4), expon_cdf, grad=expon_cdf_grad)
+    selected = np.array([True, False, True])
+    c.mask = selected
+
+    expected = c(1)
+    selected[1] = True
+    assert_equal(c.mask, [True, False, True])
+    assert c(1) == expected
+
+    c.mask = selected
+    assert c.ndata == 2
+    assert np.isfinite(c(1))
+
+
 def test_mask_rejected_keeps_previous_mask():
     # see item 32 in #1192
     c = LeastSquares([1.0, 2.0, 3.0], [1.0, 2.0, 3.0], 1.0, lambda x, a: a * x)
