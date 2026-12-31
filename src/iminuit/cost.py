@@ -1889,7 +1889,7 @@ class Template(BinnedCost):
                     tt = _norm(t)
                     if tt.ndim > ndim:
                         # template is weighted
-                        if tt.ndim != ndim + 1 or tt.shape[:-1] != shape:
+                        if tt.shape != (*shape, 2):
                             raise ValueError("shapes of n and templates do not match")
                         t1 = tt[..., 0].copy()
                         t2 = tt[..., 1].copy()

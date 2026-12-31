@@ -2789,6 +2789,12 @@ def test_Template_negative_data_below_template_count():
     assert m.valid
 
 
+@pytest.mark.parametrize("fields", (1, 3))
+def test_Template_weighted_input_requires_two_fields(fields):
+    with pytest.raises(ValueError, match="do not match"):
+        Template([1, 2], [0, 1, 2], [np.ones((2, fields))])
+
+
 def test_Template_bad_input():
     with pytest.raises(ValueError):
         Template([1, 2], [1, 2, 3], [])
