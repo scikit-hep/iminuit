@@ -16,10 +16,10 @@ from .pdg_format import _round, _strip
 
 def pdg_format(value, *errors):
     if value is None:
-        strings, nexp = _round((0, *errors), None, None)
+        strings, nexp = _round(0, errors)
         strings = strings[1:]
     else:
-        strings, nexp = _round((value, *errors), None, None)
+        strings, nexp = _round(value, errors)
     strings = _strip(strings)
     if nexp != 0:
         for i, s in enumerate(strings):

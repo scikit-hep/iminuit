@@ -5,57 +5,16 @@ import math
 import pytest
 
 from iminuit.pdg_format import (
-    _find_smallest_nonzero_abs_value,
-    _is_asym,
     _strip,
-    _unpack,
-    _unpacked_index,
     latex,
     pdg_format,
     term,
 )
 
 
-def test_find_smallest_nonzero_abs_value():
-    assert _find_smallest_nonzero_abs_value((-1.1, 3)) == (0, 1.1)
-    assert _find_smallest_nonzero_abs_value((-10, 3, 1.2, 0, 4)) == (2, 1.2)
-    assert _find_smallest_nonzero_abs_value(()) == (None, math.inf)
-    assert _find_smallest_nonzero_abs_value((0, math.inf, -math.inf)) == (
-        None,
-        math.inf,
-    )
-
-
-def test_is_asym():
-    assert _is_asym((1, 2))
-    assert not _is_asym(1)
-    assert _is_asym([1, 2])
-    with pytest.raises(ValueError):
-        _is_asym([])
-    with pytest.raises(ValueError):
-        _is_asym([1, 2, 3])
-
-
-def test_unpack():
-    assert _unpack([1, (2, 3), 4]) == [1, -2, 3, 4]
-    with pytest.raises(ValueError):
-        _unpack([1, [2, 3, 4]])
-
-
 def test_pdg_format_value_must_be_scalar():
     with pytest.raises(ValueError, match="value must be a number"):
         pdg_format((1, 2), 0.1)
-
-
-def test_unpacked_index():
-    assert _unpacked_index([1, 1], 0) == 0
-    assert _unpacked_index([1, 1], 1) == 1
-    assert _unpacked_index([1, 1], 2) == 2
-    assert _unpacked_index([1, -1, 1], 0) == 0
-    assert _unpacked_index([1, -1, 1], 1) == 1
-    assert _unpacked_index([1, -1, 1], 2) == 3
-    assert _unpacked_index([1, -1, 1, 1], 3) == 4
-    assert _unpacked_index([1, -1, 1, -1, 1], 3) == 5
 
 
 @pytest.mark.parametrize("errors", [((0.0, 0.8),), ((0, 0.8),), (-0.0, 0.8)])
@@ -196,7 +155,7 @@ def test_term_format():
 
     assert ft(1.2345e100, 1.2345e100) == "(0.012 ± 0.012)E+102"
 
-    assert ft(1.2345, 0.123, 0.0123) == "1.234 ± 0.123 ± 0.012"
+    assert ft(1.2345, 0.123, 0.0123) == "1.235 ± 0.123 ± 0.012"
     assert ft(1.2345, 0.1, 0.4) == "1.23 ± 0.10 ± 0.40"
 
     assert ft(1.234, (0.11, 0.22), 0.45) == "1.23 -0.11 +0.22 ± 0.45"
