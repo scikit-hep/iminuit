@@ -63,11 +63,17 @@ After a change in the Python code, run the tests again. After a change in the C+
 
 To run the tests with another Python version, use for example ``uv run --python 3.13 pytest -n auto``.
 
-Check the code style and the types before you open a pull request. This runs the same checks as our CI:
+Check the code style and the types before you open a pull request. We use `prek <https://prek.j178.dev>`_ for this, which ``uvx`` runs without installing it. This runs the same checks as our CI:
 
 .. code-block:: bash
 
     uvx prek run -a
+
+The hooks are configured in ``.pre-commit-config.yaml``, a format which ``prek`` shares with ``pre-commit``. To run them on the changed files every time you commit, run once
+
+.. code-block:: bash
+
+    uvx prek install
 
 In VS Code, select the interpreter in ``.venv`` with *Python: Select Interpreter*. The settings for the type checkers mypy, ty and Pyrefly are in ``pyproject.toml``, so their editor extensions use them, too.
 

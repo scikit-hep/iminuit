@@ -9,3 +9,13 @@ updates:
       actions:
         patterns:
           - "*"
+
+  # Maintain the versions of the hooks that prek runs
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      hooks:
+        patterns:
+          - "*"

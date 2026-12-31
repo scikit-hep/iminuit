@@ -6,7 +6,7 @@ from iminuit import __version__ as version
 # We set the root_version manually, because it setting it
 # in CI requires a full checkout of the ROOT repository, and
 # that's expensive. The root_version is kept manually in sync
-# via the local pre-commit hook check-root-version, which will
+# via the local prek hook check-root-version, which will
 # fail if this version number does not correspond to the actual
 # version.
 root_version = "v6-42-00"

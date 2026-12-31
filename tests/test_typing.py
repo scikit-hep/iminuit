@@ -1,4 +1,4 @@
-"""Typical user code. The mypy pre-commit hook checks this file, too."""
+"""Typical user code. The mypy hook checks this file, too."""
 
 from importlib.resources import files
 
