@@ -210,6 +210,35 @@ def test_Matrix_correlation_small_variances():
     assert m["x", "y"] == -1e-120
 
 
+def test_Matrix_global_correlation():
+    # each pair has a correlation of only -0.45, but the sum of all is well-known
+    m = util.Matrix(("a", "b", "fixed", "c"))
+    m[:] = np.full((4, 4), -0.45) + 1.45 * np.eye(4)
+    m[2] = 0
+    m[:, 2] = 0
+    # variance of a if b and c are fixed is 1 - r^T C^-1 r
+    g = (0.45**2 * 2 / (1 - 0.45)) ** 0.5
+    assert_allclose(m.global_correlation(), [g, g, 0, g])
+    assert g > 0.85
+
+    # does not depend on the units
+    scale = np.array([1e-80, 1, 1, 1e80])
+    m *= np.outer(scale, scale)
+    assert_allclose(m.global_correlation(), [g, g, 0, g])
+
+
+def test_Matrix_global_correlation_edge_cases():
+    m = util.Matrix(("x", "y"))
+    m[:] = np.eye(2)
+    assert_equal(m.global_correlation(), [0, 0])
+    m[:] = 1  # singular
+    assert_equal(m.global_correlation(), [np.nan, np.nan])
+    m[:] = [[1, 2], [2, 1]]  # not positive definite
+    assert_equal(m.global_correlation(), [np.nan, np.nan])
+    m[:] = 0  # all parameters fixed
+    assert_equal(m.global_correlation(), [0, 0])
+
+
 @pytest.mark.parametrize("dtype", (bool, int))
 def test_Matrix_correlation_non_float(dtype):
     m = util.Matrix(("x", "y", "fixed"))

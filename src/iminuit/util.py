@@ -417,6 +417,34 @@ class Matrix(np.ndarray):
         corr: Any = self / np.outer(d, d)
         return corr
 
+    def global_correlation(self) -> np.ndarray:
+        """
+        Compute and return the global correlation coefficient of each parameter.
+
+        This is a number between 0 and 1. It is the correlation between the parameter
+        and the linear combination of all other parameters to which it is most strongly
+        correlated. The error of the parameter is larger than it would be with all other
+        parameters fixed by the factor ``1 / sqrt(1 - g ** 2)``.
+
+        A value close to 1 means that the parameter can be replaced by the others. This
+        can happen even if all pairwise correlations are small. The coefficient does not
+        depend on units or limits of the parameters.
+
+        It is 0 for fixed parameters, and NaN if the matrix is singular or not
+        positive definite.
+        """
+        corr = np.asarray(self.correlation(), dtype=float)
+        result = np.zeros(len(corr))
+        free = np.flatnonzero(np.diag(corr))
+        try:
+            inv = np.diag(np.linalg.inv(corr[np.ix_(free, free)]))
+        except np.linalg.LinAlgError:
+            inv = np.full(len(free), np.nan)
+        # smaller than 1 by rounding or because the matrix is not positive definite
+        inv = np.where(inv > 1 - 1e-8, np.maximum(inv, 1), np.nan)
+        result[free] = np.sqrt(1 - 1 / inv)
+        return result
+
     def __repr__(self):
         """Get detailed text representation."""
         return super().__str__()
