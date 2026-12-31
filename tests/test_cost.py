@@ -2859,6 +2859,25 @@ def test_Template_visualize_2D():
     c.visualize((1, 2))
 
 
+@pytest.mark.parametrize("method", ("jsc", "da", "asy"))
+def test_Template_all_yields_zero(method):
+    if method == "asy":
+        pytest.importorskip("scipy.special")
+
+    c = Template([10, 20], [0, 1, 2], [[200, 300]], method=method)
+    assert c(0) == np.inf
+    m = Minuit(c, 0).migrad()
+    assert m.valid
+    assert m.values[0] == pytest.approx(30, rel=0.05)
+
+    # zero yields agree with the data if there are no events
+    c.n = [0, 0]
+    assert c(0) == 0
+    c.n = [10, 20]
+    c.mask = [False, False]
+    assert c(0) == 0
+
+
 def test_Template_pickle():
     n = np.array([1, 2, 3])
     xe = np.array([0, 1, 2, 3])

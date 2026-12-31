@@ -1960,6 +1960,9 @@ class Template(BinnedCost):
         mu, mu_var = self._pred(args)
         n, mu, mu_var = self._transformed2(mu, mu_var)
         ma = mu > 0
+        # Without any prediction the sum below would be zero, which is the minimum.
+        if not np.any(ma) and np.any(n > 0):
+            return np.inf
         # With no template uncertainty the profile factor is fixed at one.
         poisson = 0.0
         if self._impl is not template_nll_asy:
