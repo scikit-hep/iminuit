@@ -956,6 +956,20 @@ def test_BinnedNLL_grad_with_zero_prediction():
         assert_allclose(c.grad(a), ref(a))
 
 
+def test_BinnedNLL_grad_with_tiny_selected_probability():
+    def cdf(x, a):
+        return np.where(x < 3, 1e-175 * (x + a * x**2), 1.0)
+
+    def grad(x, a):
+        return np.array([np.where(x < 3, 1e-175 * x**2, 0.0)])
+
+    c = BinnedNLL([1, 4, 9], np.arange(4), cdf, grad=grad)
+    c.mask = [True, True, False]
+    ref = numerical_cost_gradient(c)
+    with np.errstate(invalid="raise"):
+        assert_allclose(c.grad(0.3), ref(0.3), rtol=1e-6)
+
+
 def test_BinnedNLL_name(binned):
     cost = BinnedNLL(binned.n, binned.xe, cdf_nosig, name=("mu", "sigma"))
     assert cost.ndata == len(binned.n) - 1
