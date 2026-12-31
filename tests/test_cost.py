@@ -2510,6 +2510,61 @@ if hasattr(np, "float128"):  # not available on all platforms
     dtypes_to_test.append(np.float128)
 
 
+@pytest.mark.parametrize("direction", (0.0, np.inf))
+def test_poisson_chi2_nearly_equal(direction):
+    from decimal import Decimal, localcontext
+
+    n = 1e16
+    mu = np.nextafter(n, direction)
+    with localcontext() as ctx:
+        ctx.prec = 70
+        nd, md = Decimal(n), Decimal(float(mu))
+        expected = float(2 * (nd * (nd / md).ln() + md - nd))
+    assert poisson_chi2(n, mu) == pytest.approx(expected, rel=1e-12, abs=0)
+
+    def cdf(x, a):
+        return a * x
+
+    def grad(x, a):
+        return x[None, :]
+
+    c = ExtendedBinnedNLL([n], [0, 1], cdf, grad=grad)
+    assert c(mu) == pytest.approx(expected, rel=1e-12, abs=0)
+    assert_allclose(c.grad(mu), [2 * (mu - n) / mu], rtol=1e-12, atol=0)
+
+
+def test_poisson_chi2_numba_matches_numpy():
+    pytest.importorskip("numba")
+    from iminuit.cost import _poisson_chi2_nb
+
+    n = np.array([1e16, 3])
+    mu = np.array([1e16 + 2, 5])
+    assert _poisson_chi2_nb.py_func(n, mu) == pytest.approx(
+        poisson_chi2(n[None, :], mu)
+    )
+
+
+@pytest.mark.parametrize("use_grad", (False, True))
+def test_ExtendedBinnedNLL_large_count_hesse(use_grad):
+    n = 10**14
+    scale = np.sqrt(n)
+
+    def cdf(x, q):
+        return (n + scale * q) * x
+
+    def grad(x, q):
+        return (scale * x)[None, :]
+
+    cost = ExtendedBinnedNLL([n], [0, 1], cdf, grad=grad)
+    m = Minuit(cost, q=3.2, grad=use_grad).migrad().hesse()
+
+    # The deviance has curvature 2 at q = 0, so its HESSE error is 1.
+    assert m.errors["q"] == pytest.approx(1, rel=1e-3)
+    assert m.valid
+    assert m.accurate
+    assert m.values["q"] == pytest.approx(0, abs=1e-3)
+
+
 @pytest.mark.parametrize("mu_dtype", [None, np.float64])
 @pytest.mark.parametrize("dtype, count", [(np.uint8, 250), (np.int16, 32722)])
 def test_poisson_chi2_small_integer_dtypes(dtype, count, mu_dtype):

@@ -298,7 +298,21 @@ def poisson_chi2(n: ArrayLike, mu: ArrayLike) -> float:
     If sum(mu) == sum(n), the result is equal to :func:`multinomial_chi2`.
     """
     n, mu = np.atleast_1d(n, mu)
-    return 2 * np.sum(n * (log_or_zero(n) - log_or_zero(mu)) + mu - n)
+    terms = n * (log_or_zero(n) - log_or_zero(mu)) + mu - n
+    # Near the saturated model, subtracting two logarithms and then adding
+    # mu - n can erase the deviance. Expand r - log1p(r), r = (mu - n) / n.
+    delta = mu * 1.0 - n * 1.0
+    close = (n > 0) & (np.abs(delta) < 1e-3 * n)
+    if np.any(close):
+        terms[close] = _poisson_deviance_series(
+            delta[close], np.broadcast_to(n, delta.shape)[close]
+        )
+    return 2 * np.sum(terms)
+
+
+def _poisson_deviance_series(delta, n):
+    r = delta / n
+    return 0.5 * delta * r * (1 + r * (-2 / 3 + r * (0.5 + r * (-0.4 + r / 3))))
 
 
 def _n_over_mu_or_zero(n: NDArray, mu: NDArray) -> NDArray:
@@ -312,7 +326,12 @@ def _n_over_mu_or_zero(n: NDArray, mu: NDArray) -> NDArray:
 
 def _poisson_chi2_grad(n: NDArray, mu: NDArray, gmu: NDArray) -> NDArray:
     assert gmu.ndim == 2
-    return 2 * np.sum((1.0 - _n_over_mu_or_zero(n, mu)) * gmu, axis=1)
+    factor = 1.0 - _n_over_mu_or_zero(n, mu)
+    # The ratio n / mu can be indistinguishable from one close to the minimum.
+    delta = mu - n
+    close = (n > 0) & (np.abs(delta) < 1e-3 * n)
+    factor[close] = delta[close] / mu[close]
+    return 2 * np.sum(factor * gmu, axis=1)
 
 
 def multinomial_chi2(n: ArrayLike, mu: ArrayLike) -> float:
@@ -544,13 +563,27 @@ try:
     multinomial_chi2.__doc__ = _multinomial_chi2_np.__doc__
 
     _poisson_chi2_np = poisson_chi2
-    _poisson_chi2_nb = jit(_poisson_chi2_np)
+    _poisson_deviance_series_nb = jit(_poisson_deviance_series)
+
+    @jit
+    def _poisson_chi2_nb(n, mu):
+        total = 0.0
+        for i in range(len(n)):
+            # Promote integer counts before subtracting them.
+            obs, exp = n[i] * 1.0, mu[i] * 1.0
+            d = exp - obs
+            if obs > 0 and abs(d) < 1e-3 * obs:
+                total += _poisson_deviance_series_nb(d, obs)
+            else:
+                ln = np.log(obs) if obs > 0 else 0.0
+                lm = np.log(exp) if exp > 0 else 0.0
+                total += obs * (ln - lm) + exp - obs
+        return 2 * total
 
     def poisson_chi2(n: ArrayLike, mu: ArrayLike) -> float:  # noqa
         n, mu = np.atleast_1d(n, mu)
-        if mu.dtype in (np.float32, np.float64):
+        if n.ndim == 1 and n.shape == mu.shape and mu.dtype in (np.float32, np.float64):
             return _poisson_chi2_nb(n, mu)
-        # fallback to numpy for float128
         return _poisson_chi2_np(n, mu)
 
     poisson_chi2.__doc__ = _poisson_chi2_np.__doc__
