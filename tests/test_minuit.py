@@ -2278,7 +2278,71 @@ def test_pickle_function_minimum_with_analytical_gradient(with_g2):
     assert pickle.loads(pickle.dumps(fm)) == fm
 
 
-@pytest.mark.parametrize("copy_fn", ("pickle", "deepcopy"))
+@pytest.mark.parametrize("fitted", (False, True))
+def test_shallow_copy_owns_fit_state(fitted):
+    import copy
+
+    class Cost:
+        def __call__(self, x, y):
+            return func_simple(x, y)
+
+        def __deepcopy__(self, memo):
+            raise AssertionError("the user-supplied objective is shared")
+
+    cost = Cost()
+    m = Minuit(cost, 0, 0)
+    if fitted:
+        m.migrad().minos()
+    m2 = copy.copy(m)
+
+    assert m2.fcn._fcn is cost
+    assert m2.nfcn == m.nfcn
+    if fitted:
+        assert m2._last_state is m2.fmin._src.state
+        assert m2.fmin is not m.fmin
+        assert m2.covariance is not m.covariance
+        assert m2.merrors is not m.merrors
+        m2.errordef = 2
+        assert m.errordef == 1
+
+    m2.values["x"] = -2
+    m2.errors["y"] = 0.5
+    m2.fixed["y"] = True
+    m2.limits["x"] = (-3, 3)
+    assert m2.values["x"] == -2
+    assert m2.errors["y"] == 0.5
+    assert m2.fixed["y"]
+    assert m2.limits["x"] == (-3, 3)
+    assert m.values["x"] == approx(1 if fitted else 0)
+    assert m.errors["y"] == approx(1 if fitted else 0.1)
+    assert not m.fixed["y"]
+    assert m.limits["x"] == (-np.inf, np.inf)
+
+    n = m.nfcn
+    m2.migrad()
+    assert m.nfcn == n
+
+
+def test_shallow_copy_keeps_subclass_attributes():
+    import copy
+    from threading import Lock
+
+    class Subclass(Minuit):
+        __slots__ = ("__dict__", "lock")
+
+    m = Subclass(func_simple, 0, 0)
+    m.lock = Lock()
+    m.extra = []
+    m2 = copy.copy(m)
+
+    assert type(m2) is Subclass
+    assert m2.lock is m.lock
+    assert m2.extra is m.extra
+    m2.values["x"] = 5
+    assert m.values["x"] == 0
+
+
+@pytest.mark.parametrize("copy_fn", ("pickle", "deepcopy", "copy"))
 def test_pickle_reuses_minimum(copy_fn):
     import copy
     import pickle
@@ -2288,8 +2352,10 @@ def test_pickle_reuses_minimum(copy_fn):
 
     if copy_fn == "pickle":
         m2 = pickle.loads(pickle.dumps(m))
-    else:
+    elif copy_fn == "deepcopy":
         m2 = copy.deepcopy(m)
+    else:
+        m2 = copy.copy(m)
 
     # the copy must see its own minimum state, not an equal-but-distinct copy
     assert m2._last_state is m2._fmin._src.state

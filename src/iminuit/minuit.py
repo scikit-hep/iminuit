@@ -2558,6 +2558,25 @@ class Minuit:
     def _fmin_does_not_exist_or_last_state_was_modified(self) -> bool:
         return not self._fmin or self._fmin._src.state is not self._last_state
 
+    def __copy__(self) -> Self:
+        """Copy the fit state while sharing user callables and attributes."""
+        result = object.__new__(type(self))
+        attributes, slots = cast(
+            tuple[dict[str, Any] | None, dict[str, Any]], object.__getstate__(self)
+        )
+        callbacks = (self._fcn._fcn, self._fcn._grad, self._fcn._g2, self._fcn._hessian)
+        memo = {id(callback): callback for callback in callbacks}
+        # The copied views must refer to the new Minuit instance.
+        memo[id(self)] = result
+        fit_state = {name: slots.pop(name) for name in Minuit.__slots__}
+        Minuit.__setstate__(result, (None, copy.deepcopy(fit_state, memo)))
+
+        if attributes is not None:
+            vars(result).update(attributes)
+        for name, value in slots.items():
+            setattr(result, name, value)
+        return result
+
     def __setstate__(self, state: tuple[Any, dict[str, Any]]) -> None:
         """Restore a pickled or copied instance."""
         self._print_level = 0  # missing in pickles from iminuit <= 2.33
