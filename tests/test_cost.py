@@ -2534,6 +2534,7 @@ def test_poisson_chi2_nearly_equal(direction):
 
 def test_poisson_chi2_numba_matches_numpy():
     pytest.importorskip("numba")
+    # This name only exists if numba is installed.
     from iminuit.cost import _poisson_chi2_nb
 
     n = np.array([1e16, 3])
