@@ -3,6 +3,7 @@ import copy
 import sys
 import warnings
 from argparse import Namespace
+from math import erfc, log, sqrt
 from threading import Lock
 
 import numpy as np
@@ -11,6 +12,7 @@ from numpy.testing import assert_allclose, assert_equal
 from pytest import approx
 
 from iminuit import Minuit
+from iminuit.minuit import _cl_to_errordef
 from iminuit.typing import Annotated
 from iminuit.util import Param
 from iminuit.warnings import ErrordefAlreadySetWarning, IMinuitWarning
@@ -164,8 +166,6 @@ def func_test_helper(f, grad=None, g2=None, hessian=None, errordef=None):
 
 @pytest.mark.parametrize("sigma", (8.0, 9.0))
 def test_mncontour_large_sigma(sigma):
-    from math import erfc, log, sqrt
-
     pytest.importorskip("scipy.stats")
     level = -2 * log(erfc(sigma / sqrt(2)))
 
@@ -179,8 +179,6 @@ def test_mncontour_large_sigma(sigma):
 
 def test_contour_level_subnormal_tail():
     pytest.importorskip("scipy.stats")
-    from iminuit.minuit import _cl_to_errordef
-
     # 2 * P(N(0, 1) > 40) is too small to represent in double precision.
     assert _cl_to_errordef(40, 2, 0.68) == approx(1607.8305896663878)
 
