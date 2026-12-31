@@ -3,6 +3,7 @@ import copy
 import sys
 import warnings
 from argparse import Namespace
+from math import erfc, log, sqrt
 from threading import Lock
 
 import numpy as np
@@ -11,6 +12,7 @@ from numpy.testing import assert_allclose, assert_equal
 from pytest import approx
 
 from iminuit import Minuit
+from iminuit.minuit import _cl_to_errordef
 from iminuit.typing import Annotated
 from iminuit.util import Param
 from iminuit.warnings import ErrordefAlreadySetWarning, IMinuitWarning
@@ -160,6 +162,25 @@ def func_test_helper(f, grad=None, g2=None, hessian=None, errordef=None):
     assert_allclose(err["x"], 1.0, rtol=1e-3)
     assert_allclose(err["y"], 2.0, rtol=1e-3)
     return m
+
+
+@pytest.mark.parametrize("sigma", (8.0, 9.0))
+def test_mncontour_large_sigma(sigma):
+    pytest.importorskip("scipy.stats")
+    level = -2 * log(erfc(sigma / sqrt(2)))
+
+    m = Minuit(lambda x, y: x**2 + y**2, 0, 0)
+    m.migrad()
+    pts = m.mncontour("x", "y", cl=sigma, size=16)
+
+    assert pts.shape == (17, 2)
+    assert_allclose(np.sum(pts**2, axis=1), level, rtol=2e-5)
+
+
+def test_contour_level_subnormal_tail():
+    pytest.importorskip("scipy.stats")
+    # 2 * P(N(0, 1) > 40) is too small to represent in double precision.
+    assert _cl_to_errordef(40, 2, 0.68) == approx(1607.8305896663878)
 
 
 def test_mncontour_interpolated_1():
