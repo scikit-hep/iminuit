@@ -310,7 +310,8 @@ def poisson_chi2(n: ArrayLike, mu: ArrayLike) -> float:
         if n.shape != close.shape:
             n = np.broadcast_to(n, close.shape)
         terms[close] = _poisson_deviance_series(delta[close], n[close])
-    return 2 * np.sum(terms)
+    # Sum in at least double precision, like the Numba implementation.
+    return 2 * np.sum(terms, dtype=np.result_type(terms, np.float64))
 
 
 def _poisson_deviance_series(delta, n):
@@ -330,14 +331,17 @@ def _n_over_mu_or_zero(n: NDArray, mu: NDArray) -> NDArray:
 def _poisson_chi2_grad(n: NDArray, mu: NDArray, gmu: NDArray) -> NDArray:
     assert gmu.ndim == 2
     # Compute (mu - n) / mu instead of 1 - n / mu. The ratio can be
-    # indistinguishable from one close to the minimum.
-    delta = mu - n
+    # indistinguishable from one close to the minimum. Unsigned integers would wrap
+    # around in the difference.
+    delta = np.subtract(mu, n, dtype=np.result_type(n, mu, 1.0))
     try:
         with np.errstate(divide="raise", invalid="raise"):
             factor = delta / mu
     except FloatingPointError:
-        # log_or_zero is constant for mu <= 0, which leaves the derivative of mu
-        factor = np.divide(delta, mu, out=np.ones_like(mu, dtype=float), where=mu > 0)
+        # log_or_zero is constant for mu <= 0, which leaves the derivative of mu. That
+        # is also the limit for infinite mu.
+        ok = (mu > 0) & np.isfinite(mu)
+        factor = np.divide(delta, mu, out=np.ones_like(mu, dtype=float), where=ok)
     return 2 * np.sum(factor * gmu, axis=1)
 
 

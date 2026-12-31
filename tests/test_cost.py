@@ -22,6 +22,7 @@ from iminuit.cost import (
     PerformanceWarning,
     Template,
     UnbinnedNLL,
+    _poisson_chi2_grad,
     multinomial_chi2,
     poisson_chi2,
     template_chi2_da,
@@ -2552,6 +2553,33 @@ def test_poisson_chi2_float32_counts():
     mu = n * np.array([[1 + 0.9e-3, 1 + 1.1e-3]])
     expected = poisson_chi2(n.astype(float), mu)
     assert poisson_chi2(n, mu) == pytest.approx(expected, rel=1e-12)
+
+
+def test_poisson_chi2_float32():
+    # The Numba implementation computes in double precision, the NumPy one, which the
+    # two-dimensional input selects, in single precision. Both sum and return doubles.
+    n = np.array([1.2e7, 3], dtype=np.float32)
+    mu = np.array([1.2e7 * (1 + 5e-4), 4], dtype=np.float32)
+    expected = poisson_chi2(n.astype(float), mu.astype(float))
+    for result in (poisson_chi2(n, mu), poisson_chi2(n[None], mu[None])):
+        assert isinstance(result, float)
+        assert result == pytest.approx(expected, rel=1e-6)
+
+
+def test_poisson_chi2_grad_unsigned_counts():
+    n = np.array([5, 2], dtype=np.uint8)
+    mu = np.array([3, 1], dtype=np.uint8)
+    gmu = np.ones((1, 2))
+    expected = _poisson_chi2_grad(n.astype(float), mu.astype(float), gmu)
+    assert_allclose(_poisson_chi2_grad(n, mu, gmu), expected)
+    assert_allclose(expected, [2 * (-2 / 3 - 1)])
+
+
+def test_poisson_chi2_grad_infinite_mu(recwarn):
+    n = np.array([1.0, 2.0])
+    mu = np.array([np.inf, 3.0])
+    assert_allclose(_poisson_chi2_grad(n, mu, np.ones((1, 2))), [2 * (1 + 1 / 3)])
+    assert len(recwarn) == 0
 
 
 def test_poisson_chi2_scalar_count():
