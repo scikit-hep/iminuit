@@ -188,17 +188,20 @@ def _unpack(values):
     result = [values[0]]
     for v in values[1:]:
         if _is_asym(v):
-            result.append(-abs(v[0]))
+            # The sign marks the start of a pair, including for integer zero.
+            result.append(math.copysign(v[0], -1))
             result.append(v[1])
         else:
-            result.append(v)
+            # The sign of NaN depends on how it was computed, so NaN is never the
+            # start of a pair given as two numbers.
+            result.append(abs(v) if math.isnan(v) else v)
     return result
 
 
 def _unpacked_index(values, index):
     k = 0
     for _ in range(index):
-        k += 2 if values[k] < 0 else 1
+        k += 2 if math.copysign(1, values[k]) < 0 else 1
     return k
 
 
@@ -273,11 +276,8 @@ def _round(values, leader, n_exp_extern):
     shift = n_exp - n_exp_extern
     values = [
         fmt(
-            (
-                round(x * scale, n_digits)
-                if i != leader
-                else math.copysign(digits, values[leader])
-            )
+            # PyPy can lose the sign of -0.0 in round, splitting an error pair.
+            math.copysign(round(x * scale, n_digits) if i != leader else digits, x)
             * 10**shift,
             n_digits - shift,
         )
