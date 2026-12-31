@@ -58,6 +58,13 @@ def test_unpacked_index():
     assert _unpacked_index([1, -1, 1, -1, 1], 3) == 5
 
 
+@pytest.mark.parametrize("errors", [((0.0, 0.8),), ((0, 0.8),), (-0.0, 0.8)])
+def test_leader_after_zero_lower_error(errors):
+    assert (
+        pdg_format(2.3456, *errors, 0.0123, leader=1) == "2.346 -0.000 +0.800 ± 0.012"
+    )
+
+
 def test_strip():
     assert _strip(["123", "20"]) == ["123", "20"]
     assert _strip(["10", "20"]) == ["10", "20"]

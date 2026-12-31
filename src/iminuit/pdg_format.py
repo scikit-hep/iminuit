@@ -188,7 +188,8 @@ def _unpack(values):
     result = [values[0]]
     for v in values[1:]:
         if _is_asym(v):
-            result.append(-abs(v[0]))
+            # The sign marks the start of a pair, including for integer zero.
+            result.append(math.copysign(v[0], -1))
             result.append(v[1])
         else:
             result.append(v)
@@ -198,7 +199,7 @@ def _unpack(values):
 def _unpacked_index(values, index):
     k = 0
     for _ in range(index):
-        k += 2 if values[k] < 0 else 1
+        k += 2 if math.copysign(1, values[k]) < 0 else 1
     return k
 
 
