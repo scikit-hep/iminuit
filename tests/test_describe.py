@@ -1,4 +1,5 @@
 import functools
+import sys
 from argparse import Namespace
 from functools import partial, wraps
 from math import ldexp
@@ -267,6 +268,16 @@ def test_with_type_hints_non_float_base():
         "a": (0, 1),
         "b": (1, np.inf),
     }
+
+
+@pytest.mark.skipif(sys.version_info < (3, 14), reason="annotations are not deferred")
+def test_deferred_annotation_with_undefined_name():
+    def f(x: Unknown, a: Annotated[float, Gt(0)], b):  # noqa: F821
+        pass
+
+    assert describe(f) == ["x", "a", "b"]
+    assert describe(f, annotations=True) == {"x": None, "a": (0, np.inf), "b": None}
+    assert describe(partial(f, b=1)) == ["x", "a"]
 
 
 def test_with_pydantic_types():

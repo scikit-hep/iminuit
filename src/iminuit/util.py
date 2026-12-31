@@ -8,12 +8,10 @@ from __future__ import annotations
 
 __lazy_modules__ = {
     "collections.abc",
-    "functools",
     "iminuit",
     "iminuit.typing",
     "iminuit.warnings",
     "importlib.util",
-    "inspect",
     "itertools",
     "numpy.typing",
     "operator",
@@ -1258,9 +1256,18 @@ def _describe_impl_func_code(callable):
     return {}
 
 
+_signature: Callable[..., inspect.Signature] = inspect.signature
+if sys.version_info >= (3, 14):
+    from annotationlib import Format
+
+    # Annotations are evaluated when they are read. The default format raises
+    # NameError for names which are only imported if TYPE_CHECKING is true.
+    _signature = partial(inspect.signature, annotation_format=Format.FORWARDREF)
+
+
 def _describe_impl_inspect(callable):
     try:
-        signature = inspect.signature(callable)
+        signature = _signature(callable)
     except ValueError:  # raised when used on built-in function
         return {}
 
@@ -1296,7 +1303,7 @@ def _check_partial_keywords(callable, signature):
     if not bound:
         return
     try:
-        original = inspect.signature(func).parameters
+        original = _signature(func).parameters
     except (TypeError, ValueError):
         # partial may carry its own __signature__ while the wrapped callable has none
         return
