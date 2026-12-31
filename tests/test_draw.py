@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from iminuit import Minuit
+from iminuit.warnings import IMinuitWarning
 
 mpl = pytest.importorskip("matplotlib")
 plt = pytest.importorskip("matplotlib.pyplot")
@@ -73,6 +74,29 @@ def test_mncontour_4(fig, minuit):
 
 def test_mncontour_5(fig, minuit):
     minuit.draw_mncontour("x", "y", size=20, interpolated=10)
+
+
+def test_mncontour_partial(fig):
+    m = Minuit(lambda x, y: x**2 + y**2, 0, 0)
+    m.limits = (-0.25, 0.25)
+    m.migrad()
+    with pytest.warns(IMinuitWarning, match="found 4 of 16 points"):
+        cs = m.draw_mncontour("x", "y", size=16)
+    assert len(cs.get_paths()) == 1
+    with pytest.warns(IMinuitWarning, match="found 4 of 16 points"):
+        fig2, _ = m.draw_mnmatrix(size=16)
+    plt.close(fig2)
+
+
+def test_mncontour_without_points(fig):
+    # the cost never reaches the level of the contour
+    m = Minuit(lambda x, y: 1 - np.exp(-(x**2) - y**2), 0, 0)
+    m.migrad()
+    with (
+        pytest.warns(IMinuitWarning, match="found 0 of 16 points"),
+        pytest.raises(RuntimeError, match="no contour found for x and y"),
+    ):
+        m.draw_mncontour("x", "y", size=16)
 
 
 def test_contour_1(fig, minuit):

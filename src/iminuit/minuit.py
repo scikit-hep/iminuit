@@ -2147,7 +2147,10 @@ class Minuit:
         array of float (N x 2)
             Contour points of the form [[x1, y1]...[xn, yn]].
             Note that N = size + 1, the last point [xn, yn] is identical to [x1, y1].
-            This makes it easier to draw a closed contour.
+            This makes it easier to draw a closed contour. A warning is issued if
+            Minuit2 finds fewer than size points, which can happen if the contour
+            touches a parameter limit. The contour is closed also in that case. The
+            array is empty if no point was found.
 
         See Also
         --------
@@ -2190,6 +2193,15 @@ class Minuit:
                 assert self._fmin is not None
                 mnc = MnContours(self._fcn, self._fmin._src, self.strategy)
                 ce = mnc(ix, iy, size)[2]
+            if len(ce) < size:
+                warnings.warn(
+                    f"MnContours found {len(ce)} of {size} points of the contour "
+                    f"for {xname} and {yname}, its shape can be wrong",
+                    mutil.IMinuitWarning,
+                    stacklevel=2,
+                )
+            if not ce:
+                return np.empty((0, 2))
 
         pts = np.asarray(ce)
         # add starting point at end to close the contour
@@ -2270,6 +2282,8 @@ class Minuit:
                 interpolated=interpolated,
                 experimental=experimental,
             )
+            if len(pts) == 0:
+                raise RuntimeError(f"no contour found for {xname} and {yname}")
             n_lineto = len(pts) - 2
             c_val.append(cli)
             c_pts.append([pts])  # level can have more than one contour in mpl
