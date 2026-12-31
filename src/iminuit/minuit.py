@@ -2119,7 +2119,8 @@ class Minuit:
             smaller than size are ignored. Good results can be obtained with size=20,
             interpolated=200. This requires scipy. If the spline samples exceed the
             parameter limits, a warning is issued and linear interpolation is used.
-            The original points must be within the limits for interpolation.
+            Points just outside the parameter limits due to rounding are clipped
+            before interpolation.
         experimental : bool, optional
             If true, use experimental implementation to compute contour, otherwise use
             MnContour from the Minuit2 library. The experimental implementation was
@@ -2200,10 +2201,15 @@ class Minuit:
                 from scipy.interpolate import CubicSpline
 
                 lower, upper = np.asarray(self.limits[[ix, iy]]).T
-                if np.any((pts < lower) | (pts > upper)):
+                # Minuit2 adds the MINOS displacement back to the fitted value
+                # at a limit. The result can lie just outside the limit.
+                scale = np.max(np.abs(pts), axis=0, initial=0)
+                tol = 4 * np.finfo(float).eps * scale
+                if np.any((pts < lower - tol) | (pts > upper + tol)):
                     raise RuntimeError(
                         "Cannot interpolate points outside parameter limits"
                     )
+                pts = np.clip(pts, lower, upper)
 
                 xg = np.linspace(0, 1, len(pts))
                 t = np.linspace(0, 1, interpolated)
@@ -2216,6 +2222,7 @@ class Minuit:
                         stacklevel=2,
                     )
                     smooth = np.column_stack([np.interp(t, xg, p) for p in pts.T])
+                    smooth = np.clip(smooth, lower, upper)
                 pts = smooth
         return pts
 
