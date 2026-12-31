@@ -1081,6 +1081,8 @@ class Minuit:
         one additional function call per free parameter. These calls respect the
         parameter limits and are included in :attr:`nfcn`.
 
+        Calls of `hess` and `hessp` are counted in :attr:`nhessian`.
+
         You can specify convergence tolerance and other options for the SciPy minimizers
         through the `options` parameter. Note that providing the SciPy options
         `"maxiter"`, `"maxfev"`, and/or `"maxfun"` (depending on the minimizer) takes
@@ -1108,44 +1110,48 @@ class Minuit:
         no_fixed_parameters = np.all(cfree)
 
         array_call = self._fcn._array_call
+        nfcn_start = self.nfcn
 
-        # SciPy sees only the free parameters, fcn expects all of them
-        def wrap(fcn, take_free=None):
+        # SciPy sees only the free parameters, the functions expect all of them. Return a
+        # new array each time, SciPy can call from several threads (option "workers").
+        def expand(par, others=cpar):
             if no_fixed_parameters:
-                return lambda par: fcn(par) if array_call else fcn(*par)
+                return par
+            x = others.copy()
+            x[cfree] = par
+            return x
 
-            def wrapped(par):
-                cpar[cfree] = par
-                r = fcn(cpar) if array_call else fcn(*cpar)
-                return take_free(r) if take_free else r
+        def wrap(fcn):
+            if array_call:
+                return lambda par, *args: fcn(expand(par), *args)
+            return lambda par, *args: fcn(*expand(par), *args)
 
-            return wrapped
-
-        def wrap_hessp(fcn):
-            if no_fixed_parameters:
-                return lambda par, v: fcn(par, v) if array_call else fcn(*par, v)
-
-            cvec = np.zeros_like(cpar)
-
-            def wrapped(par, v):
-                cpar[cfree] = par
-                cvec[cfree] = v
-                return (fcn(cpar, cvec) if array_call else fcn(*cpar, cvec))[cfree]
-
-            return wrapped
-
-        fcn = wrap(self._fcn._fcn)
+        # Count the calls here. The counts of SciPy are not complete, and there are none if
+        # a solver raises an exception. Calling FCN counts the function calls.
+        def fcn(par):
+            return self._fcn(expand(par))
 
         grad = self._fcn._grad
-        grad = wrap(grad, lambda g: np.atleast_1d(g)[cfree]) if grad else None
+        if grad:
+            full_grad = wrap(grad)
+
+            def grad(par):
+                self._fcn._ngrad += 1
+                return np.atleast_1d(full_grad(par))[cfree]
 
         if hess:
-            mask = np.outer(cfree, cfree)
-            shape = self.nfit, self.nfit
-            hess = wrap(hess, lambda h: np.atleast_2d(h)[mask].reshape(shape))
+            full_hess = wrap(hess)
+
+            def hess(par):
+                self._fcn._nhessian += 1
+                return np.atleast_2d(full_hess(par))[np.ix_(cfree, cfree)]
 
         if hessp:
-            hessp = wrap_hessp(hessp)
+            full_hessp = wrap(hessp)
+
+            def hessp(par, v):
+                self._fcn._nhessian += 1
+                return np.array(full_hessp(par, expand(v, np.zeros_like(cpar))))[cfree]
 
         if constraints is not None:
             if isinstance(constraints, dict):
@@ -1254,12 +1260,12 @@ class Minuit:
             constraints = ()
 
         t = mutil._Timer(self._fmin)
-        with t:
+        with t, _TemporaryPrintLevel(self._print_level):
             if self.nfit == 0:
                 # Without free parameters most solvers raise an exception, L-BFGS-B
                 # returns a function value of zero, and SLSQP can terminate Python.
                 # Evaluate the function once instead, like Minuit.migrad.
-                r = OptimizeResult(x=np.empty(0), fun=fcn(np.empty(0)), nfev=1)
+                r = OptimizeResult(x=np.empty(0), fun=fcn(np.empty(0)))
             else:
                 r = minimize(
                     fcn,
@@ -1279,9 +1285,7 @@ class Minuit:
         if self.print_level > 0:
             print(r)
 
-        self._fcn._nfcn += r["nfev"]
-        if grad:
-            self._fcn._ngrad += r.get("njev", 0)
+        nfcn = self.nfcn - nfcn_start
 
         # Get inverse Hesse matrix, working around many inconsistencies in scipy.
         # Try in order:
@@ -1360,7 +1364,7 @@ class Minuit:
                 r.fun,
                 self.errordef,
                 edm_goal,
-                r["nfev"],
+                nfcn,
                 ncall,
                 accurate_covar,
             )
