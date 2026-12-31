@@ -34,6 +34,7 @@ from types import EllipsisType
 from typing import (
     Annotated,
     Any,
+    NamedTuple,
     SupportsIndex,
     TypeVar,
     get_args,
@@ -55,6 +56,7 @@ __all__ = (
     "FixedView",
     "HesseFailedWarning",
     "IMinuitWarning",
+    "Iteration",
     "LimitView",
     "MError",
     "MErrors",
@@ -450,6 +452,31 @@ class Matrix(np.ndarray):
         super().__setstate__(state)
 
 
+class Iteration(NamedTuple):
+    """
+    Point that the minimizer accepted.
+
+    Attributes
+    ----------
+    algorithm : str
+        Name of the minimizer.
+    nfcn : int
+        Number of function calls until this point, starting from 0 for each fit.
+    fval : float
+        Function value.
+    edm : float
+        Estimated distance to minimum.
+    values : numpy.ndarray or None
+        Parameter values. None if they are not stored.
+    """
+
+    algorithm: str
+    nfcn: int
+    fval: float
+    edm: float
+    values: NDArray | None
+
+
 class FMin:
     """
     Function minimum view.
@@ -474,6 +501,7 @@ class FMin:
 
     __slots__ = (
         "_algorithm",
+        "_earlier",
         "_edm_goal",
         "_has_parameters_at_limit",
         "_ndof",
@@ -496,9 +524,11 @@ class FMin:
         ndof: float,
         edm_goal: float,
         time: float,
+        earlier: tuple[tuple[str, Any], ...] = (),
     ):
         # Users should not call this __init__, instances are created by the library
         self._src = fmin
+        self._earlier = earlier
         self._algorithm = algorithm
         self._has_parameters_at_limit = False
         for mp in fmin.state:
@@ -522,6 +552,30 @@ class FMin:
     def algorithm(self) -> str:
         """Get algorithm that was used to compute the function minimum."""
         return self._algorithm
+
+    @property
+    def iterations(self) -> list[Iteration]:
+        """
+        Get the points that the minimizer accepted on the way to the minimum.
+
+        The first point of each attempt is the start. If the first attempt of
+        :meth:`iminuit.Minuit.migrad` failed, all attempts are listed, with Simplex in
+        between. A last point with the same function value comes from Hesse, which
+        computes a new EDM. Trial points that were not accepted are not included.
+
+        Use this to see why a fit is slow or does not converge. For example, plot the
+        function value or the EDM over the number of calls::
+
+            it = m.fmin.iterations
+            plt.semilogy([p.nfcn for p in it], [p.edm for p in it])
+        """
+        result = []
+        ncalls = 0
+        for algorithm, fm in (*self._earlier, (self._algorithm, self._src)):
+            rows = fm.iterations
+            result += [Iteration(algorithm, ncalls + n, *row) for n, *row in rows]
+            ncalls += rows[-1][0]
+        return result
 
     @property
     def edm(self) -> float:
@@ -754,7 +808,7 @@ class FMin:
         """Get detailed text representation."""
         s = "<FMin"
         for key in sorted(dir(self)):
-            if key.startswith("_"):
+            if key.startswith("_") or key == "iterations":
                 continue
             val = getattr(self, key)
             s += f" {key}={val!r}"

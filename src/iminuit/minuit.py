@@ -872,7 +872,7 @@ class Minuit:
 
         t = mutil._Timer(self._fmin)
         with t, _TemporaryPrintLevel(self._print_level):
-            fm = _robust_low_level_fit(
+            *earlier, (_, fm) = _robust_low_level_fit(
                 self._fcn,
                 self._last_state,
                 replace_none(ncall, 0),
@@ -894,6 +894,7 @@ class Minuit:
             self.ndof,
             self._edm_goal(migrad_factor=True),
             t.value,
+            tuple(earlier),
         )
         self._make_covariance()
         self._merrors = mutil.MErrors()
@@ -1559,6 +1560,7 @@ class Minuit:
             self.ndof,
             edm_goal,
             t.value,
+            self._fmin._earlier,
         )
 
         self._make_covariance()
@@ -1776,7 +1778,7 @@ class Minuit:
         for i, v in enumerate(x):
             state.set_value(ipar, v)
             with _TemporaryPrintLevel(self._print_level):
-                fm = _robust_low_level_fit(
+                _, fm = _robust_low_level_fit(
                     self._fcn,
                     state,
                     ncall,
@@ -1785,7 +1787,7 @@ class Minuit:
                     self._precision,
                     iterate,
                     use_simplex,
-                )
+                )[-1]
             if not fm.is_valid:
                 warnings.warn(
                     f"MIGRAD fails to converge for {pname}={v}",
@@ -2759,7 +2761,7 @@ class Minuit:
                 xy = args(z)
                 state.set_value(ix, xy[0])
                 state.set_value(iy, xy[1])
-                fm = _robust_low_level_fit(
+                _, fm = _robust_low_level_fit(
                     self._fcn,
                     state,
                     ncall,
@@ -2768,7 +2770,7 @@ class Minuit:
                     self._precision,
                     iterate,
                     use_simplex,
-                )
+                )[-1]
                 return fm.fval - fval - factor * self._fcn._errordef
 
             # find bracket
@@ -2972,7 +2974,10 @@ def _robust_low_level_fit(
     precision: float | None,
     iterate: int,
     use_simplex: bool,
-) -> FunctionMinimum:
+) -> list[tuple[str, FunctionMinimum]]:
+    # Return the result of each attempt with the name of the algorithm, the last one is
+    # the final result.
+    #
     # Automatically call Migrad up to `iterate` times if minimum is not valid.
     # This simple heuristic makes Migrad converge more often. Optionally,
     # one can interleave calls to Simplex and Migrad, which may also help.
@@ -2980,6 +2985,7 @@ def _robust_low_level_fit(
     if precision is not None:
         migrad.precision = precision
     fm = migrad(ncall, tolerance)
+    attempts = [("Migrad", fm)]
     # If we have to iterate, we have a pathological case. Increasing the
     # strategy to 2 in this case was found to be beneficial.
     if not fm.is_valid and not fm.has_reached_call_limit and iterate > 1:
@@ -2991,11 +2997,13 @@ def _robust_low_level_fit(
             if precision is not None:
                 simplex.precision = precision
             fm = simplex(ncall, tolerance)
+            attempts.append(("Simplex", fm))
             # recreate MnMigrad instance to start from updated state
             migrad = MnMigrad(fcn, fm.state, strategy)
         # workaround: precision must be set again after each call
         if precision is not None:
             migrad.precision = precision
         fm = migrad(ncall, tolerance)
+        attempts.append(("Migrad", fm))
         iterate -= 1
-    return fm
+    return attempts

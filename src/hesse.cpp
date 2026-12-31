@@ -21,6 +21,9 @@ void update_fmin(MnHesse& self, const FCNBase& fcn, FunctionMinimum& min,
   // Need to re-evalute status of minimum, EDM could now be over max EDM or
   // maxcalls could be exhausted, see MnMigrad.cxx:187
   const auto edm = st.Edm();
+  // The counter of the minimum includes the calls before Hesse
+  st = MinimumState(st.Parameters(), st.Error(), st.Gradient(), edm,
+                    min.NFcn() + st.NFcn());
   if (edm > 10 * maxedm)
     min.Add(st, FunctionMinimum::MnAboveMaxEdm);
   else if (st.Error().HasReachedCallLimit())

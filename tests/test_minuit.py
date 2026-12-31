@@ -1,5 +1,7 @@
 # type:ignore
 import copy
+import itertools
+import pickle
 import sys
 import warnings
 from argparse import Namespace
@@ -764,6 +766,49 @@ def test_minos_updates_fmin_counters(kwargs):
     assert m.fmin.ngrad == m.ngrad
     assert m.fmin.ng2 == m.ng2
     assert m.fmin.nhessian == m.nhessian
+
+
+def test_fmin_iterations():
+    def fcn(x, y, z):
+        return (1 - x) ** 2 + 100 * (y - x**2) ** 2 + z
+
+    m = Minuit(fcn, x=-1, y=2, z=3)
+    m.limits["x"] = (-5, 5)
+    m.fixed["z"] = True
+    m.migrad()
+    it = m.fmin.iterations
+    assert len(it) > 10
+    assert {p.algorithm for p in it} == {"Migrad"}
+    assert_allclose(it[0].values, (-1, 2, 3))
+    assert_allclose(it[-1].values, m.values)
+    for p in it:
+        assert p.fval == approx(fcn(*p.values))
+    assert np.all(np.diff([p.fval for p in it]) <= 0)
+    assert np.all(np.diff([p.nfcn for p in it]) > 0)
+    assert it[-1].nfcn == m.nfcn
+    assert it[-1].edm == m.fmin.edm
+    assert "iterations" not in repr(m.fmin)
+
+    m.hesse()
+    assert len(m.fmin.iterations) == len(it) + 1
+    assert m.fmin.iterations[-1].nfcn == m.nfcn
+
+    fmin = pickle.loads(pickle.dumps(m.fmin))
+    assert repr(fmin.iterations) == repr(m.fmin.iterations)
+
+
+def test_fmin_iterations_with_retries():
+    # y is not used, so the fit cannot be valid
+    m = Minuit(lambda x, y: (x - 1) ** 2, x=0, y=0)
+    m.migrad(iterate=3)
+    assert not m.valid
+    algorithms = [
+        k for k, _ in itertools.groupby(p.algorithm for p in m.fmin.iterations)
+    ]
+    assert algorithms == ["Migrad", "Simplex", "Migrad", "Simplex", "Migrad"]
+    assert m.fmin.iterations[-1].nfcn == m.nfcn
+    m.hesse()
+    assert m.fmin.iterations[-1].nfcn == m.nfcn
 
 
 def test_minos_single_fixed():
