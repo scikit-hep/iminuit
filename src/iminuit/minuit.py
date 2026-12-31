@@ -2902,8 +2902,12 @@ def _cl_to_errordef(cl, npar, default):
             raise
 
         if cl >= 1.0:
-            cl = chi2(1).cdf(cl**2)  # convert sigmas into confidence level
-        factor = chi2(npar).ppf(cl)  # convert confidence level to errordef
+            from scipy.special import log_ndtr
+
+            # For two parameters the chi-square survival probability is
+            # exp(-factor / 2). Use the two-sided normal tail in log space.
+            return float(-2 * (np.log(2) + log_ndtr(-cl)))
+        factor = chi2(npar).ppf(cl)
 
     return factor
 
