@@ -274,11 +274,8 @@ def _round(values, leader, n_exp_extern):
     shift = n_exp - n_exp_extern
     values = [
         fmt(
-            (
-                round(x * scale, n_digits)
-                if i != leader
-                else math.copysign(digits, values[leader])
-            )
+            # PyPy can lose the sign of -0.0 in round, splitting an error pair.
+            math.copysign(round(x * scale, n_digits) if i != leader else digits, x)
             * 10**shift,
             n_digits - shift,
         )
