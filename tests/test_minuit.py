@@ -2022,6 +2022,35 @@ def test_precision():
     assert fm3.edm == fm1.edm
 
 
+def test_minos_with_precision_float32():
+    sample = np.random.default_rng(3).normal(1, 2, size=200)
+
+    def fit(dtype, precision):
+        data = sample.astype(dtype)
+
+        def nll(mu, sigma):
+            sigma = dtype(sigma)
+            z = (data - dtype(mu)) / sigma
+            return dtype(0.5) * np.sum(z * z) + dtype(len(data)) * np.log(sigma)
+
+        m = Minuit(nll, mu=0.5, sigma=1.5)
+        m.errordef = Minuit.LIKELIHOOD
+        m.limits["sigma"] = (0.1, None)
+        m.precision = precision
+        m.migrad().minos()
+        return m
+
+    ref = fit(np.float64, None)
+    m = fit(np.float32, 1e-7)
+    for name in m.parameters:
+        actual = m.merrors[name]
+        expected = ref.merrors[name]
+        assert actual.is_valid and expected.is_valid
+        assert_allclose(
+            (actual.lower, actual.upper), (expected.lower, expected.upper), rtol=0.05
+        )
+
+
 def test_hesse_with_precision():
     def cost(x, y):
         # single precision rounds the result to multiples of about 6e-5
