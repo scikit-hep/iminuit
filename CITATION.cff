@@ -61,7 +61,7 @@ authors:
     family-names: Zapata
 identifiers:
   - type: doi
-    value: 10.5281/zenodo.7695764
+    value: 10.5281/zenodo.3949207
 repository-code: 'https://github.com/scikit-hep/iminuit'
 url: 'https://scikit-hep.org/iminuit/'
 abstract: >-
