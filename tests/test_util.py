@@ -189,6 +189,18 @@ def test_FixedView_comparison_with_broadcasting():
     assert f != False
 
 
+def test_Matrix_diagonal():
+    m = util.Matrix(("x", "y", "z"))
+    m[:] = [[1, 2, 3], [2, 4, 5], [3, 5, 9]]
+    d = np.sqrt(np.diag(m))
+    assert_equal(d[1:], [2, 3])
+    assert_equal(d[[0, 2]], [1, 3])
+    assert_equal(d[np.array([True, False, True])], [1, 3])
+    assert d[1] == 2
+    assert m["x"]["y"] == 2
+    assert_equal(m["x"]["y":], [2, 3])
+
+
 def test_Matrix_correlation_small_variances():
     m = util.Matrix(("x", "y", "fixed"))
     m[:] = [[4e-120, -1e-120, 0], [-1e-120, 1e-120, 0], [0, 0, 0]]
