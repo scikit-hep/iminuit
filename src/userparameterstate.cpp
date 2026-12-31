@@ -79,6 +79,13 @@ void bind_userparameterstate(py::module_& m) {
                                  double x) { self.SetUpperLimit(index(self, i), x); })
       .def("set_lower_limit", [](MnUserParameterState& self, int i,
                                  double x) { self.SetLowerLimit(index(self, i), x); })
+      .def("add_covariance",
+           [](MnUserParameterState& self, const MnUserCovariance& cov) {
+             // Minuit2 only asserts this
+             if (cov.Nrow() != self.VariableParameters())
+               throw py::value_error("size does not match number of free parameters");
+             self.AddCovariance(cov);
+           })
       .def("remove_limits",
            [](MnUserParameterState& self, int i) { self.RemoveLimits(index(self, i)); })
       .def_property_readonly("fval", &MnUserParameterState::Fval)
