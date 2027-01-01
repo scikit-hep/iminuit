@@ -629,14 +629,18 @@ class FMin:
     @property
     def has_accurate_covar(self) -> bool:
         """
-        Return whether the covariance matrix is accurate.
+        Return whether Minuit considers the covariance matrix accurate.
 
-        While Migrad runs, it computes an approximation to the current Hessian
-        matrix. If the strategy is set to 0 or if the fit did not converge, the
-        inverse of this approximation is returned instead of the inverse of the
-        accurately computed Hessian matrix. This property returns False if the
-        approximation has been returned instead of an accurate matrix computed by
-        the Hesse method.
+        This is True if the matrix was computed by the Hesse method. It is also True if
+        the matrix is the approximation that Migrad updates while it runs, and this
+        approximation changed by less than about 10 % in the last iterations. Migrad
+        runs Hesse at the end only if the strategy is not 0 and the approximation
+        changed by more than about 5 %, or if the strategy is 2.
+
+        A small change does not prove that the approximation is good. It can be wrong if
+        Migrad needed fewer iterations than there are parameters, or if it started from
+        the covariance matrix of a previous fit that was not accurate. Call
+        :meth:`iminuit.Minuit.hesse` after Migrad to be sure.
         """
         return self._src.has_accurate_covar
 
