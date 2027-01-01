@@ -892,6 +892,20 @@ def test_record_calls(array_call):
     assert len(m.calls) == 0
 
 
+def test_record_calls_scipy():
+    pytest.importorskip("scipy")
+    m = Minuit(rosenbrock, x=-1, y=2, z=3)
+    m.fixed["z"] = True
+    m.record_calls = True
+    m.scipy()
+    calls = m.calls
+    assert_equal(calls["nfcn"], np.arange(1, m.nfcn + 1))
+    assert_equal(calls["values"][:, 2], 3)
+    for c in calls:
+        assert c["fval"] == rosenbrock(*c["values"])
+    assert m.fmin.iterations["nfcn"][-1] == m.nfcn
+
+
 def test_record_calls_with_nan_and_exception():
     def fcn(x):
         if x > 2:
