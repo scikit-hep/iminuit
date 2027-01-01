@@ -8,6 +8,7 @@ __lazy_modules__ = {
     "iminuit",
     "iminuit._core",
     "iminuit._optional_dependencies",
+    "iminuit.cost",
     "iminuit.typing",
     "iminuit.util",
     "iminuit.warnings",
@@ -48,8 +49,10 @@ from iminuit._core import (
     MnSimplex,
     MnStrategy,
     MnUserParameterState,
+    fumili,
 )
 from iminuit._optional_dependencies import optional_module_for
+from iminuit.cost import Cost as BuiltinCost
 from iminuit.typing import Cost, CostVector
 from iminuit.util import _replace_none as replace_none
 from iminuit.warnings import ErrordefAlreadySetWarning
@@ -869,6 +872,82 @@ class Minuit:
         )
         self._make_covariance()
         self._merrors = mutil.MErrors()
+
+        return self  # return self for method chaining and to autodisplay current state
+
+    def fumili(self, ncall: int | None = None) -> Self:
+        """
+        Run Fumili minimization.
+
+        Fumili from the Minuit2 library is a Gauss-Newton method with a trust region. It
+        is specialized to cost functions that are sums over data points. Unlike Migrad,
+        which learns the second derivatives while it iterates, Fumili computes them in
+        each iteration from the first derivatives of the model. It often needs fewer
+        iterations, in particular in fits with many parameters.
+
+        This works with the cost functions in :mod:`iminuit.cost` and their sums, except
+        for :class:`~iminuit.cost.LeastSquares` with a custom loss function. The gradient
+        of the model is used if it was passed to the cost function. Otherwise, it is
+        computed numerically.
+
+        Parameters
+        ----------
+        ncall :
+            Approximate maximum number of calls before minimization will be aborted.
+            If set to None, use the same limit as Migrad (Default: None).
+
+        Notes
+        -----
+        The approximate second derivatives are exact if the model is linear in the
+        parameters and otherwise a good approximation if the model describes the data.
+        With :attr:`strategy` 0, the covariance matrix is computed from them. Otherwise,
+        a valid minimum is followed by :meth:`hesse`, so that the errors have the same
+        meaning as those from :meth:`migrad`.
+
+        Fumili is a local minimizer like Migrad. Run :meth:`migrad` instead, which also
+        continues from the current parameter values, if the model does not describe the
+        data or if Fumili does not converge. This currently always happens if the best
+        value of a parameter is at its limit.
+
+        See Also
+        --------
+        migrad, hesse
+        """
+        fcn = _FumiliAdapter(self)
+        # Minuit2 counts iterations. Each needs the value and numerical derivatives.
+        calls_per_iteration = self.nfit + 1
+        ncall = replace_none(ncall, self._migrad_maxcall())
+
+        t = mutil._Timer(self._fmin)
+        with t, _TemporaryPrintLevel(self._print_level):
+            fm = fumili(
+                self._fcn,
+                fcn.value,
+                fcn.linearize,
+                self._last_state,
+                max(ncall // calls_per_iteration, 1),
+                self._tolerance,
+                self._precision,
+            )
+            self._last_state = fm.state
+
+        self._fmin = mutil.FMin(
+            fm,
+            "Fumili",
+            self.nfcn,
+            self.ngrad,
+            self.ng2,
+            self.nhessian,
+            self.ndof,
+            1e-4 * self._edm_goal(),
+            t.value,
+        )
+        self._make_covariance()
+        self._merrors = mutil.MErrors()
+
+        if self._strategy.strategy > 0 and self.valid and self.nfit > 0:
+            with _TemporaryPrintLevel(self._print_level):
+                self._hesse(None)
 
         return self  # return self for method chaining and to autodisplay current state
 
@@ -2917,6 +2996,51 @@ def _cl_to_errordef(cl, npar, default):
         factor = chi2(npar).ppf(cl)
 
     return factor
+
+
+class _FumiliAdapter:
+    """Evaluate a cost function of iminuit.cost for Fumili."""
+
+    def __init__(self, minuit: Minuit):
+        self._fcn = minuit._fcn
+        self._cost = self._fcn._fcn
+        if not isinstance(self._cost, BuiltinCost) or not self._cost._can_linearize():
+            raise ValueError(
+                "Fumili requires a cost function from iminuit.cost with a built-in loss"
+            )
+        self._precision = minuit._precision or 0.0
+        self._upper = np.array([upper for _, upper in minuit.limits])
+        # the error sets the scale for parameters near zero, fixed ones are not varied
+        self._free = np.array([not p.is_fixed for p in minuit._last_state])
+        self._scale = np.array(minuit.errors)
+        self._args: tuple[Any, ...] = ()
+        self._points: Any = None
+
+    def _evaluate(self, x: np.ndarray) -> None:
+        self._args = (x,) if self._fcn._array_call else tuple(x.tolist())
+        self._points = self._cost._points(self._args)
+        self._fcn._nfcn += 1
+
+    def value(self, x: np.ndarray) -> float:
+        self._evaluate(x)
+        r = self._cost._total(self._points)
+        if self._cost.verbose >= 1:
+            print(self._args, "->", r)
+        return r
+
+    def linearize(self, x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        # Fumili usually asks for the derivatives at the point that it evaluated last.
+        if not np.array_equal(x, np.ravel(self._args)):
+            self._evaluate(x)
+        # Forward differences are most accurate with a relative step of order eps**(1/2).
+        eps = max(np.finfo(float).eps, self._precision)
+        h = eps**0.5 * self._free * np.maximum(np.abs(x), self._scale)
+        h = np.where(x + h > self._upper, -h, h)
+        if self._cost.has_grad:
+            self._fcn._ngrad += 1
+        else:
+            self._fcn._nfcn += int(np.count_nonzero(h))
+        return self._cost._linearize(self._args, self._points, h)
 
 
 def _robust_low_level_fit(

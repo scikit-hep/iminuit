@@ -27,6 +27,7 @@ __all__: list[str] = [
     "MnUserCovariance",
     "MnUserParameterState",
     "MnUserTransformation",
+    "fumili",
 ]
 
 class MnMachinePrecision:
@@ -535,3 +536,14 @@ class MnContours:
     def __init__(
         self, arg0: FCNBase, arg1: FunctionMinimum, arg2: _MnStrategyBase
     ) -> None: ...
+
+def fumili(
+    fcn: FCN,
+    value: collections.abc.Callable,
+    linearize: collections.abc.Callable,
+    state: MnUserParameterState,
+    ncall: typing.SupportsInt | typing.SupportsIndex,
+    tolerance: typing.SupportsFloat | typing.SupportsIndex,
+    precision: typing.SupportsFloat | typing.SupportsIndex | None = None,
+    method: str = "tr",
+) -> FunctionMinimum: ...

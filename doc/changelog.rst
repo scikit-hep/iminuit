@@ -13,6 +13,10 @@ Removed and deprecated
 ~~~~~~~~~~~~~~~~~~~~~~
 - Remove support for Python 3.10, which reached its end of life in October 2026. The lowest supported versions of the dependencies are now NumPy 1.23.2, SciPy 1.9.2, matplotlib 3.7, Numba 0.57 and PySide6 6.4. NumPy 1.x remains supported (`#1261 <https://github.com/scikit-hep/iminuit/pull/1261>`_)
 
+New features
+~~~~~~~~~~~~
+- Add ``Minuit.fumili``, a Gauss-Newton minimizer from Minuit2 for the cost functions in ``iminuit.cost``. It often needs half as many function calls as ``Minuit.migrad`` in fits with many parameters
+
 Cost functions
 ~~~~~~~~~~~~~~
 - Fix the number of degrees of freedom of ``BinnedNLL``, which was too large by one and made ``FMin.reduced_chi2`` too small. ``BinnedNLL.ndata`` is now the number of bins minus one, since the total count is not fitted (`#1378 <https://github.com/scikit-hep/iminuit/pull/1378>`_)
