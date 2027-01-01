@@ -26,9 +26,10 @@ The PDG does not say what to do in the following cases, these are our convention
   is what Python prints. The float 0.355 has the digits 355, although it is slightly
   smaller than 355/1000 in binary. Ties are rounded away from zero.
 - Errors which are zero, infinite, or NaN cannot determine the rounding. If there is no
-  other error, numbers are shown with four digits after the leading digit of the value.
-- Large and small numbers are shown in scientific notation, with an exponent that is a
-  multiple of three.
+  other error, numbers are shown with four digits after the leading digit of the value,
+  and with the exponent of the value: 12345 with an error of zero is 1.2345E+04.
+- Otherwise large and small numbers are shown in scientific notation, with an exponent
+  that is a multiple of three.
 
 This module offers functions that convert values and errors into a string
 representation.
@@ -118,7 +119,8 @@ def pdg_format(
         pairs of negative and positive numbers, the index is that of the pair.
     exp : int, optional
         Exponent to use for scientific notation. If omitted, a suitable multiple of
-        three is selected. Use 0 to switch off scientific notation.
+        three is selected, or the exponent of the value if no error is usable. Use 0
+        to switch off scientific notation.
 
     Returns
     -------
