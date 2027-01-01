@@ -170,17 +170,19 @@ def test_scipy_fixed(grad):
 
 @pytest.mark.parametrize("method", (None, "L-BFGS-B", "SLSQP", "trust-constr"))
 @pytest.mark.parametrize("limits", (False, True))
-def test_scipy_all_fixed(method, limits, recwarn):
+@pytest.mark.parametrize("second", ({}, {"hess": hess}, {"hessp": hessp}))
+def test_scipy_all_fixed(method, limits, second, recwarn):
     m = Minuit(fcn, a=1, b=2)
     m.fixed = True
     if limits:
         m.limits = (0, 3)
-    m.scipy(method=method)
+    m.scipy(method=method, **second)
     assert len(recwarn) == 0
     assert m.valid
     assert m.fval == fcn(1, 2)
     assert_allclose(m.values, [1, 2])
     assert m.nfcn == 1
+    assert m.nhessian == 0
 
 
 @pytest.mark.parametrize("fixed", [False, True])

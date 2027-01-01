@@ -1113,7 +1113,9 @@ class Minuit:
         nfcn_start = self.nfcn
 
         # SciPy sees only the free parameters, the functions expect all of them. Return a
-        # new array each time, SciPy can call from several threads (option "workers").
+        # new array each time: SciPy can call from several threads (option "workers"),
+        # which must not share one array. The call counters are not protected, so on
+        # free-threaded Python such calls can lose counts.
         def expand(par, others=cpar):
             if no_fixed_parameters:
                 return par
@@ -1308,8 +1310,9 @@ class Minuit:
             matrix = matrix(np.eye(self.nfit))
         accurate_covar = bool(hess) or bool(hessp)
 
-        # Newton-CG neither returns hessian nor inverted hessian
-        if matrix is None and accurate_covar:
+        # Newton-CG neither returns hessian nor inverted hessian. Without free parameters
+        # there is nothing to compute, the matrix is empty.
+        if matrix is None and accurate_covar and self.nfit > 0:
             if hessp:
                 matrix = [hessp(r.x, ei) for ei in np.eye(self.nfit)]
             else:
