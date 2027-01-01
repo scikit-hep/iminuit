@@ -307,6 +307,11 @@ class Minuit:
         :meth:`migrad`, the minimization will start from that value, similar for
         :meth:`hesse` and :meth:`minos`.
 
+        Changing a value does not reset the results of the last fit. :attr:`fmin`,
+        :attr:`valid`, :attr:`fval`, :attr:`errors`, :attr:`covariance` and
+        :attr:`merrors` describe the previous point until you run one of the algorithms
+        again.
+
         See Also
         --------
         errors, fixed, limits
@@ -325,6 +330,22 @@ class Minuit:
         Like :attr:`values`, but instead of reading or writing the values, you read
         or write the errors (which double as step sizes for MINUITs numerical gradient
         estimation). Only positive values are accepted when assigning to errors.
+
+        For a parameter without limits, the error is the square root of the diagonal
+        element of the :attr:`covariance`. For a parameter with limits, the two can
+        differ. The error is then the average distance by which the parameter moves if
+        the internal, unlimited parameter of MINUIT moves one standard deviation up and
+        down. The covariance matrix is computed with the derivative of this
+        transformation. The difference is large if the error is not small compared to
+        the distance to a limit::
+
+            m = Minuit(lambda x: ((x - 0.2) / 0.5) ** 2, x=0.3)
+            m.limits = (0, 1)
+            m.migrad()
+            m.errors["x"]  # 0.59
+            m.covariance["x", "x"] ** 0.5  # 0.50, from the curvature at the minimum
+
+        Use :meth:`minos` to get an interval in such a case.
 
         See Also
         --------
@@ -407,7 +428,8 @@ class Minuit:
         The square-root of the diagonal elements of the covariance matrix correspond to
         a standard deviation for each parameter with 68 % coverage probability in the
         asymptotic limit (large samples). To get k standard deviations, multiply the
-        covariance matrix with k^2.
+        covariance matrix with k^2. For parameters with limits, they can differ from
+        :attr:`errors`, see there.
 
         The submatrix formed by two parameters describes an ellipse. The asymptotic
         coverage probabilty of the standard ellipse is lower than 68 %. It can be
