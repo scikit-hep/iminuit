@@ -524,7 +524,13 @@ class Minuit:
 
     @property
     def nfcn(self) -> int:
-        """Get total number of function calls."""
+        """
+        Get total number of function calls.
+
+        This counts all calls since the last :meth:`reset`, including those of
+        :meth:`minos`, :meth:`mncontour`, :meth:`profile`, and so on. To get the number of
+        calls made by one method, compare the values before and after.
+        """
         return self._fcn._nfcn
 
     @property
@@ -1567,8 +1573,10 @@ class Minuit:
             values other than 0.68, 0.9, 0.95, 0.99, 1, 2, 3, 4, 5 require the
             scipy module.
         ncall : int or None, optional
-            Limit the number of calls made by Minos. If None, an adaptive internal
-            heuristic of the Minuit2 library is used (Default: None).
+            Limit the number of calls made by each of the minimizations with which Minos
+            searches for one end of an interval. The total number of calls can be several
+            times larger. If None, an adaptive internal heuristic of the Minuit2 library is
+            used (Default: None).
 
         Notes
         -----

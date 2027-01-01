@@ -574,7 +574,14 @@ class FMin:
 
     @property
     def nfcn(self) -> int:
-        """Get number of function calls so far."""
+        """
+        Get number of function calls so far.
+
+        This is the total number when the minimum was computed or last updated by
+        :meth:`iminuit.Minuit.hesse` or :meth:`iminuit.Minuit.minos`. It does not include
+        later calls, for example by :meth:`iminuit.Minuit.mncontour`. The attribute
+        :attr:`iminuit.Minuit.nfcn` is always up to date.
+        """
         return self._nfcn
 
     @property
@@ -936,7 +943,7 @@ class MError:
     upper_new_min : float
         Parameter value for new minimum, if one was found in upward scan.
     nfcn : int
-        Number of function calls.
+        Number of function calls made to find both ends of the interval.
     min : float
         Function value at the new minimum.
     """
