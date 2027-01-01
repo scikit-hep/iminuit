@@ -926,6 +926,17 @@ class MaskedCost(Cost):
         self._data[...] = value
         self._update_cache()
 
+    def _value(self, args: Sequence[float]) -> float:
+        return self._total(self._points(args))
+
+    @abc.abstractmethod
+    def _points(self, args: Sequence[float]) -> NDArray:
+        # predictions that enter the cost, one-dimensional, with the mask applied
+        ...  # pragma: no cover
+
+    @abc.abstractmethod
+    def _total(self, points: NDArray) -> float: ...  # pragma: no cover
+
     def _update_cache(self):
         masked = self._data[_replace_none(self._mask, ...)]
         if self._data.flags.f_contiguous and not self._data.flags.c_contiguous:
@@ -1217,15 +1228,17 @@ class UnbinnedNLL(UnbinnedCost):
         """
         super().__init__(data, pdf, verbose, log, grad, name)
 
-    def _value(self, args: Sequence[float]) -> float:
-        f = self._eval_model(args)
+    def _total(self, points: NDArray) -> float:
         if self._log:
-            return -2.0 * np.sum(f)
-        return 2.0 * _unbinned_nll(f)
+            return -2.0 * np.sum(points)
+        return 2.0 * _unbinned_nll(points)
 
     def _grad(self, args: Sequence[float]) -> NDArray:
         g = self._pointwise_score(args)
         return -2.0 * np.sum(g, axis=1)
+
+    def _points(self, args: Sequence[float]) -> NDArray:
+        return self._eval_model(args)
 
     def _pointwise_score(self, args: Sequence[float]) -> NDArray:
         g = self._eval_model_grad(args)
@@ -1234,7 +1247,7 @@ class UnbinnedNLL(UnbinnedCost):
         f = self._eval_model(args)
         return g / f
 
-    def _eval_model(self, args: Sequence[float]) -> float:
+    def _eval_model(self, args: Sequence[float]) -> NDArray:
         data = self._masked
         return _normalize_output(self._model(data, *args), "model", self._npoints())
 
@@ -1334,8 +1347,8 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
         """
         super().__init__(data, scaled_pdf, verbose, log, grad, name)
 
-    def _value(self, args: Sequence[float]) -> float:
-        fint, f = self._eval_model(args)
+    def _total(self, points: NDArray) -> float:
+        f, fint = points[:-1], points[-1]
         if self._log:
             return 2 * (fint - np.sum(f))
         return 2 * (fint + _unbinned_nll(f))
@@ -1343,6 +1356,10 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
     def _grad(self, args: Sequence[float]) -> NDArray:
         gint, g = self._score_components(args)
         return 2 * (gint - np.sum(g, axis=1))
+
+    def _points(self, args: Sequence[float]) -> NDArray:
+        fint, f = self._eval_model(args)
+        return np.append(f, fint)
 
     def _pointwise_score(self, args: Sequence[float]) -> NDArray:
         # Subtracting the integral gradient per event would cancel the
@@ -1759,6 +1776,32 @@ class BinnedCostWithModel(BinnedCost):
             d = np.diff(d, axis=i)
         return d
 
+    def _pred_and_grad(self, args: Sequence[float]) -> tuple[NDArray, NDArray]:
+        # prediction and its gradient for all bins, mask not applied yet
+        return self._pred(args), self._pred_grad(args)
+
+    def _points(self, args: Sequence[float]) -> NDArray:
+        _, mu = self._transformed(self._pred(args))
+        return mu.reshape(-1)
+
+    def _points_and_grad(self, args: Sequence[float]) -> tuple[NDArray, NDArray]:
+        mu, g = self._pred_and_grad(args)
+        _, mu = self._transformed(mu)
+        if self.mask is not None:
+            g = g[:, self.mask]
+        g = g.reshape(self.npar, -1)
+        s = self._bohm_zech_s
+        return mu.reshape(-1), g if s is None else g * s.reshape(-1)
+
+    def _total(self, points: NDArray) -> float:
+        return poisson_chi2(np.reshape(self._bohm_zech_n, -1), points)
+
+    def _total_grad(self, points: NDArray, grad: NDArray) -> NDArray:
+        return _poisson_chi2_grad(np.reshape(self._bohm_zech_n, -1), points, grad)
+
+    def _grad(self, args: Sequence[float]) -> NDArray:
+        return self._total_grad(*self._points_and_grad(args))
+
     def _has_grad(self) -> bool:
         return self._model_grad is not None
 
@@ -1956,9 +1999,10 @@ class Template(BinnedCost):
             mu += self._integrate_cdf(model, args[start : start + npar])
         return mu, mu_var
 
-    def _value(self, args: Sequence[float]) -> float:
-        mu, mu_var = self._pred(args)
-        n, mu, mu_var = self._transformed2(mu, mu_var)
+    def _total(self, points: NDArray) -> float:
+        k = len(points) // 2
+        mu, mu_var = points[:k], points[k:]
+        n = np.reshape(self._bohm_zech_n, -1)
         ma = mu > 0
         # With no template uncertainty the profile factor is fixed at one.
         poisson = 0.0
@@ -2004,6 +2048,10 @@ class Template(BinnedCost):
                 else:
                     grad[i] += 2 * np.sum(tz)
         return grad
+
+    def _points(self, args: Sequence[float]) -> NDArray:
+        _, mu, mu_var = self._transformed2(*self._pred(args))
+        return np.concatenate((mu.reshape(-1), mu_var.reshape(-1)))
 
     def _has_grad(self) -> bool:
         # Negative counts can give a non-positive profiled Poisson mean. Minuit selects
@@ -2179,12 +2227,7 @@ class BinnedNLL(BinnedCostWithModel):
         # histogram; not cached, so that in-place edits of the counts are visible
         return p * self._counts().sum()
 
-    def _value(self, args: Sequence[float]) -> float:
-        mu = self._pred(args)
-        n, mu = self._transformed(mu)
-        return self._chi2(n.reshape(-1), mu.reshape(-1))
-
-    def _grad(self, args: Sequence[float]) -> NDArray:
+    def _pred_and_grad(self, args: Sequence[float]) -> tuple[NDArray, NDArray]:
         # pg and p must be arrays of full length, mask not applied yet
         pg = super()._pred_grad(args)
         p = super()._pred(args)
@@ -2199,23 +2242,17 @@ class BinnedNLL(BinnedCostWithModel):
             # Apply the quotient rule without squaring a small probability sum.
             pg = (pg - p * corr.reshape((-1,) + (1,) * p.ndim)) / psum
         # scale probabilities with total number of entries of unmasked bins in histogram
-        n = self._counts()
-        ntot = n.sum()
-        mu = p * ntot
-        gmu = pg * ntot
-        ma = self.mask
-        if ma is not None:
-            mu = mu[ma]
-            gmu = gmu[:, ma]
-        n = n.reshape(-1)
-        mu = mu.reshape(-1)
-        gmu = gmu.reshape(gmu.shape[0], -1)
-        s = self._bohm_zech_s
-        if s is None:
-            return _multinomial_chi2_grad(n, mu, gmu)
-        # use original n and mu because Bohm-Zech scale factor cancels
-        s = s.reshape(-1)
-        return _poisson_chi2_grad(n, mu, s * gmu)
+        ntot = self._counts().sum()
+        return p * ntot, pg * ntot
+
+    def _total(self, points: NDArray) -> float:
+        return self._chi2(np.reshape(self._bohm_zech_n, -1), points)
+
+    def _total_grad(self, points: NDArray, grad: NDArray) -> NDArray:
+        if self._bohm_zech_s is None:
+            n = np.reshape(self._bohm_zech_n, -1)
+            return _multinomial_chi2_grad(n, points, grad)
+        return super()._total_grad(points, grad)
 
 
 class ExtendedBinnedNLL(BinnedCostWithModel):
@@ -2295,28 +2332,6 @@ class ExtendedBinnedNLL(BinnedCostWithModel):
             same length as there are model parameters. Default is None.
         """
         super().__init__(n, xe, scaled_cdf, verbose, grad, use_pdf, name)
-
-    def _value(self, args: Sequence[float]) -> float:
-        mu = self._pred(args)
-        n, mu = self._transformed(mu)
-        return poisson_chi2(n.reshape(-1), mu.reshape(-1))
-
-    def _grad(self, args: Sequence[float]) -> NDArray:
-        mu = self._pred(args)
-        gmu = self._pred_grad(args)
-        ma = self.mask
-        if ma is not None:
-            mu = mu[ma]
-            gmu = gmu[:, ma]
-        mu = mu.reshape(-1)
-        gmu = gmu.reshape(gmu.shape[0], -1)
-        n = self._counts().reshape(-1)
-        s = self._bohm_zech_s
-        if s is None:
-            return _poisson_chi2_grad(n, mu, gmu)
-        # use original n and mu because Bohm-Zech scale factor cancels
-        s = s.reshape(-1)
-        return _poisson_chi2_grad(n, mu, s * gmu)
 
 
 class LeastSquares(MaskedCostWithPulls):
@@ -2560,10 +2575,9 @@ class LeastSquares(MaskedCostWithPulls):
         ymg = self._model_grad(self._x_columns(self._masked), *args)
         return _normalize_output(ymg, "model gradient", self.npar, self._ndata())
 
-    def _value(self, args: Sequence[float]) -> float:
+    def _total(self, points: NDArray) -> float:
         y, ye = self._masked.T[self._ndim :]
-        ym = self._pred(args)
-        return self._cost(y, ye, ym)
+        return self._cost(y, ye, points)
 
     def _grad(self, args: Sequence[float]) -> NDArray:
         if self._cost_grad is None:
@@ -2575,6 +2589,9 @@ class LeastSquares(MaskedCostWithPulls):
 
     def _has_grad(self) -> bool:
         return self._model_grad is not None and self._cost_grad is not None
+
+    def _points(self, args: Sequence[float]) -> NDArray:
+        return self._pred(args)
 
 
 class NormalConstraint(Cost):
