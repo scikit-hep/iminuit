@@ -332,6 +332,10 @@ class Matrix(np.ndarray):
                 case _:
                     return key
 
+        if self.ndim != 2:
+            # a row, a column or the result of np.diag
+            return super().__getitem__(trafo(key))
+
         if isinstance(key, slice):
             # slice returns square matrix
             sl = trafo(key)
