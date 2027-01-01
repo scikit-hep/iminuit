@@ -951,6 +951,28 @@ def test_mncontour_limits(experimental):
     assert np.all(cont[:, 1] >= 0)
 
 
+def test_mncontour_partial():
+    # the confidence region contains the whole allowed region
+    m = Minuit(lambda x, y: x**2 + y**2, 0, 0)
+    m.limits = (-0.25, 0.25)
+    m.migrad()
+    with pytest.warns(IMinuitWarning, match="found 4 of 16 points .* x and y"):
+        pts = m.mncontour("x", "y", size=16)
+    assert pts.shape == (5, 2)
+    assert_equal(pts[0], pts[-1])
+    assert_allclose(np.max(np.abs(pts), axis=1), 0.25)
+
+
+@pytest.mark.parametrize("interpolated", (0, 200))
+def test_mncontour_without_points(interpolated):
+    # the cost never reaches the level of the contour
+    m = Minuit(lambda x, y: 1 - np.exp(-(x**2) - y**2), 0, 0)
+    m.migrad()
+    with pytest.warns(IMinuitWarning, match="found 0 of 16 points"):
+        pts = m.mncontour("x", "y", size=16, interpolated=interpolated)
+    assert pts.shape == (0, 2)
+
+
 def test_mncontour_no_fmin():
     m = Minuit(func0, x=0, y=0)
 
@@ -2727,7 +2749,8 @@ def test_mncontour_experimental_per_param_limits():
     assert np.all(cont[:, 0] >= -0.3 - 1e-9)
     assert np.all(cont[:, 1] <= 0.3 + 1e-9)
 
-    cont0 = m.mncontour(0, 1, size=30, experimental=False)
+    with pytest.warns(IMinuitWarning, match="of 30 points"):
+        cont0 = m.mncontour(0, 1, size=30, experimental=False)
     assert np.all(cont0[:, 0] >= -0.3 - 1e-9)
     assert np.all(cont0[:, 1] <= 0.3 + 1e-9)
 
