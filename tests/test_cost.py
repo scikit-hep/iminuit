@@ -666,6 +666,57 @@ def test_ExtendedUnbinnedNLL_score_precision(dtype):
     assert_allclose(c.covariance(0.0), [[1 / 200]])
 
 
+@pytest.mark.parametrize("cls", (UnbinnedNLL, ExtendedUnbinnedNLL))
+def test_unbinned_grad_with_tiny_positive_density(cls):
+    x = np.array([np.finfo(float).tiny])
+
+    def pdf(x, a):
+        return a * x
+
+    def grad(x, a):
+        return x[None, :]
+
+    if cls is ExtendedUnbinnedNLL:
+        c = cls(
+            x, lambda x, a: (a, pdf(x, a)), grad=lambda x, a: (np.ones(1), grad(x, a))
+        )
+    else:
+        c = cls(x, pdf, grad=grad)
+
+    # The value protects log(0) by adding the smallest positive normal float.
+    # Gradients and Fisher scores must differentiate the same expression.
+    expected_grad = 1 if cls is ExtendedUnbinnedNLL else -1
+    assert_allclose(c.grad(1.0), [expected_grad])
+    assert_allclose(c.fisher_information(1.0), [[0.25]])
+    assert_allclose(c.covariance(1.0), [[4]])
+
+
+@pytest.mark.parametrize("cls", (UnbinnedNLL, ExtendedUnbinnedNLL))
+def test_unbinned_grad_with_zero_density(cls):
+    # The density of the outlier underflows to zero and must not give NaN.
+    x = np.append(np.linspace(-2, 2, 101), 50.0)
+
+    def pdf(x, mu):
+        return np.exp(-0.5 * (x - mu) ** 2) / np.sqrt(2 * np.pi)
+
+    def grad(x, mu):
+        return ((x - mu) * pdf(x, mu))[None]
+
+    if cls is ExtendedUnbinnedNLL:
+        n = len(x)
+        c = cls(
+            x,
+            lambda x, mu: (n, n * pdf(x, mu)),
+            grad=lambda x, mu: (np.zeros(1), n * grad(x, mu)),
+        )
+    else:
+        c = cls(x, pdf, grad=grad)
+    assert_allclose(c.grad(0.5), numerical_cost_gradient(c)(0.5), rtol=1e-6)
+    m = Minuit(c, 0.5).migrad()
+    assert m.valid
+    assert m.values[0] == pytest.approx(0, abs=1e-3)
+
+
 def test_ExtendedUnbinnedNLL_name(unbinned):
 
     cost = ExtendedUnbinnedNLL(
