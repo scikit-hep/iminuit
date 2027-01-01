@@ -32,7 +32,7 @@ jobs:
       with:
         create-symlink: true
     - run: sudo apt-get install pandoc
-    - uses: astral-sh/setup-uv@v10.4.0
+    - uses: astral-sh/setup-uv@v10.4.2
       with:
         python-version: "3.11"
         activate-environment: true
