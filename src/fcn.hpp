@@ -38,8 +38,13 @@ struct FCN : ROOT::Minuit2::FCNBase {
 
   double ndata() const;
 
+  // Increment a call counter and return its value. Several threads can call this
+  // object at the same time if Python is free-threaded.
+  unsigned count(unsigned& counter) const;
   // Append the call number, the result and the parameter values to calls_
-  void record_call(double r, const std::vector<double>& x) const;
+  void record_call(unsigned nfcn, double r, const std::vector<double>& x) const;
+  // Copy of calls_ that is safe while other threads record calls
+  std::vector<double> calls() const;
 
   py::object fcn_, grad_, g2_, hessian_;
   bool array_call_;

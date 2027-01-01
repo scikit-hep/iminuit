@@ -80,8 +80,15 @@ double as_double(py::handle obj) {
 
 } // namespace
 
+// The critical sections in this file do nothing unless Python is free-threaded. They
+// contain no calls into Python, because such a call can release the lock.
+unsigned FCN::count(unsigned& counter) const {
+  py::scoped_critical_section lock{fcn_};
+  return ++counter;
+}
+
 double FCN::operator()(const std::vector<double>& x) const {
-  ++nfcn_;
+  const auto nfcn = count(nfcn_);
   double r;
   if (!array_call_)
     r = as_double(fcn_(*args_as_floats(x)));
@@ -92,18 +99,24 @@ double FCN::operator()(const std::vector<double>& x) const {
     r = as_double(fcn_(a));
   }
   // before the check, so that a call is recorded even if its result raises
-  if (record_calls_) record_call(r, x);
+  if (record_calls_) record_call(nfcn, r, x);
   return check_value(r, x);
 }
 
-void FCN::record_call(double r, const std::vector<double>& x) const {
-  calls_.push_back(nfcn_);
+void FCN::record_call(unsigned nfcn, double r, const std::vector<double>& x) const {
+  py::scoped_critical_section lock{fcn_};
+  calls_.push_back(nfcn);
   calls_.push_back(r);
   calls_.insert(calls_.end(), x.begin(), x.end());
 }
 
+std::vector<double> FCN::calls() const {
+  py::scoped_critical_section lock{fcn_};
+  return calls_;
+}
+
 std::vector<double> FCN::Gradient(const std::vector<double>& x) const {
-  ++ngrad_;
+  count(ngrad_);
   const auto npar = static_cast<unsigned>(x.size());
   if (array_call_) {
     py::array_t<double> a(static_cast<py::ssize_t>(npar), x.data());
@@ -114,7 +127,7 @@ std::vector<double> FCN::Gradient(const std::vector<double>& x) const {
 }
 
 std::vector<double> FCN::G2(const std::vector<double>& x) const {
-  ++ng2_;
+  count(ng2_);
   const auto npar = static_cast<unsigned>(x.size());
   if (array_call_) {
     py::array_t<double> a(static_cast<py::ssize_t>(npar), x.data());
@@ -125,7 +138,7 @@ std::vector<double> FCN::G2(const std::vector<double>& x) const {
 }
 
 std::vector<double> FCN::Hessian(const std::vector<double>& x) const {
-  ++nhessian_;
+  count(nhessian_);
   const auto npar = static_cast<unsigned>(x.size());
   if (array_call_) {
     py::array_t<double> a(static_cast<py::ssize_t>(npar), x.data());
@@ -200,10 +213,16 @@ namespace {
 // Recorded calls as an array with one row for each call and the columns nfcn, result
 // and the parameter values
 py::array_t<double> calls(const FCN& self, py::ssize_t npar) {
-  const auto size = static_cast<py::ssize_t>(self.calls_.size());
+  const auto calls = self.calls();
+  const auto size = static_cast<py::ssize_t>(calls.size());
   py::array_t<double> a({size / (npar + 2), npar + 2});
-  std::copy(self.calls_.begin(), self.calls_.end(), a.mutable_data());
+  std::copy(calls.begin(), calls.end(), a.mutable_data());
   return a;
+}
+
+void clear_calls(FCN& self) {
+  py::scoped_critical_section lock{self.fcn_};
+  self.calls_.clear();
 }
 
 } // namespace
@@ -229,7 +248,7 @@ void bind_fcn(py::module_& m) {
       .def_readwrite("_throw_nan", &FCN::throw_nan_)
       .def_readwrite("_record_calls", &FCN::record_calls_)
       .def("_calls", calls)
-      .def("_clear_calls", [](FCN& self) { self.calls_.clear(); })
+      .def("_clear_calls", clear_calls)
       .def_property("_errordef", &FCN::Up, &set_errordef)
       .def_readonly("_array_call", &FCN::array_call_)
       .def_property_readonly("_cfcn", [](const FCN& self) { return bool(self.cfcn_); })
@@ -242,12 +261,13 @@ void bind_fcn(py::module_& m) {
 
       .def(py::pickle(
           [](const FCN& self) {
+            const auto calls = self.calls();
             return py::make_tuple(
                 self.fcn_, self.grad_, self.g2_, self.hessian_, self.array_call_,
                 self.errordef_, self.throw_nan_, self.nfcn_, self.ngrad_, self.ng2_,
                 self.nhessian_, self.record_calls_,
-                py::array_t<double>(static_cast<py::ssize_t>(self.calls_.size()),
-                                    self.calls_.data()));
+                py::array_t<double>(static_cast<py::ssize_t>(calls.size()),
+                                    calls.data()));
           },
           [](py::tuple tp) {
             if (tp.size() != 13) throw std::runtime_error("FCN invalid state");

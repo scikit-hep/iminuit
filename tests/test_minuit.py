@@ -5,6 +5,7 @@ import pickle
 import sys
 import warnings
 from argparse import Namespace
+from concurrent.futures import ThreadPoolExecutor
 from math import erfc, log, sqrt
 from threading import Lock
 
@@ -904,6 +905,25 @@ def test_record_calls_scipy():
     for c in calls:
         assert c["fval"] == rosenbrock(*c["values"])
     assert m.fmin.iterations["nfcn"][-1] == m.nfcn
+
+
+def test_record_calls_threads():
+    # can only fail with free-threaded Python
+    m = Minuit(lambda x, y: x + y, x=0, y=0)
+    m.record_calls = True
+
+    def work(k):
+        for i in range(5000):
+            m.fcn((k, i))
+
+    with ThreadPoolExecutor(4) as pool:
+        for _ in pool.map(work, range(4)):
+            pass
+
+    calls = m.calls
+    assert m.nfcn == 20000
+    assert_equal(np.sort(calls["nfcn"]), np.arange(1, 20001))
+    assert_equal(calls["fval"], calls["values"].sum(axis=1))
 
 
 def test_record_calls_with_nan_and_exception():
