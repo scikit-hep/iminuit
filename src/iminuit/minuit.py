@@ -344,6 +344,9 @@ class Minuit:
         A call is also recorded if the result is NaN. It is not recorded if the function
         raises an exception. Calls of the gradient are not recorded.
 
+        Each access returns a new array with all recorded calls. Assign it to a variable
+        if you use it more than once.
+
         See Also
         --------
         record_calls, util.FMin.iterations
