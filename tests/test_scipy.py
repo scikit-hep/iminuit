@@ -1,3 +1,5 @@
+from collections import Counter
+
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose
@@ -168,17 +170,19 @@ def test_scipy_fixed(grad):
 
 @pytest.mark.parametrize("method", (None, "L-BFGS-B", "SLSQP", "trust-constr"))
 @pytest.mark.parametrize("limits", (False, True))
-def test_scipy_all_fixed(method, limits, recwarn):
+@pytest.mark.parametrize("second", ({}, {"hess": hess}, {"hessp": hessp}))
+def test_scipy_all_fixed(method, limits, second, recwarn):
     m = Minuit(fcn, a=1, b=2)
     m.fixed = True
     if limits:
         m.limits = (0, 3)
-    m.scipy(method=method)
+    m.scipy(method=method, **second)
     assert len(recwarn) == 0
     assert m.valid
     assert m.fval == fcn(1, 2)
     assert_allclose(m.values, [1, 2])
     assert m.nfcn == 1
+    assert m.nhessian == 0
 
 
 @pytest.mark.parametrize("fixed", [False, True])
@@ -196,6 +200,103 @@ def test_scipy_count_probes(fixed, strategy):
     m.scipy(method="Nelder-Mead")
     assert m.nfcn == len(calls)
     assert m.fmin.nfcn == len(calls)
+
+
+@pytest.mark.parametrize("fixed", [False, True])
+@pytest.mark.parametrize("use_hessp", [False, True])
+@pytest.mark.parametrize("method", ["TNC", "Newton-CG", "trust-ncg", "trust-constr"])
+def test_scipy_count_derivatives(method, use_hessp, fixed):
+    calls = Counter()
+
+    def count(name, f):
+        def counted(*args):
+            calls[name] += 1
+            return f(*args)
+
+        return counted
+
+    kwargs = {}
+    if method != "TNC":
+        if use_hessp:
+            kwargs["hessp"] = count("hessian", hessp)
+        else:
+            kwargs["hess"] = count("hessian", hess)
+
+    m = Minuit(count("fcn", fcn), 1, 2, grad=count("grad", grad), name=("a", "b"))
+    m.fixed[0] = fixed
+    m.scipy(method=method, **kwargs)
+    assert calls["grad"] > 0
+    assert (calls["hessian"] > 0) == (method != "TNC")
+    assert (m.nfcn, m.ngrad, m.nhessian) == (
+        calls["fcn"],
+        calls["grad"],
+        calls["hessian"],
+    )
+    assert (m.fmin.nfcn, m.fmin.ngrad, m.fmin.nhessian) == (
+        m.nfcn,
+        m.ngrad,
+        m.nhessian,
+    )
+
+
+def test_scipy_count_calls_before_exception():
+    n = 0
+
+    def f(x):
+        nonlocal n
+        n += 1
+        if n == 5:
+            raise RuntimeError("stop")
+        return x**2
+
+    m = Minuit(f, 1)
+    with pytest.raises(RuntimeError, match="stop"):
+        m.scipy()
+    assert m.nfcn == n
+
+
+@pytest.mark.parametrize("fixed", [False, True])
+def test_scipy_new_array_for_each_call(fixed):
+    # SciPy can call the function from several threads
+    pars = []
+
+    def f(par):
+        pars.append(par)
+        return fcn(*par)
+
+    m = Minuit(f, (1, 2))
+    m.fixed[0] = fixed
+    m.scipy()
+    assert len({id(par) for par in pars}) == len(pars)
+
+
+def test_scipy_cfunc():
+    nb = pytest.importorskip("numba")
+
+    @nb.cfunc(nb.types.double(nb.types.uint32, nb.types.CPointer(nb.types.double)))
+    def f(n, par):
+        x = nb.carray(par, (n,))
+        return np.sum((x - 1) ** 2)
+
+    m = Minuit(f, (2, 3))
+    m.scipy()
+    assert m.valid
+    assert m.nfcn > 0
+    assert_allclose(m.values, 1, atol=1e-5)
+
+
+def test_scipy_throw_nan():
+    calls = []
+
+    def f(x):
+        calls.append(x)
+        return x**2 if len(calls) < 5 else np.nan
+
+    m = Minuit(f, 1)
+    m.throw_nan = True
+    with pytest.raises(RuntimeError, match="result is NaN"):
+        m.scipy()
+    assert m.nfcn == len(calls) == 5
 
 
 @pytest.mark.parametrize("step", [0.1, 1e-20])
