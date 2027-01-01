@@ -768,33 +768,39 @@ def test_minos_updates_fmin_counters(kwargs):
     assert m.fmin.nhessian == m.nhessian
 
 
-def test_fmin_iterations():
-    def fcn(x, y, z):
-        return (1 - x) ** 2 + 100 * (y - x**2) ** 2 + z
+def rosenbrock(x, y, z):
+    return (1 - x) ** 2 + 100 * (y - x**2) ** 2 + z
 
-    m = Minuit(fcn, x=-1, y=2, z=3)
+
+def rosenbrock_array(par):
+    return rosenbrock(*par)
+
+
+def test_fmin_iterations():
+    m = Minuit(rosenbrock, x=-1, y=2, z=3)
     m.limits["x"] = (-5, 5)
     m.fixed["z"] = True
     m.migrad()
     it = m.fmin.iterations
+    assert it.dtype.names == ("algorithm", "nfcn", "fval", "edm", "values")
     assert len(it) > 10
-    assert {p.algorithm for p in it} == {"Migrad"}
-    assert_allclose(it[0].values, (-1, 2, 3))
-    assert_allclose(it[-1].values, m.values)
+    assert set(it["algorithm"]) == {"Migrad"}
+    assert_allclose(it["values"][0], (-1, 2, 3))
+    assert_allclose(it["values"][-1], m.values)
     for p in it:
-        assert p.fval == approx(fcn(*p.values))
-    assert np.all(np.diff([p.fval for p in it]) <= 0)
-    assert np.all(np.diff([p.nfcn for p in it]) > 0)
-    assert it[-1].nfcn == m.nfcn
-    assert it[-1].edm == m.fmin.edm
+        assert p["fval"] == approx(rosenbrock(*p["values"]))
+    assert np.all(np.diff(it["fval"]) <= 0)
+    assert np.all(np.diff(it["nfcn"]) > 0)
+    assert it["nfcn"][-1] == m.nfcn
+    assert it["edm"][-1] == m.fmin.edm
     assert "iterations" not in repr(m.fmin)
 
     m.hesse()
     assert len(m.fmin.iterations) == len(it) + 1
-    assert m.fmin.iterations[-1].nfcn == m.nfcn
+    assert m.fmin.iterations["nfcn"][-1] == m.nfcn
 
     fmin = pickle.loads(pickle.dumps(m.fmin))
-    assert repr(fmin.iterations) == repr(m.fmin.iterations)
+    assert_equal(fmin.iterations, m.fmin.iterations)
 
 
 def test_fmin_iterations_with_retries():
@@ -802,13 +808,127 @@ def test_fmin_iterations_with_retries():
     m = Minuit(lambda x, y: (x - 1) ** 2, x=0, y=0)
     m.migrad(iterate=3)
     assert not m.valid
-    algorithms = [
-        k for k, _ in itertools.groupby(p.algorithm for p in m.fmin.iterations)
-    ]
+    it = m.fmin.iterations
+    algorithms = [k for k, _ in itertools.groupby(it["algorithm"])]
     assert algorithms == ["Migrad", "Simplex", "Migrad", "Simplex", "Migrad"]
-    assert m.fmin.iterations[-1].nfcn == m.nfcn
+    assert np.all(np.diff(it["nfcn"]) >= 0)
+    assert it["nfcn"][-1] == m.nfcn
     m.hesse()
-    assert m.fmin.iterations[-1].nfcn == m.nfcn
+    assert m.fmin.iterations["nfcn"][-1] == m.nfcn
+
+
+@pytest.mark.parametrize("method", ("migrad", "simplex", "scan", "scipy", "hesse"))
+def test_fmin_iterations_count_like_nfcn(method):
+    if method == "scipy":
+        pytest.importorskip("scipy")
+    m = Minuit(lambda x, y: (x - 1) ** 2 + (y - 2) ** 2 + x * y, x=0, y=0)
+    # calls before the minimizer starts are not calls of the minimizer
+    m.profile("x", size=5, bound=(-1, 1))
+    nfcn = m.nfcn
+    assert nfcn == 5
+
+    getattr(m, method)()
+    it = m.fmin.iterations
+    assert it["nfcn"][0] > nfcn
+    assert it["nfcn"][-1] == m.nfcn
+
+    # Hesse counts the calls of other methods in between
+    m.profile("x", size=5, bound=(-1, 1))
+    assert m.fmin.iterations["nfcn"][-1] == m.nfcn - 5
+    m.hesse()
+    assert_equal(m.fmin.iterations[: len(it)], it)
+    assert m.fmin.iterations["nfcn"][-1] == m.nfcn
+
+
+@pytest.mark.parametrize("array_call", (False, True))
+def test_record_calls(array_call):
+    if array_call:
+        m = Minuit(rosenbrock_array, (-1, 2, 3))
+    else:
+        m = Minuit(rosenbrock, x=-1, y=2, z=3)
+    m.fixed[2] = True
+    assert not m.record_calls
+    assert m.calls.dtype.names == ("nfcn", "fval", "values")
+    assert m.calls["values"].shape == (0, 3)
+
+    m.record_calls = True
+    m.migrad()
+    calls = m.calls
+    assert m.record_calls
+    assert_equal(calls["nfcn"], np.arange(1, m.nfcn + 1))
+    assert_equal(calls["values"][0], (-1, 2, 3))
+    for c in calls:
+        assert c["fval"] == rosenbrock(*c["values"])
+
+    # each iteration is one of the calls that were made until then
+    for p in m.fmin.iterations:
+        c = calls[calls["nfcn"] <= p["nfcn"]]
+        c = c[np.all(c["values"] == p["values"], axis=1)]
+        assert p["fval"] in c["fval"]
+
+    # other algorithms are recorded as well
+    m.minos()
+    m.mnprofile(0, size=3)
+    assert len(m.calls) == m.nfcn > len(calls)
+    assert_equal(m.calls[: len(calls)], calls)
+
+    # the record is kept when recording stops, and later calls have their number
+    calls = m.calls
+    m.record_calls = False
+    m.hesse()
+    assert_equal(m.calls, calls)
+    m.record_calls = True
+    nfcn = m.nfcn
+    m.hesse()
+    assert_equal(m.calls["nfcn"][len(calls) :], np.arange(nfcn + 1, m.nfcn + 1))
+
+    for copy_fn in (copy.copy, copy.deepcopy, lambda x: pickle.loads(pickle.dumps(x))):
+        m2 = copy_fn(m)
+        assert m2.record_calls
+        assert_equal(m2.calls, m.calls)
+
+    m.reset()
+    assert m.record_calls
+    assert len(m.calls) == 0
+
+
+def test_record_calls_with_nan_and_exception():
+    def fcn(x):
+        if x > 2:
+            raise ValueError("too large")
+        return np.nan if x > 1 else x**2
+
+    m = Minuit(fcn, x=0.5)
+    m.record_calls = True
+    m.throw_nan = True
+    assert m.fcn([0.5]) == 0.25
+    with pytest.raises(RuntimeError, match="result is NaN"):
+        m.fcn([1.5])
+    with pytest.raises(ValueError, match="too large"):
+        m.fcn([2.5])
+    assert m.fcn([0.1]) == approx(0.01)
+    # the call with the exception is counted but has no result
+    assert_equal(m.calls["nfcn"], [1, 2, 4])
+    assert_equal(m.calls["fval"], [0.25, np.nan, 0.1**2])
+    assert_equal(m.calls["values"], [[0.5], [1.5], [0.1]])
+
+
+def test_record_calls_cfunc():
+    nb = pytest.importorskip("numba")
+
+    c_sig = nb.types.double(nb.types.uintc, nb.types.CPointer(nb.types.double))
+
+    @nb.cfunc(c_sig)
+    def fcn(n, x):
+        return (x[0] - 1) ** 2 + (x[1] - 2) ** 2
+
+    m = Minuit(fcn, (0, 0))
+    m.record_calls = True
+    m.migrad()
+    calls = m.calls
+    assert len(calls) == m.nfcn
+    x = calls["values"]
+    assert_allclose(calls["fval"], (x[:, 0] - 1) ** 2 + (x[:, 1] - 2) ** 2)
 
 
 def test_minos_single_fixed():

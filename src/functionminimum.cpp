@@ -60,6 +60,7 @@ void bind_functionminimum(py::module_& m) {
 
       .def_property_readonly("state", &FunctionMinimum::UserState)
       .def_property_readonly("iterations", iterations)
+      .def_property_readonly("nfcn", &FunctionMinimum::NFcn)
       .def_property_readonly("edm", &FunctionMinimum::Edm)
       .def_property_readonly("fval", &FunctionMinimum::Fval)
       .def_property_readonly("is_valid", &FunctionMinimum::IsValid)

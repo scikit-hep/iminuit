@@ -128,6 +128,7 @@ class MnStrategy(_MnStrategyBase):
 class FCNBase: ...
 
 class FCN(FCNBase):
+    _record_calls: bool
     _throw_nan: bool
     def __call__(
         self,
@@ -147,6 +148,8 @@ class FCN(FCNBase):
         int,
         int,
         int,
+        bool,
+        numpy.typing.NDArray[numpy.float64],
     ]: ...
     def __init__(
         self,
@@ -158,6 +161,10 @@ class FCN(FCNBase):
         arg5: typing.SupportsFloat | typing.SupportsIndex,
     ) -> None: ...
     def __setstate__(self, arg0: tuple) -> None: ...
+    def _calls(
+        self, arg0: typing.SupportsInt | typing.SupportsIndex
+    ) -> numpy.typing.NDArray[numpy.float64]: ...
+    def _clear_calls(self) -> None: ...
     def _ndata(self) -> float: ...
     def gradient(
         self,
@@ -446,6 +453,8 @@ class FunctionMinimum:
     @property
     def iterations(self) -> list: ...
     @property
+    def nfcn(self) -> int: ...
+    @property
     def state(self) -> MnUserParameterState: ...
 
 class MnApplication:
@@ -464,10 +473,11 @@ class MnApplication:
 class MnHesse:
     def __call__(
         self,
-        arg0: FCNBase,
+        arg0: FCN,
         arg1: FunctionMinimum,
         arg2: typing.SupportsInt | typing.SupportsIndex,
         arg3: typing.SupportsFloat | typing.SupportsIndex,
+        arg4: typing.SupportsInt | typing.SupportsIndex,
     ) -> None: ...
     def __init__(self, arg0: _MnStrategyBase) -> None: ...
 

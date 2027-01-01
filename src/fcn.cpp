@@ -1,6 +1,7 @@
 #include "fcn.hpp"
 #include "pybind11.hpp"
 #include <Minuit2/MnPrint.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -81,15 +82,24 @@ double as_double(py::handle obj) {
 
 double FCN::operator()(const std::vector<double>& x) const {
   ++nfcn_;
-  if (array_call_) {
-    if (cfcn_) {
-      return check_value(cfcn_(static_cast<uint32_t>(x.size()), x.data()), x);
-    } else {
-      py::array_t<double> a(static_cast<py::ssize_t>(x.size()), x.data());
-      return check_value(as_double(fcn_(a)), x);
-    }
+  double r;
+  if (!array_call_)
+    r = as_double(fcn_(*args_as_floats(x)));
+  else if (cfcn_)
+    r = cfcn_(static_cast<uint32_t>(x.size()), x.data());
+  else {
+    py::array_t<double> a(static_cast<py::ssize_t>(x.size()), x.data());
+    r = as_double(fcn_(a));
   }
-  return check_value(as_double(fcn_(*args_as_floats(x))), x);
+  // before the check, so that a call is recorded even if its result raises
+  if (record_calls_) record_call(r, x);
+  return check_value(r, x);
+}
+
+void FCN::record_call(double r, const std::vector<double>& x) const {
+  calls_.push_back(nfcn_);
+  calls_.push_back(r);
+  calls_.insert(calls_.end(), x.begin(), x.end());
 }
 
 std::vector<double> FCN::Gradient(const std::vector<double>& x) const {
@@ -185,6 +195,19 @@ std::vector<double> FCN::check_vector(std::vector<double> r,
   return r;
 }
 
+namespace {
+
+// Recorded calls as an array with one row for each call and the columns nfcn, result
+// and the parameter values
+py::array_t<double> calls(const FCN& self, py::ssize_t npar) {
+  const auto size = static_cast<py::ssize_t>(self.calls_.size());
+  py::array_t<double> a({size / (npar + 2), npar + 2});
+  std::copy(self.calls_.begin(), self.calls_.end(), a.mutable_data());
+  return a;
+}
+
+} // namespace
+
 double FCN::ndata() const {
   if (py::hasattr(fcn_, "ndata")) return py::cast<double>(fcn_.attr("ndata"));
   return std::numeric_limits<double>::quiet_NaN();
@@ -204,6 +227,9 @@ void bind_fcn(py::module_& m) {
       .def_readwrite("_ng2", &FCN::ng2_)
       .def_readwrite("_nhessian", &FCN::nhessian_)
       .def_readwrite("_throw_nan", &FCN::throw_nan_)
+      .def_readwrite("_record_calls", &FCN::record_calls_)
+      .def("_calls", calls)
+      .def("_clear_calls", [](FCN& self) { self.calls_.clear(); })
       .def_property("_errordef", &FCN::Up, &set_errordef)
       .def_readonly("_array_call", &FCN::array_call_)
       .def_property_readonly("_cfcn", [](const FCN& self) { return bool(self.cfcn_); })
@@ -216,12 +242,15 @@ void bind_fcn(py::module_& m) {
 
       .def(py::pickle(
           [](const FCN& self) {
-            return py::make_tuple(self.fcn_, self.grad_, self.g2_, self.hessian_,
-                                  self.array_call_, self.errordef_, self.throw_nan_,
-                                  self.nfcn_, self.ngrad_, self.ng2_, self.nhessian_);
+            return py::make_tuple(
+                self.fcn_, self.grad_, self.g2_, self.hessian_, self.array_call_,
+                self.errordef_, self.throw_nan_, self.nfcn_, self.ngrad_, self.ng2_,
+                self.nhessian_, self.record_calls_,
+                py::array_t<double>(static_cast<py::ssize_t>(self.calls_.size()),
+                                    self.calls_.data()));
           },
           [](py::tuple tp) {
-            if (tp.size() != 11) throw std::runtime_error("FCN invalid state");
+            if (tp.size() != 13) throw std::runtime_error("FCN invalid state");
             FCN fcn{
                 tp[0], tp[1], tp[2], tp[3], tp[4].cast<bool>(), tp[5].cast<double>()};
             fcn.throw_nan_ = tp[6].cast<bool>();
@@ -229,6 +258,8 @@ void bind_fcn(py::module_& m) {
             fcn.ngrad_ = tp[8].cast<unsigned>();
             fcn.ng2_ = tp[9].cast<unsigned>();
             fcn.nhessian_ = tp[10].cast<unsigned>();
+            fcn.record_calls_ = tp[11].cast<bool>();
+            fcn.calls_ = tp[12].cast<std::vector<double>>();
             return fcn;
           }))
 
