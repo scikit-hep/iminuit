@@ -691,7 +691,8 @@ def test_unbinned_grad_with_tiny_positive_density(cls):
     assert_allclose(c.covariance(1.0), [[4]])
 
 
-def test_UnbinnedNLL_grad_with_zero_density():
+@pytest.mark.parametrize("cls", (UnbinnedNLL, ExtendedUnbinnedNLL))
+def test_unbinned_grad_with_zero_density(cls):
     # The density of the outlier underflows to zero and must not give NaN.
     x = np.append(np.linspace(-2, 2, 101), 50.0)
 
@@ -701,7 +702,15 @@ def test_UnbinnedNLL_grad_with_zero_density():
     def grad(x, mu):
         return ((x - mu) * pdf(x, mu))[None]
 
-    c = UnbinnedNLL(x, pdf, grad=grad)
+    if cls is ExtendedUnbinnedNLL:
+        n = len(x)
+        c = cls(
+            x,
+            lambda x, mu: (n, n * pdf(x, mu)),
+            grad=lambda x, mu: (np.zeros(1), n * grad(x, mu)),
+        )
+    else:
+        c = cls(x, pdf, grad=grad)
     assert_allclose(c.grad(0.5), numerical_cost_gradient(c)(0.5), rtol=1e-6)
     m = Minuit(c, 0.5).migrad()
     assert m.valid
