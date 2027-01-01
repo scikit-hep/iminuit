@@ -12,6 +12,7 @@ Important for most users are only the first two entries.
     :maxdepth: 1
 
     notebooks/basic
+    notebooks/optimization_vs_mcmc
     notebooks/cost_functions
     notebooks/unstable_fit
     notebooks/correlated_data
