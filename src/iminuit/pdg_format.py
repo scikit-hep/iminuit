@@ -1,9 +1,9 @@
 """
 PDG formatting of numbers with uncertainties.
 
-The PDG uses a special rounding rule for quantities with uncertainties. The description
-quoted from M. Tanabashi et al. (Particle Data Group), Phys. Rev. D 98, 030001 (2018),
-https://doi.org/10.1103/PhysRevD.98.030001:
+The Particle Data Group rounds quantities with uncertainties in a special way. The rule
+is described in the introduction of the Review of Particle Physics, section "Rounding"
+(https://pdg.lbl.gov, unchanged from the 2018 to the 2026 edition):
 
 "The basic rule states that if the three highest order digits of the error lie between
 100 and 354, we round to two significant digits. If they lie between 355 and 949, we
@@ -13,8 +13,23 @@ precision that matches that of the error. So, for example, the result (coming fr
 average) 0.827 +- 0.119 would appear as 0.83 +- 0.12, while 0.827 +- 0.367 would turn
 into 0.8 +- 0.4."
 
+For asymmetric errors, the narrower one determines the rounding of both. The PDG shows
+the average as a symmetric error if the two differ by less than 10 %. This is not done
+here, all errors are shown as they were passed.
+
 In addition, the LHCb Editorial Board declared that in case of several errors, the most
 precise one defines the number of digits shown.
+
+The PDG does not say what to do in the following cases, these are our conventions:
+
+- The digits are those of the shortest decimal number that represents the float, which
+  is what Python prints. The float 0.355 has the digits 355, although it is slightly
+  smaller than 355/1000 in binary. Ties are rounded away from zero.
+- Errors which are zero, infinite, or NaN cannot determine the rounding. If there is no
+  other error, numbers are shown with four digits after the leading digit of the value,
+  and with the exponent of the value: 12345 with an error of zero is 1.2345E+04.
+- Otherwise large and small numbers are shown in scientific notation, with an exponent
+  that is a multiple of three.
 
 This module offers functions that convert values and errors into a string
 representation.
@@ -23,9 +38,10 @@ Documentation follows these guidelines:
 https://numpydoc.readthedocs.io/en/latest/format.html#docstring-standard
 """
 
-__lazy_modules__ = {"math"}
+__lazy_modules__ = {"operator"}
 
-import math
+import operator
+from decimal import ROUND_HALF_UP, Context, Decimal, InvalidOperation
 
 term = (" %s", " +%s", " ± %s", " (%s)", "(%s)E%+03i", True, None)
 latex = (
@@ -47,6 +63,16 @@ def pdg_format(
 
     Examples
     --------
+    >>> pdg_format(0.827, 0.119)
+    '0.83 ± 0.12'
+    >>> pdg_format(0.827, 0.354)
+    '0.83 ± 0.35'
+    >>> pdg_format(0.827, 0.355)
+    '0.8 ± 0.4'
+    >>> pdg_format(0.827, 0.949)
+    '0.8 ± 0.9'
+    >>> pdg_format(0.827, 0.950)
+    '0.8 ± 1.0'
     >>> pdg_format(2.3456, 0.123, 0.0123)
     '2.346 ± 0.123 ± 0.012'
     >>> pdg_format(2.3456, 0.123, 0.0123, leader=0)
@@ -74,7 +100,8 @@ def pdg_format(
     labels : sequence of str, optional
         Optional labels for the different uncertainties (e.g. 'sys', 'stat', 'lumi'). A
         label that starts with one of the characters '_\^<' is used verbatim, otherwise
-        it is wrapped according to the format spec for labels.
+        it is wrapped according to the format spec for labels. A pair of asymmetric
+        errors has one label.
     format : tuple, optional
         Formatting specification. Structure: (
             <str: format spec for lower asymmetric error>,
@@ -91,196 +118,178 @@ def pdg_format(
         uncertainty. If asymmetric uncertainties are passed as tuples or subsequent
         pairs of negative and positive numbers, the index is that of the pair.
     exp : int, optional
-        Exponent to use for scientific notation. If omitted, a heuristic algorithm
-        selects a suitable exponent.
+        Exponent to use for scientific notation. If omitted, a suitable multiple of
+        three is selected, or the exponent of the value if no error is usable. Use 0
+        to switch off scientific notation.
 
     Returns
     -------
     str
         Formatted string.
     """
-    if _is_asym(value):
+    if _is_pair(value):
         raise ValueError("value must be a number, only uncertainties can be pairs")
     fmt_ne, fmt_pe, fmt_se, fmt_lab, fmt_sc, strip, trans = format
+    fmt = {"-": fmt_ne, "+": fmt_pe, "±": fmt_se}
 
-    strings, nexp = _round([value, error, *errors], leader, exp)
+    uncertainties = _parse((error, *errors))
+    if labels is not None:
+        labels = list(labels)
+        if len(labels) < len(uncertainties):
+            raise ValueError(
+                f"{len(uncertainties)} uncertainties need as many labels, "
+                f"got {len(labels)}"
+            )
+
+    # From here on, errors are magnitudes and the kind says how to show them.
+    magnitudes = [x for u in uncertainties for _, x in u]
+    leading = None if leader is None else [x for _, x in uncertainties[leader]]
+    strings, nexp = _round(value, magnitudes, leading, exp)
     if strip:
         strings = _strip(strings)
-
     if trans:
-        for i, x in enumerate(strings):
-            c = x[-1]
-            if c == "n":  # nan, -nan
-                x = trans[0]
-            elif c == "f":  # inf, -inf
-                # keep the sign of the value, errors are always shown positive
-                x = "-" + trans[1] if i == 0 and x[0] == "-" else trans[1]
-            strings[i] = x
+        nan, inf = trans
+        replacement = {"nan": nan, "inf": inf, "-inf": "-" + inf}
+        strings = [replacement.get(x, x) for x in strings]
 
-    s = strings[0]
-    asym = False
-    liter = iter(labels) if labels is not None else None
-    for si in strings[1:]:
-        if si[0] == "-":
-            asym = True
-            s += fmt_ne % si
-        elif asym:
-            asym = False
-            s += fmt_pe % si
+    texts = iter(strings)
+    s = next(texts)
+    for i, uncertainty in enumerate(uncertainties):
+        for kind, _ in uncertainty:
+            x = next(texts)
+            s += fmt[kind] % ("-" + x if kind == "-" else x)
+        if labels is not None:
+            y = labels[i]
+            s += y if y.startswith(("_", "\\", "^", "<")) else fmt_lab % y
+
+    return s if nexp == 0 else fmt_sc % (s, nexp)
+
+
+# Wide enough to write any float with all digits, independent of the user's context.
+_CONTEXT = Context(prec=10_000, rounding=ROUND_HALF_UP)
+
+
+def _decimal(x) -> Decimal:
+    try:
+        return Decimal(str(x))
+    except InvalidOperation:  # number with another notation, like bool or Fraction
+        return Decimal(str(float(x)))
+
+
+def _is_pair(x) -> bool:
+    try:
+        n = len(x)
+    except TypeError:  # number, or NumPy array without dimensions
+        return False
+    if n != 2:
+        raise ValueError("sequence must have two elements")
+    return True
+
+
+def _is_negative(x: Decimal) -> bool:
+    return x.is_signed() and not x.is_zero()
+
+
+def _parse(errors) -> list[list[tuple[str, Decimal]]]:
+    """
+    Convert errors into a list of uncertainties.
+
+    An uncertainty is a list of (kind, magnitude), where kind is "±" for a symmetric
+    error, and "-" or "+" for the lower or upper error of a pair.
+    """
+    items = [
+        (_decimal(x[0]), _decimal(x[1])) if _is_pair(x) else _decimal(x) for x in errors
+    ]
+    result = []
+    while items:
+        x = items.pop(0)
+        following = items[0] if items else None
+        if isinstance(x, tuple):
+            lower, upper = x
+        elif (
+            x.is_signed()
+            and isinstance(following, Decimal)
+            and not _is_negative(following)
+        ):
+            lower, upper = x, following
+            del items[0]
         else:
-            s += fmt_se % si
-        if liter and not asym:
-            y = next(liter)
-            if y[0] in r"_\^<":
-                s += y
-            else:
-                s += fmt_lab % y
-
-    if nexp == 0:
-        return s
-    else:
-        return fmt_sc % (s, nexp)
-
-
-def _strip(items: list[str]) -> list[str]:
-    assert all("e" not in x for x in items)
-    # ignore inf and nan
-    mask = tuple(i for (i, s) in enumerate(items) if "." in s)
-    if mask:
-        # strip common trailing "0"s, always stops at the "."
-        i = 0
-        while all(items[k][-1 - i] == "0" for k in mask):
-            i += 1
-        # maybe strip common trailing "." after stripping "0"s
-        if i > 0 and all(items[k][-1 - i] == "." for k in mask):
-            i += 1
-        if i > 0:
-            for k in mask:
-                items[k] = items[k][:-i]
-        # turn negative zero into positive zero
-        if items[0] == "-0":
-            items[0] = "0"
-    return items
-
-
-def _find_smallest_nonzero_abs_value(seq):
-    k = None
-    xmin = float("infinity")
-    for i, x in enumerate(seq):
-        x = abs(x)
-        if x > 0 and x < xmin:
-            xmin = x
-            k = i
-    return k, xmin
-
-
-def _is_asym(value):
-    if hasattr(value, "__len__") and hasattr(value, "__getitem__"):
-        if len(value) != 2:
-            raise ValueError("sequence must have two elements")
-        return True
-    return False
-
-
-def _unpack(values):
-    assert len(values) > 0
-    assert not _is_asym(values[0])
-    result = [values[0]]
-    for v in values[1:]:
-        if _is_asym(v):
-            # The sign marks the start of a pair, including for integer zero.
-            result.append(math.copysign(v[0], -1))
-            result.append(v[1])
-        else:
-            # The sign of NaN depends on how it was computed, so NaN is never the
-            # start of a pair given as two numbers.
-            result.append(abs(v) if math.isnan(v) else v)
+            # A negative number that is not followed by a positive one is an input
+            # error, show it as it is.
+            kind = "-" if _is_negative(x) and x.is_finite() else "±"
+            result.append([(kind, x.copy_abs())])
+            continue
+        kind = "-" if _is_negative(upper) else "+"
+        result.append([("-", lower.copy_abs()), (kind, upper.copy_abs())])
     return result
 
 
-def _unpacked_index(values, index):
-    k = 0
-    for _ in range(index):
-        k += 2 if math.copysign(1, values[k]) < 0 else 1
-    return k
+def _last_digit(error: Decimal) -> int:
+    """Return the power of ten of the last digit that is shown by the PDG rule."""
+    first = error.adjusted()  # power of ten of the first digit
+    three_highest_digits = int(error.scaleb(2 - first, _CONTEXT))
+    if three_highest_digits <= 354:
+        return first - 1  # two significant digits
+    # One significant digit. This includes 950 to 999, which round up to 10.
+    return first
 
 
-def _round(values, leader, n_exp_extern):
-    assert len(values) >= 1
-    assert not _is_asym(values[0])
-    values = _unpack(values)
+def _exponent(value: Decimal, error: Decimal) -> int:
+    """Return a multiple of three that suits the larger one of value and error."""
+    n = error.adjusted() + 1
+    exp = round(n / 3) * 3 if abs(n) > 2 else 0
+    if value.is_finite() and value:
+        exp = max(exp, value.adjusted() // 3 * 3)
+    return exp
 
-    if leader is None:
-        # select leading error that determines precision
-        leader, lerror = _find_smallest_nonzero_abs_value(values[1:])
-        if leader is not None:
-            leader += 1
+
+def _round(value, errors, leading=None, exp=None) -> tuple[list[str], int]:
+    """
+    Round value and errors, and divide them by a common power of ten.
+
+    The smallest of the leading errors determines the rounding, by default the smallest
+    of all errors. Numbers keep their sign. Return strings and the power of ten.
+    """
+    value = _decimal(value)
+    errors = [_decimal(x) for x in errors]
+    if leading is None:
+        leading = errors
+    usable = [x.copy_abs() for x in leading if x.is_finite() and x]
+    if exp is not None:
+        exp = operator.index(exp)
+
+    if usable:
+        error = min(usable)
+        last = _last_digit(error)
+        if exp is None:
+            exp = _exponent(value, error)
+    elif value.is_finite() and value:
+        last = value.adjusted() - 4
+        if exp is None:
+            exp = value.adjusted()
     else:
-        leader = _unpacked_index(values[1:], leader) + 1
-        asym = math.copysign(1, values[leader]) < 0  # also works for NaN and -0.0
-        if asym:
-            offset, lerror = _find_smallest_nonzero_abs_value(
-                values[leader : leader + 2]
-            )
-            if offset is None:
-                leader = None
-            else:
-                leader += offset
-        else:
-            lerror = abs(values[leader])
+        last = None  # nothing to go by, do not round
+        if exp is None:
+            exp = 0
 
-    def fmt(x, n_digits):
-        return f"{x:.{max(n_digits, 0)}f}"
+    def fmt(x: Decimal) -> str:
+        if not x.is_finite():
+            return str(float(x))
+        if last is not None:
+            x = x.quantize(Decimal((0, (1,), last)), context=_CONTEXT)
+        return f"{x.scaleb(-exp, _CONTEXT):f}"
 
-    n_exp = None
-    if math.isfinite(lerror) and lerror > 0:
-        n_exp = math.floor(math.log10(lerror)) + 1
-    if n_exp is None:
-        leader = None
-        if math.isfinite(values[0]) and values[0] != 0:
-            n_exp = math.floor(math.log10(abs(values[0])))
-        else:
-            # n_exp cannot be determined
-            return [str(x) for x in values], 0
+    return [fmt(x) for x in (value, *errors)], exp
 
-    if leader is None:
-        # invalid leading error, cannot determine digits
-        scale = 10**-n_exp
-        return ([fmt(v * scale, 4) for v in values], n_exp)
 
-    scale = 10**-n_exp
-    # between 0.1 and 1; round only removes binary noise, 0.045 * 10 is 0.44999999999999996
-    digits = round(lerror * scale, 12)
-    # The rule looks at the three highest order digits of the error as they are,
-    # so the error must not be rounded to three digits first.
-    leading = math.floor(round(digits * 1e3, 6))
-    if leading < 355:
-        n_digits = 2
-        digits = round(digits, 2)
-    else:
-        n_digits = 1
-        if leading < 950:
-            digits = round(digits, 1)
-        else:
-            digits = 1.0
-
-    if n_exp_extern is None:
-        if abs(n_exp) > 2:
-            n_exp_extern = round(n_exp / 3) * 3
-        else:
-            n_exp_extern = 0
-        if math.isfinite(values[0]) and values[0] != 0:
-            n = math.floor(math.log10(abs(values[0])) / 3) * 3
-            n_exp_extern = max(n_exp_extern, n)
-
-    shift = n_exp - n_exp_extern
-    values = [
-        fmt(
-            # PyPy can lose the sign of -0.0 in round, splitting an error pair.
-            math.copysign(round(x * scale, n_digits) if i != leader else digits, x)
-            * 10**shift,
-            n_digits - shift,
-        )
-        for (i, x) in enumerate(values)
-    ]
-    return values, n_exp - shift
+def _strip(items: list[str]) -> list[str]:
+    """Strip trailing zeros which all numbers have in common."""
+    # Integers, inf, and nan have no digits to strip.
+    decimals = [x for x in items if "." in x]
+    n = min((len(x) - len(x.rstrip("0")) for x in decimals), default=0)
+    if n > 0:
+        items = [x[:-n].removesuffix(".") if "." in x else x for x in items]
+    # turn negative zero into positive zero
+    if items[0] == "-0":
+        items[0] = "0"
+    return items
