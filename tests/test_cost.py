@@ -1759,6 +1759,42 @@ def test_LeastSquares_grad_rescaling(dtype, exponent):
 
 
 @pytest.mark.parametrize(
+    "dtype, exponent",
+    [(np.float32, -132), (np.float64, -1030), (np.float64, 0)],
+)
+def test_LeastSquares_soft_l1_grad_rescaling(dtype, exponent):
+    def model(x, a):
+        return a * x
+
+    def grad(x, a):
+        return x[np.newaxis, :]
+
+    scale = dtype(2.0**exponent)
+    x = scale * np.array([1, 2], dtype=dtype)
+    y = scale * np.array([3, 5], dtype=dtype)
+    cost = LeastSquares(x, y, scale, model, loss="soft_l1", grad=grad)
+    assert_allclose(cost(2.0), 4 * (np.sqrt(2) - 1), rtol=1e-6)
+    assert_allclose(cost.grad(2.0), [-6 / np.sqrt(2)], rtol=1e-6)
+
+
+@pytest.mark.parametrize(
+    "residual, error, model_gradient",
+    [(1e-300, 1e-100, 1e210), (1.0, 1e200, 1e210)],
+)
+def test_LeastSquares_soft_l1_grad_extreme_scales(residual, error, model_gradient):
+    def model(x, a):
+        return np.full_like(x, a * model_gradient)
+
+    def grad(x, a):
+        return np.full((1, len(x)), model_gradient)
+
+    cost = LeastSquares([0.0], [residual], error, model, loss="soft_l1", grad=grad)
+    # In both cases the standardized residual is 1e-200, so hypot(1, z) is 1.
+    expected = -2 * (model_gradient * (residual / error)) / error
+    assert_allclose(cost.grad(0.0), [expected], rtol=1e-12, atol=0)
+
+
+@pytest.mark.parametrize(
     "residual, expected, derivative",
     [(1e-10, 1e-20, -2e-10), (-1e160, 2e160, 2.0)],
 )
