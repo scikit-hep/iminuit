@@ -5,6 +5,7 @@ namespace py = pybind11;
 void bind_application(py::module_&);
 void bind_contours(py::module_&);
 void bind_fcn(py::module_&);
+void bind_fumili(py::module_&);
 void bind_functionminimum(py::module_&);
 void bind_hesse(py::module_&);
 void bind_machineprecision(py::module_&);
@@ -37,6 +38,7 @@ PYBIND11_MODULE(_core, m, py::mod_gil_not_used()) {
   bind_application(m);
   bind_hesse(m);
   bind_migrad(m);
+  bind_fumili(m);
   bind_scan(m);
   bind_simplex(m);
   bind_minos(m);

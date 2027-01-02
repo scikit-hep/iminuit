@@ -12,6 +12,8 @@ from numpy.testing import assert_allclose, assert_equal
 from pytest import approx
 
 from iminuit import Minuit
+from iminuit._core import fumili
+from iminuit.cost import Cost, LeastSquares
 from iminuit.minuit import _cl_to_errordef
 from iminuit.typing import Annotated
 from iminuit.util import Param
@@ -2190,6 +2192,152 @@ def test_simplex_with_fixed_par_and_limits():
     m.simplex()
     assert m.valid
     assert_allclose(m.values, (2, 4), atol=3e-3)
+
+
+def fumili_line(x, a, b):
+    return a + b * x
+
+
+def fumili_cost(model=fumili_line, **kwargs):
+    x = np.linspace(0, 1, 11)
+    return LeastSquares(x, 1 + 2 * x + 0.1 * np.sin(20 * x), 0.1, model, **kwargs)
+
+
+def test_fumili_strategy():
+    # for a linear model, the approximate Hessian is exact
+    m = Minuit(fumili_cost(), a=0, b=0)
+    m.strategy = 0
+    m.fumili()
+    assert m.valid
+    assert m.ngrad == 0
+    nfcn = m.nfcn
+    errors = np.array(m.errors)
+
+    # with the default strategy, Hesse computes the covariance
+    m = Minuit(fumili_cost(), a=0, b=0)
+    m.fumili()
+    assert m.valid
+    assert m.nfcn > nfcn
+    assert_allclose(m.errors, errors, rtol=1e-4)
+
+    # the minimum can be used like the one from Migrad
+    m.minos()
+    assert_allclose(m.merrors["a"].upper, m.errors["a"], rtol=1e-3)
+
+
+def test_fumili_model_gradient():
+    m = Minuit(
+        fumili_cost(grad=lambda x, a, b: np.array((np.ones_like(x), x))), a=0, b=0
+    )
+    m.strategy = 0
+    m.fumili()
+    assert m.valid
+    assert m.ngrad > 0
+    assert m.nfcn < 10
+
+
+def test_fumili_fixed_and_limits():
+    m = Minuit(fumili_cost(), a=0.5, b=1)
+    m.fixed["a"] = True
+    m.limits["b"] = (0, 10)
+    m.fumili()
+    assert m.valid
+    assert m.values["a"] == 0.5
+    ref = Minuit(fumili_cost(), a=0.5, b=1)
+    ref.fixed["a"] = True
+    ref.migrad()
+    assert_allclose(m.values, ref.values, rtol=1e-3)
+
+    m.fixed = True
+    m.fumili()
+    assert_equal(m.values["a"], 0.5)
+
+
+def test_fumili_array_call():
+    m = Minuit(fumili_cost(lambda x, par: par[0] + par[1] * x), (0.1, 0.1))
+    m.fumili()
+    assert m.valid
+    ref = Minuit(fumili_cost(), a=0, b=0).migrad()
+    assert_allclose(m.values, ref.values, rtol=1e-3)
+
+
+def test_fumili_options():
+    m = Minuit(fumili_cost(lambda x, a, b: a * np.exp(b * x)), a=0.1, b=5)
+    m.precision = 1e-10
+    m.fumili(ncall=9)
+    assert m.nfcn <= 12
+    assert not m.valid
+    assert m.fmin.has_reached_call_limit
+    m.fumili()
+    assert m.valid
+
+
+def test_fumili_verbose(capsys):
+    c = fumili_cost()
+    c.verbose = 1
+    m = Minuit(c, a=0, b=0)
+    m.strategy = 0
+    m.fumili()
+    assert capsys.readouterr().out.startswith("(0.0, 0.0) -> ")
+
+
+def test_fumili_rejected_first_step():
+    # The first step leads to a larger cost. Then Minuit2 asks for the derivatives at
+    # the starting point, which is not the point that was evaluated last.
+    cost = fumili_cost(lambda x, a, b: a**2 + np.exp(b * x))
+    start = (0.5, -5)
+    m = Minuit(cost, *start)
+    m.fumili()
+    assert m.fval < cost(*start)
+    assert m.fval == approx(cost(*m.values))
+
+
+def test_fumili_single_precision():
+    # the steps for numerical derivatives are larger if the model has less precision
+    def model(x, a, b):
+        return (a * np.exp(-b * x)).astype(np.float32)
+
+    x = np.linspace(0, 1, 50)
+    y = 3 * np.exp(-2 * x) + 0.1 * np.sin(20 * x)
+    m = Minuit(LeastSquares(x, y, 0.1, model), a=1, b=1)
+    m.strategy = 0  # Hesse needs double precision
+    m.fumili()
+    assert m.valid
+    ref = Minuit(LeastSquares(x, y, 0.1, lambda x, a, b: a * np.exp(-b * x)), a=1, b=1)
+    ref.migrad()
+    assert_allclose(m.values, ref.values, atol=1e-3)
+
+
+def test_fumili_bad_input():
+    with pytest.raises(ValueError, match="requires a cost function"):
+        Minuit(func0, x=0, y=0).fumili()
+    with pytest.raises(ValueError, match="requires a cost function"):
+        Minuit(fumili_cost(loss=np.arctan), a=0, b=0).fumili()
+
+    class UserCost(Cost):
+        def _ndata(self):
+            return 1
+
+        def _value(self, args):
+            return args[0] ** 2
+
+        def _grad(self, args):
+            return 2 * np.array(args)
+
+        def _has_grad(self):
+            return True
+
+    with pytest.raises(ValueError, match="requires a cost function"):
+        Minuit(UserCost({"a": None}, 0), a=1).fumili()
+
+    m = Minuit(fumili_cost(), a=0, b=0)
+    state = m._last_state
+    for result, msg in (
+        ((np.zeros(3), np.zeros((2, 2))), "gradient"),
+        ((np.zeros(2), np.zeros((2, 3))), "Hessian"),
+    ):
+        with pytest.raises(RuntimeError, match=msg):
+            fumili(m.fcn, lambda x: 0.0, lambda x, r=result: r, state, 0, 0.1)
 
 
 def test_tolerance():

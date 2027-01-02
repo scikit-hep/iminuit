@@ -1007,6 +1007,29 @@ def test_BinnedNLL_grad_with_zero_prediction():
         assert_allclose(c.grad(a), ref(a))
 
 
+@pytest.mark.parametrize("weighted", (False, True))
+@pytest.mark.parametrize("Cost", (BinnedNLL, ExtendedBinnedNLL))
+def test_BinnedNLL_point_derivatives_with_zero_prediction(Cost, weighted):
+    # the prediction underflows to zero in the tail bins, one of them has entries
+    n = np.array([48.0, 7.0, 0.0, 1.0, 0.0])
+    xe = np.array([0.0, 1.41453733, 2.82907465, 4.24361198, 5.6581493, 7.07268663])
+    c = Cost(
+        np.transpose((n, 2 * n)) if weighted else n,
+        xe,
+        expon_cdf,
+        grad=numerical_model_gradient(expon_cdf),
+    )
+    for a in (0.01, 1):
+        mu, g = c._points_and_grad((a,))
+        first, second = c._point_derivatives(mu)
+        assert_allclose(g @ first, c.grad(a), rtol=1e-12)
+        ma = mu > 0
+        assert np.all(ma) == (a == 1)
+        ref = np.zeros(5)
+        ref[ma] = 2 / mu[ma]
+        assert_allclose(second, ref)
+
+
 def test_BinnedNLL_grad_with_tiny_selected_probability():
     def cdf(x, a):
         return np.where(x < 3, 1e-175 * (x + a * x**2), 1.0)
@@ -2218,6 +2241,145 @@ def test_CostSum_4():
     m2.migrad()
 
     assert_allclose(m1.errors, m2.errors)
+
+
+def fumili_case(name):
+    # Return a cost function, starting values, and limits.
+    rng = np.random.default_rng(1)
+    x = rng.normal(1, 2, size=1000)
+    n, xe = np.histogram(x, bins=30, range=(-6, 8))
+    mask = np.arange(len(n)) != 3
+    n2 = np.histogram2d(x, x + rng.normal(size=1000), bins=(8, 7))
+    lx = np.linspace(0, 1, 20)
+    ly = 2 * np.exp(-3 * lx) + rng.normal(0, 0.1, size=20)
+    t = [np.histogram(rng.normal(m, 1, size=1000), bins=xe)[0] for m in (-1, 3)]
+    nt = rng.poisson(0.5 * t[0] + 0.3 * t[1])
+
+    def model(x, a, b):
+        return a * np.exp(-b * x)
+
+    def model_grad(x, a, b):
+        e = np.exp(-b * x)
+        return np.array([e, -a * x * e])
+
+    def scaled_pdf(x, n, mu, sigma):
+        return n, n * norm_pdf(x, mu, sigma)
+
+    def scaled_cdf(x, n, mu, sigma):
+        return n * norm_cdf(x, mu, sigma)
+
+    def scaled_cdf_2d(xy, n, mu, sigma):
+        return n * norm_cdf(xy[0], mu, sigma) * norm_cdf(xy[1], mu, sigma)
+
+    norm2 = [900, 0.5, 1.5]
+    pos2 = {"sigma": (0.1, None)}
+    weighted = np.transpose((2 * n, 4 * n))
+    lsq = LeastSquares(lx, ly, 0.1, model, grad=model_grad)
+    pdf_grad = numerical_model_gradient
+    match name:
+        case "linear":
+            return lsq, [1, 1], {}
+        case "linear numerical":
+            return LeastSquares(lx, ly, 0.1, model), [1, 1], {}
+        case "soft_l1":
+            c = LeastSquares(lx, ly, 0.1, model, grad=model_grad, loss="soft_l1")
+            return c, [1, 1], {}
+        case "unbinned":
+            return UnbinnedNLL(x, norm_pdf), norm2[1:], pos2
+        case "unbinned grad":
+            c = UnbinnedNLL(x, norm_pdf, grad=pdf_grad(norm_pdf))
+            return c, norm2[1:], pos2
+        case "unbinned log":
+            return UnbinnedNLL(x, norm_logpdf, log=True), norm2[1:], pos2
+        case "extended unbinned":
+            return ExtendedUnbinnedNLL(x, scaled_pdf), norm2, pos2
+        case "extended unbinned grad":
+            g = numerical_extended_model_gradient(scaled_pdf)
+            return ExtendedUnbinnedNLL(x, scaled_pdf, grad=g), norm2, pos2
+        case "binned":
+            return BinnedNLL(n, xe, norm_cdf), norm2[1:], pos2
+        case "binned mask grad":
+            c = BinnedNLL(n, xe, norm_cdf, grad=pdf_grad(norm_cdf))
+            c.mask = mask
+            return c, norm2[1:], pos2
+        case "binned weighted":
+            c = BinnedNLL(weighted, xe, norm_cdf, grad=pdf_grad(norm_cdf))
+            return c, norm2[1:], pos2
+        case "extended binned":
+            return ExtendedBinnedNLL(n, xe, scaled_cdf), norm2, pos2
+        case "extended binned weighted mask grad":
+            c = ExtendedBinnedNLL(weighted, xe, scaled_cdf, grad=pdf_grad(scaled_cdf))
+            c.mask = mask
+            return c, [1800, 0.5, 1.5], pos2
+        case "extended binned 2D":
+            c = ExtendedBinnedNLL(n2[0], n2[1:], scaled_cdf_2d)
+            return c, [900, 0.8, 2], pos2
+        case "template da" | "template jsc" | "template asy":
+            c = Template(nt, xe, t, method=name.split()[1])
+            return c, [400, 400], {}
+        case "template model":
+            c = Template(nt, xe, (t[0], scaled_cdf))
+            return c, [400, 300, 3, 1], {"x1_n": (0, None), "x1_sigma": (0.1, None)}
+        case "sum":
+            c = lsq + 1.5 + NormalConstraint("a", 2, 0.1)
+            c += NormalConstraint(("b", "a"), (3, 2), ((1, 0.1), (0.1, 1)))
+            return c + Template(nt, xe, t, method="asy", name=("a", "c")), [1, 1, 1], {}
+
+
+FUMILI_CASES = (
+    "linear",
+    "linear numerical",
+    "soft_l1",
+    "unbinned",
+    "unbinned grad",
+    "unbinned log",
+    "extended unbinned",
+    "extended unbinned grad",
+    "binned",
+    "binned mask grad",
+    "binned weighted",
+    "extended binned",
+    "extended binned weighted mask grad",
+    "extended binned 2D",
+    "template da",
+    "template jsc",
+    "template asy",
+    "template model",
+    "sum",
+)
+
+
+@pytest.mark.parametrize("name", FUMILI_CASES)
+def test_fumili_derivatives(name):
+    pytest.importorskip("scipy")
+    c, start, _ = fumili_case(name)
+    x = np.array(start, dtype=float)
+    points = c._points(tuple(x))
+    assert c._total(points) == pytest.approx(c(*x), rel=1e-12)
+    g, h = c._linearize(tuple(x), points, 1e-8 * x)
+    # the gradient is exact, the Hessian is approximate and never indefinite
+    assert_allclose(g, numerical_cost_gradient(c)(*x), rtol=1e-4, atol=1e-3)
+    assert_equal(h, h.T)
+    assert np.all(np.linalg.eigvalsh(h) > 0)
+
+
+@pytest.mark.parametrize("name", FUMILI_CASES)
+def test_fumili_agrees_with_migrad(name):
+    pytest.importorskip("scipy")
+    c, start, limits = fumili_case(name)
+    m = Minuit(c, *start)
+    for key, lim in limits.items():
+        m.limits[key] = lim
+    ref = Minuit(c, *start)
+    ref.limits = m.limits
+    ref.migrad()
+    m.fumili()
+    assert m.valid
+    assert m.fmin.algorithm == "Fumili"
+    assert m.fval == pytest.approx(ref.fval, abs=1e-3)
+    err = np.array(ref.errors)
+    assert_allclose(m.values / err, ref.values / err, atol=0.05)
+    assert_allclose(m.errors, err, rtol=0.05)
 
 
 def test_CostSum_visualize():

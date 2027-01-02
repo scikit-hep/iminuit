@@ -184,9 +184,47 @@ def _unbinned_nll(x):
     return -np.sum(np.log(x + _TINY_FLOAT))
 
 
+def _log_likelihood_derivatives(f: NDArray, log: bool) -> tuple[NDArray, NDArray]:
+    # derivatives of -2 log(f), or of -2 f if f is already the logarithm
+    if log:
+        return np.full_like(f, -2.0), np.full_like(f, 2.0)
+    d = -2.0 / (f + _TINY_FLOAT)
+    return d, 0.5 * d**2
+
+
 def _z_squared(y, ye, ym):
     z = (y - ym) / ye
     return z * z
+
+
+def _jacobian(
+    fn: Callable[[Sequence[Any]], NDArray],
+    args: Sequence[Any],
+    points: NDArray,
+    steps: NDArray,
+) -> NDArray:
+    # Derivatives of points = fn(args) with shape (K, N). Uses one call of fn for each
+    # parameter with a non-zero step. The other parameters are constant.
+    array_call = len(args) == 1 and np.ndim(args[0]) == 1
+    xs: Any = np.array(args[0]) if array_call else list(args)
+    result = np.zeros((len(xs), len(points)))
+    if points.dtype == np.float32:
+        steps = steps * 2**14.5  # square root of the ratio of the precisions
+    for i, h in enumerate(steps.tolist()):
+        if h:
+            x = xs[i]
+            xs[i] = x + h
+            result[i] = (fn((xs,) if array_call else xs) - points) / (xs[i] - x)
+            xs[i] = x
+    return result
+
+
+def _gauss_newton(g: NDArray, d: NDArray, w: NDArray) -> tuple[NDArray, NDArray]:
+    # Gradient and approximate Hessian from the derivatives g of the predictions, with
+    # shape (K, N), and the first and second derivative of the cost for each prediction.
+    # Multiplying with the square root first avoids overflow and makes H symmetric.
+    h = g * np.sqrt(w)
+    return g @ d, h @ h.T
 
 
 def _exclusion_from_mask(mask: NDArray, n: int) -> NDArray:
@@ -313,6 +351,13 @@ def _n_over_mu_or_zero(n: NDArray, mu: NDArray) -> NDArray:
 def _poisson_chi2_grad(n: NDArray, mu: NDArray, gmu: NDArray) -> NDArray:
     assert gmu.ndim == 2
     return 2 * np.sum((1.0 - _n_over_mu_or_zero(n, mu)) * gmu, axis=1)
+
+
+def _poisson_derivatives(n: NDArray, mu: NDArray) -> tuple[NDArray, NDArray]:
+    # First derivative of poisson_chi2 for each bin, and the expected second derivative
+    # 2 / mu instead of 2 * n / mu**2. It is never negative and not zero in empty bins.
+    second = np.divide(2, mu, out=np.zeros_like(mu, dtype=float), where=mu > 0)
+    return 2 * (1.0 - _n_over_mu_or_zero(n, mu)), second
 
 
 def multinomial_chi2(n: ArrayLike, mu: ArrayLike) -> float:
@@ -706,6 +751,25 @@ class Cost(abc.ABC):
         """Return True if cost function can compute a gradient."""
         return self._has_grad()
 
+    # FUMILI needs more than the value of the cost. It first calls _points to compute
+    # the predictions, then _total for the value, and then _linearize if it accepts args.
+
+    def _can_linearize(self) -> bool:
+        return False
+
+    def _points(self, args: Sequence[Any]) -> Any:
+        return args
+
+    def _total(self, points: Any) -> float:
+        return self._value(points)
+
+    def _linearize(
+        self, args: Sequence[Any], points: Any, steps: NDArray
+    ) -> tuple[NDArray, NDArray]:
+        # Return the gradient with shape (K,) and the approximate Hessian. The steps are
+        # used for numerical derivatives, a step of zero means that args[i] is constant.
+        raise NotImplementedError  # pragma: no cover
+
     @abc.abstractmethod
     def _value(self, args: Sequence[float]) -> float: ...  # pragma: no cover
 
@@ -743,6 +807,14 @@ class Constant(Cost):
     @staticmethod
     def _has_grad() -> bool:
         return True
+
+    def _can_linearize(self) -> bool:
+        return True
+
+    def _linearize(
+        self, args: Sequence[Any], points: Any, steps: NDArray
+    ) -> tuple[NDArray, NDArray]:
+        return np.zeros(0), np.zeros((0, 0))
 
 
 class CostSum(Cost, Sequence):
@@ -815,6 +887,30 @@ class CostSum(Cost, Sequence):
 
     def _has_grad(self) -> bool:
         return all(component.has_grad for component in self._items)
+
+    def _can_linearize(self) -> bool:
+        return all(component._can_linearize() for component in self._items)
+
+    def _points(self, args: Sequence[Any]) -> list[Any]:
+        return [component._points(cargs) for component, cargs in self._split(args)]
+
+    def _total(self, points: list[Any]) -> float:
+        r = 0.0
+        for component, p in zip(self._items, points, strict=True):
+            r += component._total(p) / component.errordef
+        return r
+
+    def _linearize(
+        self, args: Sequence[Any], points: Any, steps: NDArray
+    ) -> tuple[NDArray, NDArray]:
+        g = np.zeros(self.npar)
+        h = np.zeros((self.npar, self.npar))
+        for component, indices, p in zip(self._items, self._maps, points, strict=True):
+            component_args = tuple(args[i] for i in indices)
+            gi, hi = component._linearize(component_args, p, steps[indices])
+            g[indices] += gi / component.errordef
+            h[np.ix_(indices, indices)] += hi / component.errordef
+        return g, h
 
     def _ndata(self):
         return sum(c.ndata for c in self._items)
@@ -925,6 +1021,42 @@ class MaskedCost(Cost):
     def data(self, value: ArrayLike):
         self._data[...] = value
         self._update_cache()
+
+    def _value(self, args: Sequence[float]) -> float:
+        return self._total(self._points(args))
+
+    def _can_linearize(self) -> bool:
+        return True
+
+    def _linearize(
+        self, args: Sequence[Any], points: NDArray, steps: NDArray
+    ) -> tuple[NDArray, NDArray]:
+        # The Hessian keeps the second derivative of the cost with respect to the
+        # predictions and neglects the second derivatives of the predictions.
+        d, w = self._point_derivatives(points)
+        if self._has_grad():
+            g = self._points_grad(args)
+        else:
+            g = _jacobian(self._points, args, points, steps)
+        return _gauss_newton(g, d, w)
+
+    @abc.abstractmethod
+    def _points(self, args: Sequence[float]) -> NDArray:
+        # predictions that enter the cost, one-dimensional, with the mask applied
+        ...  # pragma: no cover
+
+    @abc.abstractmethod
+    def _total(self, points: NDArray) -> float: ...  # pragma: no cover
+
+    @abc.abstractmethod
+    def _points_grad(self, args: Sequence[float]) -> NDArray:
+        # derivatives of _points with shape (K, N)
+        ...  # pragma: no cover
+
+    @abc.abstractmethod
+    def _point_derivatives(self, points: NDArray) -> tuple[NDArray, NDArray]:
+        # first and approximate second derivative of _total for each prediction
+        ...  # pragma: no cover
 
     def _update_cache(self):
         masked = self._data[_replace_none(self._mask, ...)]
@@ -1217,15 +1349,23 @@ class UnbinnedNLL(UnbinnedCost):
         """
         super().__init__(data, pdf, verbose, log, grad, name)
 
-    def _value(self, args: Sequence[float]) -> float:
-        f = self._eval_model(args)
+    def _total(self, points: NDArray) -> float:
         if self._log:
-            return -2.0 * np.sum(f)
-        return 2.0 * _unbinned_nll(f)
+            return -2.0 * np.sum(points)
+        return 2.0 * _unbinned_nll(points)
 
     def _grad(self, args: Sequence[float]) -> NDArray:
         g = self._pointwise_score(args)
         return -2.0 * np.sum(g, axis=1)
+
+    def _points(self, args: Sequence[float]) -> NDArray:
+        return self._eval_model(args)
+
+    def _points_grad(self, args: Sequence[float]) -> NDArray:
+        return self._eval_model_grad(args)
+
+    def _point_derivatives(self, points: NDArray) -> tuple[NDArray, NDArray]:
+        return _log_likelihood_derivatives(points, self._log)
 
     def _pointwise_score(self, args: Sequence[float]) -> NDArray:
         g = self._eval_model_grad(args)
@@ -1234,7 +1374,7 @@ class UnbinnedNLL(UnbinnedCost):
         f = self._eval_model(args)
         return g / (f + _TINY_FLOAT)
 
-    def _eval_model(self, args: Sequence[float]) -> float:
+    def _eval_model(self, args: Sequence[float]) -> NDArray:
         data = self._masked
         return _normalize_output(self._model(data, *args), "model", self._npoints())
 
@@ -1334,8 +1474,8 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
         """
         super().__init__(data, scaled_pdf, verbose, log, grad, name)
 
-    def _value(self, args: Sequence[float]) -> float:
-        fint, f = self._eval_model(args)
+    def _total(self, points: NDArray) -> float:
+        f, fint = points[:-1], points[-1]
         if self._log:
             return 2 * (fint - np.sum(f))
         return 2 * (fint + _unbinned_nll(f))
@@ -1343,6 +1483,19 @@ class ExtendedUnbinnedNLL(UnbinnedCost):
     def _grad(self, args: Sequence[float]) -> NDArray:
         gint, g = self._score_components(args)
         return 2 * (gint - np.sum(g, axis=1))
+
+    def _points(self, args: Sequence[float]) -> NDArray:
+        fint, f = self._eval_model(args)
+        return np.append(f, fint)
+
+    def _points_grad(self, args: Sequence[float]) -> NDArray:
+        gint, g = self._eval_model_grad(args)
+        return np.column_stack((g, gint))
+
+    def _point_derivatives(self, points: NDArray) -> tuple[NDArray, NDArray]:
+        # the cost is linear in the integral, which is the last prediction
+        d, w = _log_likelihood_derivatives(points[:-1], self._log)
+        return np.append(d, 2.0), np.append(w, 0.0)
 
     def _pointwise_score(self, args: Sequence[float]) -> NDArray:
         # Subtracting the integral gradient per event would cancel the
@@ -1759,6 +1912,38 @@ class BinnedCostWithModel(BinnedCost):
             d = np.diff(d, axis=i)
         return d
 
+    def _pred_and_grad(self, args: Sequence[float]) -> tuple[NDArray, NDArray]:
+        # prediction and its gradient for all bins, mask not applied yet
+        return self._pred(args), self._pred_grad(args)
+
+    def _points(self, args: Sequence[float]) -> NDArray:
+        _, mu = self._transformed(self._pred(args))
+        return mu.reshape(-1)
+
+    def _points_and_grad(self, args: Sequence[float]) -> tuple[NDArray, NDArray]:
+        mu, g = self._pred_and_grad(args)
+        _, mu = self._transformed(mu)
+        if self.mask is not None:
+            g = g[:, self.mask]
+        g = g.reshape(self.npar, -1)
+        s = self._bohm_zech_s
+        return mu.reshape(-1), g if s is None else g * s.reshape(-1)
+
+    def _points_grad(self, args: Sequence[float]) -> NDArray:
+        return self._points_and_grad(args)[1]
+
+    def _total(self, points: NDArray) -> float:
+        return poisson_chi2(np.reshape(self._bohm_zech_n, -1), points)
+
+    def _total_grad(self, points: NDArray, grad: NDArray) -> NDArray:
+        return _poisson_chi2_grad(np.reshape(self._bohm_zech_n, -1), points, grad)
+
+    def _point_derivatives(self, points: NDArray) -> tuple[NDArray, NDArray]:
+        return _poisson_derivatives(np.reshape(self._bohm_zech_n, -1), points)
+
+    def _grad(self, args: Sequence[float]) -> NDArray:
+        return self._total_grad(*self._points_and_grad(args))
+
     def _has_grad(self) -> bool:
         return self._model_grad is not None
 
@@ -1956,9 +2141,10 @@ class Template(BinnedCost):
             mu += self._integrate_cdf(model, args[start : start + npar])
         return mu, mu_var
 
-    def _value(self, args: Sequence[float]) -> float:
-        mu, mu_var = self._pred(args)
-        n, mu, mu_var = self._transformed2(mu, mu_var)
+    def _total(self, points: NDArray) -> float:
+        k = len(points) // 2
+        mu, mu_var = points[:k], points[k:]
+        n = np.reshape(self._bohm_zech_n, -1)
         ma = mu > 0
         # Without any prediction the sum below would be zero, which is the minimum.
         if not np.any(ma) and np.any(n > 0):
@@ -2007,6 +2193,37 @@ class Template(BinnedCost):
                 else:
                     grad[i] += 2 * np.sum(tz)
         return grad
+
+    def _points(self, args: Sequence[float]) -> NDArray:
+        _, mu, mu_var = self._transformed2(*self._pred(args))
+        return np.concatenate((mu.reshape(-1), mu_var.reshape(-1)))
+
+    def _points_grad(self, args: Sequence[float]) -> NDArray:
+        # each yield contributes a * t to mu and a**2 * t2 to its variance
+        shape = self._data.shape[: self._ndim]
+        rows = []
+        for a, t, t2 in zip(args, self._templates, self._templates_var, strict=True):
+            _, t, t2 = self._transformed2(t.reshape(shape), t2.reshape(shape))
+            rows.append(np.concatenate((t.reshape(-1), 2 * a * t2.reshape(-1))))
+        return np.array(rows)
+
+    def _point_derivatives(self, points: NDArray) -> tuple[NDArray, NDArray]:
+        mu, mu_var = np.split(points, 2)
+        n = np.reshape(self._bohm_zech_n, -1)
+        errordef = self._errordef()
+        ma = mu > 0
+        dmu = np.where(n == 0, 2 * errordef, 0.0)
+        dvar = np.zeros_like(mu)
+        w = np.zeros_like(mu)
+        if self._impl is template_nll_asy:
+            dmu[ma], dvar[ma] = _template_nll_asy_grad(n[ma], mu[ma], mu_var[ma])
+        else:
+            dmu[ma], dvar[ma] = _template_chi2_grad(
+                n[ma], mu[ma], mu_var[ma], self._impl
+            )
+        # variance of the observed minus the expected count
+        w[ma] = 2 * errordef / (mu[ma] + mu_var[ma])
+        return np.concatenate((dmu, dvar)), np.concatenate((w, np.zeros_like(w)))
 
     def _has_grad(self) -> bool:
         # Negative counts can give a non-positive profiled Poisson mean. Minuit selects
@@ -2182,12 +2399,7 @@ class BinnedNLL(BinnedCostWithModel):
         # histogram; not cached, so that in-place edits of the counts are visible
         return p * self._counts().sum()
 
-    def _value(self, args: Sequence[float]) -> float:
-        mu = self._pred(args)
-        n, mu = self._transformed(mu)
-        return self._chi2(n.reshape(-1), mu.reshape(-1))
-
-    def _grad(self, args: Sequence[float]) -> NDArray:
+    def _pred_and_grad(self, args: Sequence[float]) -> tuple[NDArray, NDArray]:
         # pg and p must be arrays of full length, mask not applied yet
         pg = super()._pred_grad(args)
         p = super()._pred(args)
@@ -2202,23 +2414,23 @@ class BinnedNLL(BinnedCostWithModel):
             # Apply the quotient rule without squaring a small probability sum.
             pg = (pg - p * corr.reshape((-1,) + (1,) * p.ndim)) / psum
         # scale probabilities with total number of entries of unmasked bins in histogram
-        n = self._counts()
-        ntot = n.sum()
-        mu = p * ntot
-        gmu = pg * ntot
-        ma = self.mask
-        if ma is not None:
-            mu = mu[ma]
-            gmu = gmu[:, ma]
-        n = n.reshape(-1)
-        mu = mu.reshape(-1)
-        gmu = gmu.reshape(gmu.shape[0], -1)
-        s = self._bohm_zech_s
-        if s is None:
-            return _multinomial_chi2_grad(n, mu, gmu)
-        # use original n and mu because Bohm-Zech scale factor cancels
-        s = s.reshape(-1)
-        return _poisson_chi2_grad(n, mu, s * gmu)
+        ntot = self._counts().sum()
+        return p * ntot, pg * ntot
+
+    def _total(self, points: NDArray) -> float:
+        return self._chi2(np.reshape(self._bohm_zech_n, -1), points)
+
+    def _total_grad(self, points: NDArray, grad: NDArray) -> NDArray:
+        if self._bohm_zech_s is None:
+            n = np.reshape(self._bohm_zech_n, -1)
+            return _multinomial_chi2_grad(n, points, grad)
+        return super()._total_grad(points, grad)
+
+    def _point_derivatives(self, points: NDArray) -> tuple[NDArray, NDArray]:
+        first, second = super()._point_derivatives(points)
+        if self._bohm_zech_s is None:
+            first -= 2  # multinomial_chi2 does not contain the sum of the prediction
+        return first, second
 
 
 class ExtendedBinnedNLL(BinnedCostWithModel):
@@ -2298,28 +2510,6 @@ class ExtendedBinnedNLL(BinnedCostWithModel):
             same length as there are model parameters. Default is None.
         """
         super().__init__(n, xe, scaled_cdf, verbose, grad, use_pdf, name)
-
-    def _value(self, args: Sequence[float]) -> float:
-        mu = self._pred(args)
-        n, mu = self._transformed(mu)
-        return poisson_chi2(n.reshape(-1), mu.reshape(-1))
-
-    def _grad(self, args: Sequence[float]) -> NDArray:
-        mu = self._pred(args)
-        gmu = self._pred_grad(args)
-        ma = self.mask
-        if ma is not None:
-            mu = mu[ma]
-            gmu = gmu[:, ma]
-        mu = mu.reshape(-1)
-        gmu = gmu.reshape(gmu.shape[0], -1)
-        n = self._counts().reshape(-1)
-        s = self._bohm_zech_s
-        if s is None:
-            return _poisson_chi2_grad(n, mu, gmu)
-        # use original n and mu because Bohm-Zech scale factor cancels
-        s = s.reshape(-1)
-        return _poisson_chi2_grad(n, mu, s * gmu)
 
 
 class LeastSquares(MaskedCostWithPulls):
@@ -2563,10 +2753,9 @@ class LeastSquares(MaskedCostWithPulls):
         ymg = self._model_grad(self._x_columns(self._masked), *args)
         return _normalize_output(ymg, "model gradient", self.npar, self._ndata())
 
-    def _value(self, args: Sequence[float]) -> float:
+    def _total(self, points: NDArray) -> float:
         y, ye = self._masked.T[self._ndim :]
-        ym = self._pred(args)
-        return self._cost(y, ye, ym)
+        return self._cost(y, ye, points)
 
     def _grad(self, args: Sequence[float]) -> NDArray:
         if self._cost_grad is None:
@@ -2578,6 +2767,24 @@ class LeastSquares(MaskedCostWithPulls):
 
     def _has_grad(self) -> bool:
         return self._model_grad is not None and self._cost_grad is not None
+
+    def _can_linearize(self) -> bool:
+        return self._cost_grad is not None
+
+    def _points(self, args: Sequence[float]) -> NDArray:
+        return self._pred(args)
+
+    def _points_grad(self, args: Sequence[float]) -> NDArray:
+        return self._pred_grad(args)
+
+    def _point_derivatives(self, points: NDArray) -> tuple[NDArray, NDArray]:
+        y, ye = self._masked.T[self._ndim :]
+        z = (points - y) / ye
+        d, w = 2 * z / ye, 2 / ye**2
+        if self._cost_grad is _soft_l1_cost_grad:
+            r = np.hypot(1, z)
+            return d / r, w / r**3
+        return d, w
 
 
 class NormalConstraint(Cost):
@@ -2707,6 +2914,15 @@ class NormalConstraint(Cost):
 
     def _has_grad(self) -> bool:
         return True
+
+    def _can_linearize(self) -> bool:
+        return True
+
+    def _linearize(
+        self, args: Sequence[Any], points: Any, steps: NDArray
+    ) -> tuple[NDArray, NDArray]:
+        h = 2 * self._covinv
+        return self._grad(args), np.diag(h) if h.ndim < 2 else h
 
     def _ndata(self):
         return len(self._expected)
