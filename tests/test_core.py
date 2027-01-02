@@ -1,5 +1,6 @@
 import gc
 import pickle
+import weakref
 
 import numpy as np
 import pytest
@@ -239,6 +240,26 @@ def test_MnMinos_keep_alive():
     err = minos(0, 100, 0.01)
     assert err.lower == approx(-1, abs=1e-2)
     assert err.upper == approx(1, abs=1e-2)
+
+
+@pytest.mark.parametrize("arg", range(4))
+def test_FCN_cycle_is_collected(arg):
+    # The functions of an FCN may refer back to the object that owns the FCN, for
+    # example a method of a class that also stores its Minuit object.
+    class Model:
+        def __init__(self):
+            args = [lambda x: x**2, None, None, None]
+            args[arg] = self.method
+            self.fcn = FCN(*args, False, 1)
+
+        def method(self, x):
+            return x**2
+
+    model = Model()
+    ref = weakref.ref(model)
+    del model
+    gc.collect()
+    assert ref() is None
 
 
 def test_MnPrint_prefix():
