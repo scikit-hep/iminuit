@@ -16,6 +16,7 @@ Important for most users are only the first two entries.
     notebooks/unstable_fit
     notebooks/correlated_data
     notebooks/error_bands
+    notebooks/optimization_vs_mcmc
     notebooks/interactive
     notebooks/simultaneous_fits
     notebooks/template_fits
