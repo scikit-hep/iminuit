@@ -214,8 +214,9 @@ class Minuit:
         Users can set `tol` (default: 0.1) to a different value to either speed up
         convergence at the cost of a larger error on the fitted parameters and possibly
         invalid estimates for parameter uncertainties or smaller values to get more
-        accurate parameter values, although this should never be necessary as the
-        default is fine.
+        accurate parameter values. The default is fine for a chi-square or a
+        log-likelihood. For a sum of squares without uncertainties of the data it can
+        be far too loose, see :ref:`the FAQ <faq-no-uncertainties>`.
 
         If the tolerance is set to a very small value or zero, Minuit will use an
         internal lower limit for the tolerance. To restore the default use, one can
@@ -524,6 +525,11 @@ class Minuit:
         Return True if the function minimum is valid.
 
         This is an alias for :attr:`iminuit.util.FMin.is_valid`.
+
+        Valid means that Migrad met its stopping criterion within the call limit. It
+        does not prove that the point is the minimum. Check :attr:`accurate` as well:
+        the stopping criterion is computed from the covariance matrix, and if that is
+        not accurate, Migrad may have stopped early.
 
         See Also
         --------
@@ -854,7 +860,10 @@ class Minuit:
             If set to None, use the adaptive heuristic from the Minuit2 library
             (Default: None). Note: The limit may be slightly violated, because the
             condition is checked only after a full iteration of the algorithm, which
-            usually performs several function calls.
+            usually performs several function calls. The heuristic is
+            ``200 + 100 * n + 5 * n**2`` calls for ``n`` free parameters. If the limit
+            is reached, :attr:`iminuit.util.FMin.has_reached_call_limit` is True. Call
+            ``migrad`` again to continue from the last point, or pass a larger number.
         iterate : int, optional
             Maximum number of Migrad attempts, including the first one (Default: 5).
             Retry if the minimum is invalid and the call limit was not reached. Set
