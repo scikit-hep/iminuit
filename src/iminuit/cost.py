@@ -266,10 +266,14 @@ def _soft_l1_cost(y: NDArray, ye: NDArray, ym: NDArray) -> float:
 
 
 def _soft_l1_cost_grad(y: NDArray, ye: NDArray, ym: NDArray, gym: NDArray) -> NDArray:
-    inv_ye = 1 / ye
-    z = (y - ym) * inv_ye
+    z = (y - ym) / ye
     f = z / np.hypot(1, z)
-    return -2 * np.sum(f * inv_ye * gym, axis=tuple(range(1, gym.ndim)))
+    # Divide the smaller factor by small errors to avoid overflow, or the
+    # larger factor by large errors to avoid underflow. Do not form 1 / ye.
+    scale_gym = (np.abs(gym) < np.abs(f)) == (np.abs(ye) < 1)
+    a = np.where(scale_gym, gym, f) / ye
+    b = np.where(scale_gym, f, gym)
+    return -2 * np.sum(a * b, axis=tuple(range(1, gym.ndim)))
 
 
 def poisson_chi2(n: ArrayLike, mu: ArrayLike) -> float:
