@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pickle
 from collections.abc import Sequence
+from decimal import Decimal, localcontext
 from typing import NamedTuple
 
 import numpy as np
@@ -21,6 +22,7 @@ from iminuit.cost import (
     PerformanceWarning,
     Template,
     UnbinnedNLL,
+    _poisson_chi2_grad,
     multinomial_chi2,
     poisson_chi2,
     template_chi2_da,
@@ -2573,6 +2575,103 @@ def test_NormalConstraint_bad_input_6():
 dtypes_to_test = [np.float32]
 if hasattr(np, "float128"):  # not available on all platforms
     dtypes_to_test.append(np.float128)
+
+
+@pytest.mark.parametrize("direction", (0.0, np.inf))
+def test_poisson_chi2_nearly_equal(direction):
+    n = 1e16
+    mu = np.nextafter(n, direction)
+    with localcontext() as ctx:
+        ctx.prec = 70
+        nd, md = Decimal(n), Decimal(float(mu))
+        expected = float(2 * (nd * (nd / md).ln() + md - nd))
+    assert poisson_chi2(n, mu) == pytest.approx(expected, rel=1e-12, abs=0)
+
+    def cdf(x, a):
+        return a * x
+
+    def grad(x, a):
+        return x[None, :]
+
+    c = ExtendedBinnedNLL([n], [0, 1], cdf, grad=grad)
+    assert c(mu) == pytest.approx(expected, rel=1e-12, abs=0)
+    assert_allclose(c.grad(mu), [2 * (mu - n) / mu], rtol=1e-12, atol=0)
+
+
+def test_poisson_chi2_numba_matches_numpy():
+    pytest.importorskip("numba")
+    # This name only exists if numba is installed.
+    from iminuit.cost import _poisson_chi2_nb
+
+    n = np.array([1e16, 3])
+    mu = np.array([1e16 + 2, 5])
+    assert _poisson_chi2_nb.py_func(n, mu) == pytest.approx(
+        poisson_chi2(n[None, :], mu)
+    )
+
+
+def test_poisson_chi2_float32_counts():
+    # The two-dimensional input selects the NumPy implementation. Counts in
+    # single precision must give the same result on both sides of the switch
+    # to the series.
+    n = np.array([[1.2e7, 1.2e7]], dtype=np.float32)
+    mu = n * np.array([[1 + 0.9e-3, 1 + 1.1e-3]])
+    expected = poisson_chi2(n.astype(float), mu)
+    assert poisson_chi2(n, mu) == pytest.approx(expected, rel=1e-12)
+
+
+def test_poisson_chi2_float32():
+    # The Numba implementation computes in double precision, the NumPy one, which the
+    # two-dimensional input selects, in single precision. Both sum and return doubles.
+    n = np.array([1.2e7, 3], dtype=np.float32)
+    mu = np.array([1.2e7 * (1 + 5e-4), 4], dtype=np.float32)
+    expected = poisson_chi2(n.astype(float), mu.astype(float))
+    for result in (poisson_chi2(n, mu), poisson_chi2(n[None], mu[None])):
+        assert isinstance(result, float)
+        assert result == pytest.approx(expected, rel=1e-6)
+
+
+def test_poisson_chi2_grad_unsigned_counts():
+    n = np.array([5, 2], dtype=np.uint8)
+    mu = np.array([3, 1], dtype=np.uint8)
+    gmu = np.ones((1, 2))
+    expected = _poisson_chi2_grad(n.astype(float), mu.astype(float), gmu)
+    assert_allclose(_poisson_chi2_grad(n, mu, gmu), expected)
+    assert_allclose(expected, [2 * (-2 / 3 - 1)])
+
+
+def test_poisson_chi2_grad_infinite_mu(recwarn):
+    n = np.array([1.0, 2.0])
+    mu = np.array([np.inf, 3.0])
+    assert_allclose(_poisson_chi2_grad(n, mu, np.ones((1, 2))), [2 * (1 + 1 / 3)])
+    assert len(recwarn) == 0
+
+
+def test_poisson_chi2_scalar_count():
+    mu = np.array([1e16 + 2, 1e16 - 2, 2e16])
+    expected = poisson_chi2(np.full(3, 1e16), mu)
+    assert poisson_chi2(1e16, mu) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("use_grad", (False, True))
+def test_ExtendedBinnedNLL_large_count_hesse(use_grad):
+    n = 10**14
+    scale = np.sqrt(n)
+
+    def cdf(x, q):
+        return (n + scale * q) * x
+
+    def grad(x, q):
+        return (scale * x)[None, :]
+
+    cost = ExtendedBinnedNLL([n], [0, 1], cdf, grad=grad)
+    m = Minuit(cost, q=3.2, grad=use_grad).migrad().hesse()
+
+    # The deviance has curvature 2 at q = 0, so its HESSE error is 1.
+    assert m.errors["q"] == pytest.approx(1, rel=1e-3)
+    assert m.valid
+    assert m.accurate
+    assert m.values["q"] == pytest.approx(0, abs=1e-3)
 
 
 @pytest.mark.parametrize("mu_dtype", [None, np.float64])
