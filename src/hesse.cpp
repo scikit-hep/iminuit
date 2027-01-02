@@ -1,3 +1,4 @@
+#include "fcn.hpp"
 #include "pybind11.hpp"
 #include <Minuit2/FCNBase.h>
 #include <Minuit2/FunctionMinimum.h>
@@ -10,8 +11,9 @@ using namespace ROOT::Minuit2;
 
 namespace {
 
-void update_fmin(MnHesse& self, const FCNBase& fcn, FunctionMinimum& min,
-                 unsigned maxcalls, double maxedm) {
+// nfcn_start is the value of the call counter from which the states of min count
+void update_fmin(MnHesse& self, const FCN& fcn, FunctionMinimum& min, unsigned maxcalls,
+                 double maxedm, unsigned nfcn_start) {
   // We reset call counter here in contrast to MnHesse.cxx:83
   MnUserFcn mfcn(fcn, min.UserState().Trafo(), 0);
 
@@ -21,6 +23,9 @@ void update_fmin(MnHesse& self, const FCNBase& fcn, FunctionMinimum& min,
   // Need to re-evalute status of minimum, EDM could now be over max EDM or
   // maxcalls could be exhausted, see MnMigrad.cxx:187
   const auto edm = st.Edm();
+  // Count like the other states of the minimum, including calls made in between
+  st = MinimumState(st.Parameters(), st.Error(), st.Gradient(), edm,
+                    fcn.nfcn_ - nfcn_start);
   if (edm > 10 * maxedm)
     min.Add(st, FunctionMinimum::MnAboveMaxEdm);
   else if (st.Error().HasReachedCallLimit())

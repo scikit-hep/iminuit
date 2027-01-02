@@ -4,6 +4,7 @@
 // We must load pybind11 consistently through this header to ensure that our type_caster
 // specialization is used in every translation unit. Otherwise we get ODR violations.
 
+#include <pybind11/critical_section.h>
 #include <pybind11/numpy.h>
 #include <pybind11/operators.h>
 #include <pybind11/pybind11.h>

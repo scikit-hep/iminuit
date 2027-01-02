@@ -33,7 +33,7 @@ from typing import (
 )
 
 import numpy as np
-from numpy.typing import ArrayLike
+from numpy.typing import ArrayLike, NDArray
 
 from iminuit import util as mutil
 from iminuit._core import (
@@ -296,6 +296,71 @@ class Minuit:
     @throw_nan.setter
     def throw_nan(self, value: bool) -> None:
         self._fcn._throw_nan = value
+
+    @property
+    def record_calls(self) -> bool:
+        """
+        Access whether every call of the cost function is recorded (Default: False).
+
+        If this is True, the parameter values and the result of each call are kept and
+        can be read from :attr:`calls`. This includes the calls of all algorithms, for
+        example :meth:`migrad`, :meth:`scipy`, :meth:`hesse`, :meth:`minos` and
+        :meth:`mncontour`. The record needs memory for one number per parameter and two
+        more for each call. It is kept if you set this to False again, and :meth:`reset`
+        deletes it.
+
+        See Also
+        --------
+        calls, util.FMin.iterations
+        """
+        return self._fcn._record_calls
+
+    @record_calls.setter
+    def record_calls(self, value: bool) -> None:
+        self._fcn._record_calls = value
+
+    @property
+    def calls(self) -> NDArray:
+        """
+        Get the recorded calls of the cost function.
+
+        This is a structured array with one row for each call that was made while
+        :attr:`record_calls` was True, and the fields:
+
+        - ``nfcn``: value of :attr:`nfcn` after the call.
+        - ``fval``: function value.
+        - ``values``: parameter values.
+
+        Use this to see where an algorithm evaluated the function, including the trial
+        points that it did not accept and the steps for numerical derivatives. For
+        example, plot all function values and the path of the minimizer::
+
+            m.record_calls = True
+            m.migrad()
+            calls = m.calls
+            it = m.fmin.iterations
+            plt.plot(calls["nfcn"], calls["fval"], ".")
+            plt.plot(it["nfcn"], it["fval"])
+
+        A call is also recorded if the result is NaN. It is not recorded if the function
+        raises an exception. Calls of the gradient are not recorded.
+
+        Each access returns a new array with all recorded calls. Assign it to a variable
+        if you use it more than once.
+
+        See Also
+        --------
+        record_calls, util.FMin.iterations
+        """
+        raw = self._fcn._calls(self.npar)
+        result = np.empty(
+            len(raw),
+            [("nfcn", np.int64), ("fval", float), ("values", float, (self.npar,))],
+        )
+        result["nfcn"] = raw[:, 0]
+        result["fval"] = raw[:, 1]
+        result["values"] = raw[:, 2:]
+        return result
 
     @property
     def values(self) -> mutil.ValueView:
@@ -816,7 +881,7 @@ class Minuit:
         Reset minimization state to initial state.
 
         Leaves :attr:`strategy`, :attr:`precision`, :attr:`tol`, :attr:`errordef`,
-        :attr:`print_level` unchanged.
+        :attr:`print_level`, :attr:`record_calls` unchanged. Deletes the recorded calls.
         """
         self._last_state = self._init_state
         self._fmin = None
@@ -824,6 +889,7 @@ class Minuit:
         self._fcn._ngrad = 0
         self._fcn._ng2 = 0
         self._fcn._nhessian = 0
+        self._fcn._clear_calls()
         self._merrors = mutil.MErrors()
         self._covariance = None
         return self  # return self for method chaining and to autodisplay current state
@@ -870,9 +936,10 @@ class Minuit:
         if iterate < 1:
             raise ValueError("iterate must be at least 1")
 
+        nfcn_start = self.nfcn
         t = mutil._Timer(self._fmin)
         with t, _TemporaryPrintLevel(self._print_level):
-            fm = _robust_low_level_fit(
+            *earlier, (_, fm) = _robust_low_level_fit(
                 self._fcn,
                 self._last_state,
                 replace_none(ncall, 0),
@@ -894,6 +961,8 @@ class Minuit:
             self.ndof,
             self._edm_goal(migrad_factor=True),
             t.value,
+            tuple(earlier),
+            nfcn_start,
         )
         self._make_covariance()
         self._merrors = mutil.MErrors()
@@ -934,6 +1003,7 @@ class Minuit:
         minimization. Early stopping can be avoided by setting Minuit.tol to an
         accordingly smaller value, however.
         """
+        nfcn_start = self.nfcn
         t = mutil._Timer(self._fmin)
         with t, _TemporaryPrintLevel(self._print_level):
             simplex = MnSimplex(self._fcn, self._last_state, self.strategy)
@@ -953,6 +1023,7 @@ class Minuit:
             self.ndof,
             self._edm_goal(),
             t.value,
+            nfcn_start=nfcn_start,
         )
         self._covariance = None
         self._merrors = mutil.MErrors()
@@ -1410,6 +1481,7 @@ class Minuit:
             self.ndof,
             edm_goal,
             t.value,
+            nfcn_start=nfcn_start,
         )
 
         self._merrors = mutil.MErrors()
@@ -1553,7 +1625,10 @@ class Minuit:
         t = mutil._Timer(self._fmin)
         with t:
             # ncall = 0 tells C++ Minuit to use its internal heuristic
-            hesse(self._fcn, fm, replace_none(ncall, 0), edm_goal)
+            # fm counts the calls since the last attempt started
+            nfcn_start = self._fmin._nfcn_start
+            nfcn_last = nfcn_start + sum(x.nfcn for _, x in self._fmin._earlier)
+            hesse(self._fcn, fm, replace_none(ncall, 0), edm_goal, nfcn_last)
 
         self._last_state = fm.state
         self._fmin = mutil.FMin(
@@ -1566,6 +1641,8 @@ class Minuit:
             self.ndof,
             edm_goal,
             t.value,
+            self._fmin._earlier,
+            nfcn_start,
         )
 
         self._make_covariance()
@@ -1783,7 +1860,7 @@ class Minuit:
         for i, v in enumerate(x):
             state.set_value(ipar, v)
             with _TemporaryPrintLevel(self._print_level):
-                fm = _robust_low_level_fit(
+                _, fm = _robust_low_level_fit(
                     self._fcn,
                     state,
                     ncall,
@@ -1792,7 +1869,7 @@ class Minuit:
                     self._precision,
                     iterate,
                     use_simplex,
-                )
+                )[-1]
             if not fm.is_valid:
                 warnings.warn(
                     f"MIGRAD fails to converge for {pname}={v}",
@@ -2766,7 +2843,7 @@ class Minuit:
                 xy = args(z)
                 state.set_value(ix, xy[0])
                 state.set_value(iy, xy[1])
-                fm = _robust_low_level_fit(
+                _, fm = _robust_low_level_fit(
                     self._fcn,
                     state,
                     ncall,
@@ -2775,7 +2852,7 @@ class Minuit:
                     self._precision,
                     iterate,
                     use_simplex,
-                )
+                )[-1]
                 return fm.fval - fval - factor * self._fcn._errordef
 
             # find bracket
@@ -2979,7 +3056,10 @@ def _robust_low_level_fit(
     precision: float | None,
     iterate: int,
     use_simplex: bool,
-) -> FunctionMinimum:
+) -> list[tuple[str, FunctionMinimum]]:
+    # Return the result of each attempt with the name of the algorithm, the last one is
+    # the final result.
+    #
     # Automatically call Migrad up to `iterate` times if minimum is not valid.
     # This simple heuristic makes Migrad converge more often. Optionally,
     # one can interleave calls to Simplex and Migrad, which may also help.
@@ -2987,6 +3067,7 @@ def _robust_low_level_fit(
     if precision is not None:
         migrad.precision = precision
     fm = migrad(ncall, tolerance)
+    attempts = [("Migrad", fm)]
     # If we have to iterate, we have a pathological case. Increasing the
     # strategy to 2 in this case was found to be beneficial.
     if not fm.is_valid and not fm.has_reached_call_limit and iterate > 1:
@@ -2998,11 +3079,13 @@ def _robust_low_level_fit(
             if precision is not None:
                 simplex.precision = precision
             fm = simplex(ncall, tolerance)
+            attempts.append(("Simplex", fm))
             # recreate MnMigrad instance to start from updated state
             migrad = MnMigrad(fcn, fm.state, strategy)
         # workaround: precision must be set again after each call
         if precision is not None:
             migrad.precision = precision
         fm = migrad(ncall, tolerance)
+        attempts.append(("Migrad", fm))
         iterate -= 1
-    return fm
+    return attempts

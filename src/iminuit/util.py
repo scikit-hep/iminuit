@@ -474,10 +474,12 @@ class FMin:
 
     __slots__ = (
         "_algorithm",
+        "_earlier",
         "_edm_goal",
         "_has_parameters_at_limit",
         "_ndof",
         "_nfcn",
+        "_nfcn_start",
         "_ng2",
         "_ngrad",
         "_nhessian",
@@ -496,9 +498,15 @@ class FMin:
         ndof: float,
         edm_goal: float,
         time: float,
+        earlier: tuple[tuple[str, Any], ...] = (),
+        nfcn_start: int = 0,
     ):
         # Users should not call this __init__, instances are created by the library
         self._src = fmin
+        self._earlier = earlier
+        # Value of Minuit.nfcn when the first attempt started. Each attempt counts its
+        # calls from zero.
+        self._nfcn_start = nfcn_start
         self._algorithm = algorithm
         self._has_parameters_at_limit = False
         for mp in fmin.state:
@@ -522,6 +530,54 @@ class FMin:
     def algorithm(self) -> str:
         """Get algorithm that was used to compute the function minimum."""
         return self._algorithm
+
+    @property
+    def iterations(self) -> NDArray:
+        """
+        Get the points that the minimizer accepted on the way to the minimum.
+
+        This is a structured array with one row for each point and the fields:
+
+        - ``algorithm``: name of the minimizer.
+        - ``nfcn``: value of :attr:`iminuit.Minuit.nfcn` when the point was accepted.
+        - ``fval``: function value.
+        - ``edm``: estimated distance to minimum.
+        - ``values``: parameter values, NaN if they are not stored.
+
+        The first point of each attempt is the start. If the first attempt of
+        :meth:`iminuit.Minuit.migrad` failed, all attempts are listed, with Simplex in
+        between. A last point with the same function value comes from Hesse, which
+        computes a new EDM.
+
+        Use this to see why a fit is slow or does not converge. For example, plot the
+        EDM over the number of calls::
+
+            it = m.fmin.iterations
+            plt.semilogy(it["nfcn"], it["edm"])
+
+        Trial points that were not accepted and the steps for numerical derivatives are
+        not included. To see every call, use :attr:`iminuit.Minuit.record_calls`. Both
+        count the calls in the same way.
+        """
+        rows = []
+        nfcn = self._nfcn_start
+        for algorithm, fm in (*self._earlier, (self._algorithm, self._src)):
+            rows += [(algorithm, nfcn + n, *row) for n, *row in fm.iterations]
+            nfcn += fm.nfcn
+        npar = len(self._src.state)
+        result = np.empty(
+            len(rows),
+            [
+                ("algorithm", f"U{max(len(row[0]) for row in rows)}"),
+                ("nfcn", np.int64),
+                ("fval", float),
+                ("edm", float),
+                ("values", float, (npar,)),
+            ],
+        )
+        for i, (*row, values) in enumerate(rows):
+            result[i] = (*row, np.nan if values is None else values)
+        return result
 
     @property
     def edm(self) -> float:
@@ -754,7 +810,7 @@ class FMin:
         """Get detailed text representation."""
         s = "<FMin"
         for key in sorted(dir(self)):
-            if key.startswith("_"):
+            if key.startswith("_") or key == "iterations":
                 continue
             val = getattr(self, key)
             s += f" {key}={val!r}"

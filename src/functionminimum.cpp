@@ -30,6 +30,26 @@ bool hesse_failed(const FunctionMinimum& self) {
          err.IsNotPosDef();
 }
 
+// Calls, function value, EDM and external parameter values of each iteration. States
+// have no parameters if MnStrategy::StorageLevel is 0.
+py::list iterations(const FunctionMinimum& self) {
+  const auto& trafo = self.Seed().Trafo();
+  const auto n = trafo.Parameters().size();
+  py::list result;
+  for (const auto& st : self.States()) {
+    py::object values = py::none();
+    if (st.HasParameters() && st.Vec().size() == trafo.VariableParameters()) {
+      py::array_t<double> x(static_cast<py::ssize_t>(n));
+      for (unsigned i = 0; i < n; ++i) x.mutable_at(i) = trafo.Parameter(i).Value();
+      for (unsigned i = 0; i < st.Vec().size(); ++i)
+        x.mutable_at(trafo.ExtOfInt(i)) = trafo.Int2ext(i, st.Vec()(i));
+      values = x;
+    }
+    result.append(py::make_tuple(st.NFcn(), st.Fval(), st.Edm(), values));
+  }
+  return result;
+}
+
 } // namespace
 
 void bind_functionminimum(py::module_& m) {
@@ -39,6 +59,8 @@ void bind_functionminimum(py::module_& m) {
       .def(py::init(&init2))
 
       .def_property_readonly("state", &FunctionMinimum::UserState)
+      .def_property_readonly("iterations", iterations)
+      .def_property_readonly("nfcn", &FunctionMinimum::NFcn)
       .def_property_readonly("edm", &FunctionMinimum::Edm)
       .def_property_readonly("fval", &FunctionMinimum::Fval)
       .def_property_readonly("is_valid", &FunctionMinimum::IsValid)

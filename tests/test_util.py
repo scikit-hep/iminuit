@@ -550,6 +550,7 @@ def test_FMin(errordef):
         "ng2",
         "nhessian",
         "is_valid",
+        "iterations",
         "has_accurate_covar",
         "has_valid_parameters",
         "has_posdef_covar",
