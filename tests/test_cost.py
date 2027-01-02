@@ -310,6 +310,20 @@ def test_UnbinnedNLL(unbinned, verbose, model, use_grad):
         assert_allclose(rho1, rho2, atol=0.01)
 
 
+@pytest.mark.parametrize("Cost", (UnbinnedNLL, ExtendedUnbinnedNLL))
+@pytest.mark.filterwarnings("error")
+def test_UnbinnedNLL_negative_density(Cost):
+    # A minimizer may try parameters for which the density is negative. The result
+    # is NaN, without a warning of NumPy.
+    def model(x, a):
+        if Cost is ExtendedUnbinnedNLL:
+            return 1.0, a * np.ones_like(x)
+        return a * np.ones_like(x)
+
+    cost = Cost([0.1, 0.5], model)
+    assert np.isnan(cost(-1.0))
+
+
 def test_UnbinnedNLL_name(unbinned):
     cost = UnbinnedNLL(unbinned.x, pdf_nosig, name=("mu", "sigma"))
     assert cost.ndata == np.inf
