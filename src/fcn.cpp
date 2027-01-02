@@ -190,10 +190,37 @@ double FCN::ndata() const {
   return std::numeric_limits<double>::quiet_NaN();
 }
 
+namespace {
+
+// The Python functions often refer back to the object that owns the FCN, for example
+// if the cost function is a method of a class that also stores the Minuit object.
+// Show them to the garbage collector, so that it can free such cycles.
+void enable_gc(PyHeapTypeObject* heap_type) {
+  auto* type = &heap_type->ht_type;
+  type->tp_flags |= Py_TPFLAGS_HAVE_GC;
+  type->tp_traverse = [](PyObject* self, visitproc visit, void* arg) {
+    Py_VISIT(Py_TYPE(self));
+    if (!py::detail::is_holder_constructed(self)) return 0;
+    const auto& fcn = py::cast<const FCN&>(py::handle(self));
+    for (const auto* obj : {&fcn.fcn_, &fcn.grad_, &fcn.g2_, &fcn.hessian_})
+      Py_VISIT(obj->ptr());
+    return 0;
+  };
+  type->tp_clear = [](PyObject* self) {
+    if (!py::detail::is_holder_constructed(self)) return 0;
+    auto& fcn = py::cast<FCN&>(py::handle(self));
+    for (auto* obj : {&fcn.fcn_, &fcn.grad_, &fcn.g2_, &fcn.hessian_})
+      *obj = py::none();
+    return 0;
+  };
+}
+
+} // namespace
+
 void bind_fcn(py::module_& m) {
 
   py::class_<FCNBase>(m, "FCNBase");
-  py::class_<FCN, FCNBase>(m, "FCN")
+  py::class_<FCN, FCNBase>(m, "FCN", py::custom_type_setup(enable_gc))
 
       .def(py::init<py::object, py::object, py::object, py::object, bool, double>())
 
