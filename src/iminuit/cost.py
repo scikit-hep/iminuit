@@ -2750,7 +2750,13 @@ class NormalConstraint(Cost):
 
 def _norm(value: ArrayLike, copy: bool = False) -> NDArray:
     value = np.atleast_1d(value)
-    dtype = value.dtype if value.dtype.kind == "f" else np.float64
+    # numba supports neither float16 nor arrays in non-native byte order, for example
+    # from FITS files. result_type always returns the native type.
+    dtype = (
+        np.result_type(value.dtype, np.float32)
+        if value.dtype.kind == "f"
+        else np.float64
+    )
     if copy:
         return np.array(value, dtype=dtype, copy=True)
     # np.asarray copies only if needed on both NumPy 1 and 2.
