@@ -24,6 +24,7 @@ from iminuit.cost import (
     multinomial_chi2,
     poisson_chi2,
     template_chi2_da,
+    template_nll_asy,
 )
 from iminuit.typing import Annotated, Gt, Lt
 from iminuit.util import describe
@@ -2794,6 +2795,44 @@ def test_Template_grad_2D(method):
     for mask in (None, [True, False], [[True, False], [True, True]]):
         c.mask = mask
         assert_allclose(c.grad(4, 9), ref(4, 9), rtol=1e-6, atol=1e-8)
+
+
+# Expected values were computed with mpmath and 60 digits.
+@pytest.mark.parametrize(
+    ("n", "entries", "expected"),
+    (
+        (0, 1e2, 30.310563837484146),
+        (0, 1e20, 35.0),
+        (50, 1e2, 5.003936342847773),
+        (50, 1e4, 5.700158856588353),
+        (50, 1e8, 5.7103628523028),
+        (50, 1e12, 5.710363877199848),
+        (50, 1e20, 5.7103638772022665),
+        (2000.5, 1e2, 2331.9799666851627),
+        (2000.5, 1e8, 6132.831866732423),
+        (2000.5, 1e20, 6132.851192202747),
+    ),
+)
+def test_template_nll_asy_large_template(n, entries, expected):
+    pytest.importorskip("scipy.special")
+    mu = 35.0
+    assert template_nll_asy(n, mu, mu**2 / entries) == pytest.approx(expected, abs=1e-9)
+
+
+@pytest.mark.parametrize("grad", (False, True))
+@pytest.mark.parametrize("entries", (1e8, 1e11, 1e16))
+def test_Template_asy_large_template(entries, grad):
+    pytest.importorskip("scipy.special")
+    n = np.array([20, 45, 80, 41, 19])
+    t = np.array([1, 2, 4, 2, 1])
+    c = Template(n, np.arange(6), [entries * t], method="asy")
+    # without uncertainty from the template this is a Poisson likelihood
+    mu = 150 * t / t.sum()
+    assert_allclose(c.grad(150), [np.sum((1 - n / mu) * t) / t.sum()], rtol=1e-5)
+    m = Minuit(c, 150, grad=grad).migrad().hesse()
+    assert m.valid
+    assert m.values[0] == pytest.approx(205, abs=0.05)
+    assert m.errors[0] == pytest.approx(205**0.5, rel=1e-3)
 
 
 def test_Template_grad_asy_zero_variance():
