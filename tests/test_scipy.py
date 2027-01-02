@@ -438,6 +438,13 @@ def test_bad_constraint():
         m.scipy(constraints=[{}])
 
 
+def test_logging(caplog):
+    m = Minuit(fcn, a=1, b=2)
+    with caplog.at_level("INFO", logger="iminuit"):
+        m.scipy()
+    assert [r.funcName for r in caplog.records if "nfev" in r.getMessage()] == ["scipy"]
+
+
 def test_high_print_level(capsys):
     m = Minuit(fcn, a=1, b=2)
     m.scipy()
