@@ -47,6 +47,7 @@ from iminuit._core import (
     MnPrint,
     MnSimplex,
     MnStrategy,
+    MnUserCovariance,
     MnUserParameterState,
 )
 from iminuit._optional_dependencies import optional_module_for
@@ -423,7 +424,7 @@ class Minuit:
     @property
     def covariance(self) -> mutil.Matrix | None:
         r"""
-        Return covariance matrix.
+        Access covariance matrix.
 
         The square-root of the diagonal elements of the covariance matrix correspond to
         a standard deviation for each parameter with 68 % coverage probability in the
@@ -444,11 +445,48 @@ class Minuit:
             chi2(2).ppf(0.99) # 9.21...
             chi2(3).ppf(0.99) # 11.3...
 
+        You can assign the covariance matrix of a similar fit before you call
+        :meth:`migrad`, for example when you fit many simulated data sets::
+
+            m = Minuit(new_cost, *nominal.values)
+            m.covariance = nominal.covariance
+            m.migrad()
+
+        Migrad then starts with this matrix instead of an estimate from second
+        derivatives, and needs fewer function calls if the matrix is a good guess. Set
+        starting values and limits first. Call :meth:`hesse` after :meth:`migrad` if
+        you need accurate errors: Migrad does not compute the Hessian matrix again if
+        the matrix changed only a little during the fit.
+
         See Also
         --------
         util.Matrix
         """
         return self._covariance
+
+    @covariance.setter
+    def covariance(self, value: ArrayLike) -> None:
+        cov = np.array(value, dtype=float)
+        if cov.shape != (self.npar, self.npar):
+            raise ValueError(f"covariance must have shape {(self.npar, self.npar)}")
+        free = [mp.number for mp in self._last_state if not mp.is_fixed]
+        sub = cov[np.ix_(free, free)]
+        try:
+            np.linalg.cholesky(sub)
+        except np.linalg.LinAlgError:
+            sub = None
+        if sub is None or not np.allclose(sub, sub.T):
+            raise ValueError("covariance must be symmetric and positive definite")
+
+        self._copy_state_if_needed()
+        # Minuit2 assumes errordef = 1 when it converts this into an inverse Hessian
+        packed = sub[np.tril_indices(len(free))] / self.errordef
+        self._last_state.add_covariance(MnUserCovariance(packed.tolist(), len(free)))
+        for i in free:
+            self._last_state.set_error(i, cov[i, i] ** 0.5)
+        self._covariance = mutil.Matrix(self._var2pos)
+        self._covariance[:] = 0
+        self._covariance[np.ix_(free, free)] = sub
 
     @property
     def npar(self) -> int:

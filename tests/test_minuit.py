@@ -766,6 +766,57 @@ def test_minos_updates_fmin_counters(kwargs):
     assert m.fmin.nhessian == m.nhessian
 
 
+@pytest.mark.parametrize("errordef", (0.5, 1))
+def test_covariance_as_start(errordef):
+    def fcn(x, y, z, u):
+        r = np.array([x - 1, y - 2, z - 3])
+        a = np.array([[2, 1, 0.8], [1, 2, 0.7], [0.8, 0.7, 1.0]])
+        return errordef * (r @ a @ r + 0.01 * r[0] ** 4 + u)
+
+    fcn.errordef = errordef
+    start = (1.1, 1.9, 3.2, 0)
+
+    def make():
+        m = Minuit(fcn, *start)
+        m.limits["x"] = (0, 10)
+        m.fixed["u"] = True
+        return m
+
+    first = make().migrad()
+
+    second = make()
+    second.covariance = first.covariance
+    assert_allclose(second.covariance, first.covariance)
+    assert_allclose(second.errors[:3], np.diag(np.asarray(first.covariance))[:3] ** 0.5)
+    assert second.errors["u"] == first.errors["u"]
+    assert second.fmin is None
+    second.migrad()
+    assert second.valid
+    assert second.nfcn < 0.7 * first.nfcn
+    # with the right matrix, the first Newton step is almost exact
+    assert_allclose(second.values, first.values, atol=5e-3)
+    second.hesse()
+    assert_allclose(second.covariance, first.covariance, atol=1e-2)
+
+    # also works after a fit and does not modify the previous result
+    fmin = first.fmin
+    cov = first.covariance * 4
+    first.covariance = cov
+    assert first.fmin == fmin
+    assert first.errors["y"] == approx(cov["y", "y"] ** 0.5)
+    assert first.migrad().valid
+
+
+def test_bad_covariance_as_start():
+    m = Minuit(func0, x=0, y=0)
+    with pytest.raises(ValueError, match="shape"):
+        m.covariance = np.eye(3)
+    for bad in ([[1, 2], [2, 1]], [[1, 0.5], [0, 1]], [[1, 0], [0, np.nan]]):
+        with pytest.raises(ValueError, match="positive definite"):
+            m.covariance = bad
+    assert m.covariance is None
+
+
 def test_minos_single_fixed():
     m = Minuit(func0, x=0, y=0)
     m.fixed["x"] = True
