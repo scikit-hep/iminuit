@@ -181,7 +181,10 @@ def log_or_zero(x):
 def _unbinned_nll(x):
     # adding tiny protects against x = 0; np.sum sums pairwise, which is accurate
     # enough that pre-sorting is not worth its cost
-    return -np.sum(np.log(x + _TINY_FLOAT))
+    # A negative density gives NaN, which the minimizers handle. Minimizers try such
+    # points on their way, so NumPy's warning about it would only be noise.
+    with np.errstate(invalid="ignore"):
+        return -np.sum(np.log(x + _TINY_FLOAT))
 
 
 def _z_squared(y, ye, ym):
