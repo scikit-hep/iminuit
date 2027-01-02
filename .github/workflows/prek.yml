@@ -1,0 +1,26 @@
+name: Prek
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - develop
+      - beta/*
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  prek:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+    - uses: actions/checkout@v7
+    # runs all hooks on all files and shows the diff if a hook changes a file
+    - uses: j178/prek-action@v3.1.3

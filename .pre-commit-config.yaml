@@ -1,20 +1,18 @@
+# Configuration for prek (https://prek.j178.dev), which reads the pre-commit format.
+#
 # To use:
 #
-#     pre-commit run -a
+#     uvx prek run -a
 #
 # Or:
 #
-#     pre-commit install  # (runs every time you commit in git)
+#     uvx prek install  # (runs every time you commit in git)
 #
 # To update this file:
 #
-#     pre-commit autoupdate
+#     uvx prek update
 #
-# See https://github.com/pre-commit/pre-commit
-ci:
-  autoupdate_commit_msg: "chore: update pre-commit hooks"
-  autofix_commit_msg: "style: pre-commit fixes"
-  autoupdate_schedule: monthly
+# Dependabot updates the hook versions every month, see .github/dependabot.yml.
 
 repos:
   # Standard hooks
