@@ -1,5 +1,6 @@
 import gc
 import pickle
+import sys
 import weakref
 
 import numpy as np
@@ -242,6 +243,10 @@ def test_MnMinos_keep_alive():
     assert err.upper == approx(1, abs=1e-2)
 
 
+@pytest.mark.skipif(
+    sys.implementation.name == "pypy",
+    reason="PyPy does not collect reference cycles through objects of extensions",
+)
 @pytest.mark.parametrize("arg", range(4))
 def test_FCN_cycle_is_collected(arg):
     # The functions of an FCN may refer back to the object that owns the FCN, for
