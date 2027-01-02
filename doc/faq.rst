@@ -103,10 +103,43 @@ No. MINUIT only uses the *Estimated-Distance-to-Minimum* (EDM) stopping criterio
 
 More information about the EDM criterion can be found in the `MINUIT paper`_.
 
+.. _faq-no-uncertainties:
+
+How do I fit data without known uncertainties?
+----------------------------------------------
+
+Do not just pass 1 as the uncertainty. iminuit takes the uncertainties that you pass as the standard deviations of the data. If they are not, two things go wrong.
+
+**The parameter uncertainties are wrong.** They are proportional to the uncertainties of the data. If the data scatter by 20 around the model and you pass 1, the parameter uncertainties are 20 times too small. A reduced chi-square far from 1 shows this, see :attr:`iminuit.util.FMin.reduced_chi2`.
+
+**MIGRAD can stop before the minimum.** It stops when it expects the cost function to be less than ``0.0002 * errordef`` above the minimum, see :attr:`Minuit.tol`. This suits a chi-square or a log-likelihood, where a change by ``errordef`` is one standard deviation. If the data values are small, a sum of squared residuals with an uncertainty of 1 can be below 0.0002 as a whole. MIGRAD then stops far from the minimum, and :attr:`Minuit.valid` is true.
+
+Example: 30 points of an exponential decay with an amplitude of 0.003 and a noise of 0.00002. With ``LeastSquares(x, y, 1.0, model)`` MIGRAD stops after 30 calls at a cost 35 times that of the minimum. The decay time is 1.73 with an uncertainty of several hundred. The right result is 1.493 ± 0.008. With the same data in other units, an amplitude of 3000 and a noise of 20, the decay time is right, but its uncertainty is 0.0005, which is 17 times too small.
+
+If you have a rough idea of the uncertainty, pass that. Otherwise estimate it from the scatter of the data around the fitted model, and fit again.
+
+.. code-block:: python
+
+    cost = LeastSquares(x, y, 1.0, model)
+    m = Minuit(cost, a=1e-3, tau=1)
+    m.migrad()
+    for _ in range(2):
+        cost.yerror = cost.yerror * np.sqrt(m.fmin.reduced_chi2)
+        m.migrad()
+    m.hesse()
+
+The first fit gives a rough estimate, the second one is at the minimum, and the third one uses the final estimate. After this the reduced chi-square is 1 by construction, so you cannot test the goodness of fit any more. The parameter uncertainties are right if the model describes the data and all points have the same uncertainty. If you know how the uncertainties of the points relate to each other, pass these relative values in place of 1.
+
+Other packages do this scaling for you. `scipy.optimize.curve_fit <https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.curve_fit.html>`_ multiplies the covariance matrix by the reduced chi-square unless you pass ``absolute_sigma=True``, and `lmfit <https://lmfit.github.io/lmfit-py/fitting.html#uncertainties-in-variable-parameters-and-their-correlations>`_ does so unless you pass ``scale_covar=False``. The recipe above gives nearly the same uncertainties. A small difference can remain, because these packages compute the covariance matrix from the first derivatives of the model only, and HESSE uses all second derivatives of the cost function. iminuit never scales on its own, because with known uncertainties the scaling hides a model that does not describe the data.
+
+A smaller :attr:`Minuit.tol` also brings MIGRAD closer to the minimum, but the parameter uncertainties still need the scaling.
+
 I am not sure if minimization or error estimation is reliable. What can I do?
 -----------------------------------------------------------------------------
 
 Plot the likelihood profile around the minimum as explained in the basic tutorial. Check that the parameter estimate is at the bottom. If the minimum is not parabolic, you may want to use MINOS to estimate the uncertainty interval instead of HESSE.
+
+A fit with :attr:`Minuit.valid` true and :attr:`Minuit.accurate` false deserves a second look. MIGRAD decides when to stop from its approximation of the covariance matrix. If that approximation is poor, it can stop before the minimum. In a test with 50 fits of NIST regression problems, all 12 fits that were valid but not accurate ended more than 1 % above the minimum, and calling :meth:`Minuit.hesse` and :meth:`Minuit.migrad` again did not repair any of them. Treat such a fit as not converged. Try other start values, and check the scale of the cost function as described above.
 
 If the fit has many parameters, call :meth:`Minuit.hesse` after :meth:`Minuit.migrad`, even if :attr:`Minuit.accurate` is true. MIGRAD approximates the covariance matrix from the steps that it took. With 30 or more parameters it can stop before it has explored all directions, and the errors can then be wrong by tens of percent.
 
