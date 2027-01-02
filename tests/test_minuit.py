@@ -1806,6 +1806,20 @@ def test_function_with_maximum():
     assert not m.fmin.is_valid
 
 
+def test_global_correlation():
+    a = np.array([[2, 1, 0.8], [1, 2, 0.7], [0.8, 0.7, 1.0]])
+    x0 = np.array([1, 2, 3])
+    m = Minuit(lambda x: (x - x0) @ a @ (x - x0), (0.9, 1.8, 2.5))
+    # limits must not matter
+    m.limits["x0"] = (0, 1.5)
+    m.limits["x1"] = (0, None)
+    m.migrad().hesse()
+    g = m.covariance.global_correlation()
+    assert_allclose(g, np.sqrt(1 - 1 / np.diag(a) / np.diag(np.linalg.inv(a))), 1e-2)
+    # Minuit2 computes the same from the covariance of its internal parameters
+    assert_allclose(g, m._last_state.globalcc, 1e-6)
+
+
 def test_perfect_correlation():
     def func(a, b):
         return (a - b) ** 2
